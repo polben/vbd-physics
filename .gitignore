@@ -1,0 +1,50 @@
+# CMake build directories
+build/
+cmake-build-*/
+out/
+
+# CMake generated files
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+compile_commands.json
+
+# Compiled binaries and libraries
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dll
+*.dylib
+*.exe
+*.out
+*.app
+
+# Debug symbols / profiling
+*.pdb
+*.ilk
+*.dSYM/
+*.gcda
+*.gcno
+*.profraw
+*.profdata
+
+# Editor / IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local environment/config
+.env
+*.local
+
+# Dear ImGui local UI layout/state
+imgui.ini
