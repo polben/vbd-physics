@@ -1,142 +1,63 @@
+#include "render_window.h"
+
+#include <cmath>
 #include <iostream>
 
-#include <GLFW/glfw3.h>
-
-#include "imgui.h"
-#include "imgui_impl_glfw.h"
-#include "imgui_impl_opengl3.h"
-
-static void glfw_error_callback(int error, const char* description)
+class SimpleRenderWindow : public RenderWindow
 {
-    std::cerr << "GLFW Error " << error << ": " << description << '\n';
-}
+public:
+    SimpleRenderWindow()
+        : RenderWindow(1280, 720, "Barebones OpenGL Render Window")
+    {
+    }
+
+protected:
+    void on_create() override
+    {
+        std::cout << "Window created\n";
+    }
+
+    void on_update(float delta_time) override
+    {
+        // Close when Escape is pressed
+        if (glfwGetKey(window(), GLFW_KEY_ESCAPE) == GLFW_PRESS)
+        {
+            close();
+        }
+
+        m_time += delta_time;
+    }
+
+    void on_render() override
+    {
+        float r = 0.1f;
+        float g = 0.12f + 0.25f * static_cast<float>((std::sin(m_time) + 1.0f) * 0.5f);
+        float b = 0.15f;
+        float a = 1.0f;
+
+        glClearColor(r, g, b, a);
+        glClear(GL_COLOR_BUFFER_BIT);
+    }
+
+    void on_destroy() override
+    {
+        std::cout << "Window destroyed\n";
+    }
+
+private:
+    float m_time = 0.0f;
+};
 
 int main()
 {
-    glfwSetErrorCallback(glfw_error_callback);
+    SimpleRenderWindow window;
 
-    if (!glfwInit())
+    if (!window.create())
     {
-        std::cerr << "Failed to initialize GLFW\n";
         return 1;
     }
 
-    // OpenGL 3.3 Core Profile
-    const char* glsl_version = "#version 330";
-
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-
-    GLFWwindow* window = glfwCreateWindow(
-        1280,
-        720,
-        "C++ CMake OpenGL GLFW ImGui",
-        nullptr,
-        nullptr
-    );
-
-    if (!window)
-    {
-        std::cerr << "Failed to create GLFW window\n";
-        glfwTerminate();
-        return 1;
-    }
-
-    glfwMakeContextCurrent(window);
-    glfwSwapInterval(1); // Enable vsync
-
-    // Dear ImGui setup
-    IMGUI_CHECKVERSION();
-    ImGui::CreateContext();
-
-    ImGuiIO& io = ImGui::GetIO();
-    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-
-    io.IniFilename = nullptr;
-
-    ImGui::StyleColorsDark();
-
-    if (!ImGui_ImplGlfw_InitForOpenGL(window, true))
-    {
-        std::cerr << "Failed to initialize ImGui GLFW backend\n";
-        return 1;
-    }
-
-    if (!ImGui_ImplOpenGL3_Init(glsl_version))
-    {
-        std::cerr << "Failed to initialize ImGui OpenGL3 backend\n";
-        return 1;
-    }
-
-    bool show_demo_window = true;
-    float clear_color[4] = {0.1f, 0.12f, 0.15f, 1.0f};
-    int counter = 0;
-
-    while (!glfwWindowShouldClose(window))
-    {
-        glfwPollEvents();
-
-        // Start ImGui frame
-        ImGui_ImplOpenGL3_NewFrame();
-        ImGui_ImplGlfw_NewFrame();
-        ImGui::NewFrame();
-
-        // Your UI
-        ImGui::Begin("Simulation Controls");
-
-        ImGui::Text("Hello from Dear ImGui!");
-        ImGui::Checkbox("Show demo window", &show_demo_window);
-        ImGui::ColorEdit3("Clear color", clear_color);
-
-        if (ImGui::Button("Increment counter"))
-        {
-            counter++;
-        }
-
-        ImGui::SameLine();
-        ImGui::Text("Counter = %d", counter);
-
-        if (ImGui::Button("Exit"))
-        {
-            glfwSetWindowShouldClose(window, true);
-        }
-
-        ImGui::End();
-
-        if (show_demo_window)
-        {
-            ImGui::ShowDemoWindow(&show_demo_window);
-        }
-
-        // Render
-        ImGui::Render();
-
-        int display_w = 0;
-        int display_h = 0;
-        glfwGetFramebufferSize(window, &display_w, &display_h);
-
-        glViewport(0, 0, display_w, display_h);
-        glClearColor(
-            clear_color[0],
-            clear_color[1],
-            clear_color[2],
-            clear_color[3]
-        );
-        glClear(GL_COLOR_BUFFER_BIT);
-
-        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-
-        glfwSwapBuffers(window);
-    }
-
-    // Cleanup
-    ImGui_ImplOpenGL3_Shutdown();
-    ImGui_ImplGlfw_Shutdown();
-    ImGui::DestroyContext();
-
-    glfwDestroyWindow(window);
-    glfwTerminate();
+    window.run();
 
     return 0;
 }
