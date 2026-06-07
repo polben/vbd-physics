@@ -4,30 +4,34 @@ project(VbdPhysics LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 find_package(OpenGL REQUIRED)
 find_package(glfw3 REQUIRED)
 
-add_library(glad
+add_library(corelibs
     external/glad/src/gl.c
-)
 
-target_include_directories(glad PUBLIC
-    external/glad/include
-)
-
-add_library(render_window
     src/rendering/render_window/render_window.cpp
+    src/rendering/base_renderer/float3_renderer.cpp
+    src/rendering/base_renderer/shader_reader.cpp
+    src/rendering/line_renderer/line_renderer.cpp
+    src/rendering/camera/camera.cpp
 )
 
-target_include_directories(render_window PUBLIC
+target_include_directories(corelibs PUBLIC
+    external/glad/include
+
     src/rendering/render_window/include
+    src/rendering/base_renderer/include
+    src/rendering/line_renderer/include
+    src/rendering/camera/include
+    src/data/math/include
 )
 
-target_link_libraries(render_window PUBLIC
+target_link_libraries(corelibs PUBLIC
     OpenGL::GL
     glfw
-    glad
 )
 
 add_executable(vbd_physics
@@ -35,5 +39,9 @@ add_executable(vbd_physics
 )
 
 target_link_libraries(vbd_physics PRIVATE
-    render_window
+    corelibs
+)
+
+target_compile_definitions(corelibs PUBLIC
+    PROJECT_ROOT_DIR="${CMAKE_SOURCE_DIR}"
 )
