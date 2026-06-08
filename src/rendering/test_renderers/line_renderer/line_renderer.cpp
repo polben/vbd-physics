@@ -1,15 +1,7 @@
 #include "line_renderer.h"
 
-#include "scalars_math.h"
-#include "shader_reader.h"
-
 #include <array>
-#include <chrono>
-#include <cmath>
-#include <filesystem>
 #include <iostream>
-#include <string>
-#include <vector>
 
 #include <glad/gl.h>
 
@@ -361,56 +353,21 @@ namespace
     }
 }
 
-LineRenderer::LineRenderer()
+const Shader& LineRenderer::getShader() const
 {
+    return shader;
 }
 
 bool LineRenderer::onInit()
 {
-    std::string vertexShaderText;
-    std::string fragmentShaderText;
-
-    if (!ShaderReader::readShader(
-            std::filesystem::path("debug") / "line" / "line.vert",
-            vertexShaderText
-        ))
-    {
-        std::cout << "Failed to read line vertex shader\n";
-        return false;
-    }
-
-    if (!ShaderReader::readShader(
-            std::filesystem::path("debug") / "line" / "line.frag",
-            fragmentShaderText
-        ))
-    {
-        std::cout << "Failed to read line fragment shader\n";
-        return false;
-    }
-
-    if (!setShaderProgram(
-            vertexShaderText.c_str(),
-            fragmentShaderText.c_str()
-        ))
-    {
-        std::cout << "Failed to create line renderer shader program\n";
-        return false;
-    }
-
-    /*
-        SSBO 0: positions, float3[]
-        SSBO 1: colors, float3[]
-    */
-    if (!createBuffer<float3, float3>())
-    {
-        std::cout << "Failed to create line renderer SSBOs\n";
-        return false;
-    }
-
     positions.clear();
     colors.clear();
 
-    buildDebugLines(positions, colors, 0.0f);
+    buildDebugLines(
+        positions,
+        colors,
+        0.0f
+    );
 
     return true;
 }
@@ -419,7 +376,11 @@ bool LineRenderer::onRender(Camera& camera)
 {
     const float time = getElapsedTimeSeconds();
 
-    buildDebugLines(positions, colors, time);
+    buildDebugLines(
+        positions,
+        colors,
+        time
+    );
 
     if (positions.empty())
     {
@@ -459,7 +420,10 @@ bool LineRenderer::onRender(Camera& camera)
     const std::array<float, 16> glMatrixArray =
         camera.getGLMatrix();
 
-    if (!setMat4Uniform("u_view_projection", glMatrixArray.data()))
+    if (!setMat4Uniform(
+            "u_view_projection",
+            glMatrixArray.data()
+        ))
     {
         return false;
     }

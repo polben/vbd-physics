@@ -1,6 +1,6 @@
 #pragma once
 
-#include "float3_renderer.h"
+#include "interface_renderer.h"
 
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
@@ -8,6 +8,7 @@
 #include <string>
 
 #include "camera.h"
+#include "interface_renderer.h"
 
 class RenderWindow
 {
@@ -16,7 +17,7 @@ public:
         int width,
         int height,
         const std::string& title,
-        Float3Renderer& renderer
+        InterfaceRenderer& iRenderer
     );
 
     ~RenderWindow();
@@ -68,7 +69,7 @@ private:
 
     GLFWwindow* m_window = nullptr;
 
-    Float3Renderer& m_renderer;
+    InterfaceRenderer& iRenderer;
 
     bool m_rendererInitialized = false;
     bool m_destroyed = false;
@@ -76,8 +77,16 @@ private:
     static int s_glfwWindowCount;
 
     
+private:
     float moveSpeed = 2.5f;
     float mouseSens = 1.0f;
+
+    // Cinematic camera mode
+    float cinematicMouseSens = 0.25f;
+    float cinematicSmoothing = 12.0f;
+
+    float m_smoothedMouseXDelta = 0.0f;
+    float m_smoothedMouseYDelta = 0.0f;
 
     double m_lastMouseX = 0.0;
     double m_lastMouseY = 0.0;

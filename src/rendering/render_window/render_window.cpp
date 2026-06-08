@@ -1,5 +1,6 @@
 #include "render_window.h"
 #include "camera.h"
+#include "interface_renderer.h"
 
 #include <iostream>
 
@@ -9,12 +10,12 @@ RenderWindow::RenderWindow(
     int width,
     int height,
     const std::string& title,
-    Float3Renderer& renderer
+    InterfaceRenderer& iRenderer
 )
     : m_width(width),
       m_height(height),
       m_title(title),
-      m_renderer(renderer),
+      iRenderer(iRenderer),
       camera(Camera::CameraConfig{
         width,
           height,
@@ -122,7 +123,7 @@ bool RenderWindow::create()
     glEnable(GL_DEPTH_TEST);
     glLineWidth(1.0f);
 
-    if (!m_renderer.init())
+    if (!iRenderer.init())
     {
         std::cerr << "Failed to initialize renderer\n";
         destroy();
@@ -161,7 +162,7 @@ void RenderWindow::run()
 
         beginFrame();
 
-        if (!m_renderer.render(this->camera))
+        if (!iRenderer.render(this->camera))
         {
             std::cerr << "Renderer failed to render frame\n";
         }
@@ -175,6 +176,9 @@ void RenderWindow::updateCameraInput(float deltaTime)
     const bool rightMouseDown =
         glfwGetMouseButton(m_window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
 
+    const bool cinematicMode = true;
+        //glfwGetKey(m_window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS;
+
     double mouseX = 0.0;
     double mouseY = 0.0;
     glfwGetCursorPos(m_window, &mouseX, &mouseY);
@@ -184,6 +188,10 @@ void RenderWindow::updateCameraInput(float deltaTime)
         m_lastMouseX = mouseX;
         m_lastMouseY = mouseY;
         m_firstMouse = true;
+
+        m_smoothedMouseXDelta = 0.0f;
+        m_smoothedMouseYDelta = 0.0f;
+
         return;
     }
 
@@ -192,6 +200,9 @@ void RenderWindow::updateCameraInput(float deltaTime)
         m_lastMouseX = mouseX;
         m_lastMouseY = mouseY;
         m_firstMouse = false;
+
+        m_smoothedMouseXDelta = 0.0f;
+        m_smoothedMouseYDelta = 0.0f;
     }
 
     float forwardDelta = 0.0f;
@@ -221,14 +232,42 @@ void RenderWindow::updateCameraInput(float deltaTime)
 
     camera.updatePosition(-forwardDelta, sidewaysDelta);
 
-    const float xDelta =
-        static_cast<float>(mouseX - m_lastMouseX) * mouseSens;
+    const float activeMouseSens =
+        cinematicMode ? cinematicMouseSens : mouseSens;
 
-    const float yDelta =
-        static_cast<float>(mouseY - m_lastMouseY) * mouseSens;
+    const float rawXDelta =
+        static_cast<float>(mouseX - m_lastMouseX) * activeMouseSens;
+
+    const float rawYDelta =
+        static_cast<float>(mouseY - m_lastMouseY) * activeMouseSens;
 
     m_lastMouseX = mouseX;
     m_lastMouseY = mouseY;
+
+    float xDelta = rawXDelta;
+    float yDelta = rawYDelta;
+
+    if (cinematicMode)
+    {
+        // Exponential smoothing factor.
+        // Higher cinematicSmoothing = faster response.
+        const float t = 1.0f - std::exp(-cinematicSmoothing * deltaTime);
+
+        m_smoothedMouseXDelta +=
+            (rawXDelta - m_smoothedMouseXDelta) * t;
+
+        m_smoothedMouseYDelta +=
+            (rawYDelta - m_smoothedMouseYDelta) * t;
+
+        xDelta = m_smoothedMouseXDelta;
+        yDelta = m_smoothedMouseYDelta;
+    }
+    else
+    {
+        // Prevent old cinematic smoothing from affecting normal mode.
+        m_smoothedMouseXDelta = rawXDelta;
+        m_smoothedMouseYDelta = rawYDelta;
+    }
 
     camera.updateView(-xDelta, -yDelta);
 }
@@ -262,7 +301,7 @@ void RenderWindow::destroy()
 
         if (m_rendererInitialized)
         {
-            m_renderer.release();
+            iRenderer.release();
             m_rendererInitialized = false;
         }
 

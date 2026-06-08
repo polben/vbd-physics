@@ -13,11 +13,12 @@ add_library(corelibs
     external/glad/src/gl.c
 
     src/rendering/render_window/render_window.cpp
-    src/rendering/base_renderer/float3_renderer.cpp
     src/rendering/base_renderer/shader_reader.cpp
-    src/rendering/line_renderer/line_renderer.cpp
-    src/rendering/circle_renderer/circle_renderer.cpp
     src/rendering/camera/camera.cpp
+    
+    src/rendering/test_renderers/line_renderer/line_renderer.cpp
+    src/rendering/test_renderers/circle_renderer/circle_renderer.cpp
+    src/rendering/test_renderers/mesh_renderer/mesh_renderer.cpp
 )
 
 target_include_directories(corelibs PUBLIC
@@ -25,10 +26,15 @@ target_include_directories(corelibs PUBLIC
 
     src/rendering/render_window/include
     src/rendering/base_renderer/include
-    src/rendering/line_renderer/include
-    src/rendering/circle_renderer/include
     src/rendering/camera/include
+
     src/data/math/include
+
+    src/rendering/shaders/debug/include
+
+    src/rendering/test_renderers/line_renderer/include
+    src/rendering/test_renderers/circle_renderer/include
+    src/rendering/test_renderers/mesh_renderer/include
 )
 
 target_link_libraries(corelibs PUBLIC

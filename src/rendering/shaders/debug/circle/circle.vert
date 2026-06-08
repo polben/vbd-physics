@@ -7,30 +7,20 @@ struct Float3
     float z;
 };
 
-struct ParticleInfo
-{
-    float radius;
-    int flag;
-    int bodyIndex;
-    float mass;
-    Float3 locality;
-};
-
 layout(std430, binding = 0) readonly buffer PositionBuffer
 {
     Float3 positions[];
 };
 
-layout(std430, binding = 1) readonly buffer ParticleInfoBuffer
+layout(std430, binding = 1) readonly buffer CircleDataBuffer
 {
-    ParticleInfo particleInfos[];
+    vec4 circleData[];
 };
 
 uniform mat4 u_view_projection;
 
 out vec2 v_quad_uv;
 out vec4 v_color;
-flat out int v_flags;
 
 vec3 toVec3(Float3 value)
 {
@@ -43,18 +33,6 @@ vec3 toVec3(Float3 value)
 
 vec2 getQuadCorner(int vertexIndex)
 {
-    /*
-        Two triangles:
-
-        0: (-1, -1)
-        1: ( 1, -1)
-        2: ( 1,  1)
-
-        3: (-1, -1)
-        4: ( 1,  1)
-        5: (-1,  1)
-    */
-
     if (vertexIndex == 0)
     {
         return vec2(-1.0, -1.0);
@@ -85,22 +63,20 @@ vec2 getQuadCorner(int vertexIndex)
 
 void main()
 {
-    const int particleIndex = gl_InstanceID;
+    const int circleIndex = gl_InstanceID;
     const int quadVertexIndex = gl_VertexID;
 
-    ParticleInfo info = particleInfos[particleIndex];
+    vec3 center = toVec3(positions[circleIndex]);
 
-    vec3 center = toVec3(positions[particleIndex]);
+    vec4 data = circleData[circleIndex];
+
+    float radius = data.x;
+    vec3 color = data.yzw;
 
     /*
-        Since this is a billboard, we offset in view-projection clip space
-        indirectly by using camera right/up in world space.
+        Billboard orientation.
 
-        For a typical OpenGL column-major view-projection matrix:
-        - camera right can be approximated from column 0
-        - camera up can be approximated from column 1
-
-        This works well for standard camera matrices.
+        This keeps the generated quad facing the camera.
     */
     vec3 cameraRight = normalize(vec3(
         u_view_projection[0][0],
@@ -118,21 +94,11 @@ void main()
 
     vec3 worldPosition =
         center +
-        cameraRight * corner.x * info.radius +
-        cameraUp * corner.y * info.radius;
+        cameraRight * corner.x * radius +
+        cameraUp * corner.y * radius;
 
     v_quad_uv = corner;
-
-    /*
-        Temporary test color.
-        Uses particleinfo.locality as RGB.
-    */
-    v_color = vec4(
-        toVec3(info.locality),
-        1.0
-    );
-
-    v_flags = info.flag;
+    v_color = vec4(color, 1.0);
 
     gl_Position =
         u_view_projection *
