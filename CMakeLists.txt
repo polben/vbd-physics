@@ -16,6 +16,7 @@ add_library(corelibs
     src/rendering/base_renderer/float3_renderer.cpp
     src/rendering/base_renderer/shader_reader.cpp
     src/rendering/line_renderer/line_renderer.cpp
+    src/rendering/circle_renderer/circle_renderer.cpp
     src/rendering/camera/camera.cpp
 )
 
@@ -25,6 +26,7 @@ target_include_directories(corelibs PUBLIC
     src/rendering/render_window/include
     src/rendering/base_renderer/include
     src/rendering/line_renderer/include
+    src/rendering/circle_renderer/include
     src/rendering/camera/include
     src/data/math/include
 )

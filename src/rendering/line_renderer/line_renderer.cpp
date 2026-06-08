@@ -15,11 +15,8 @@
 
 namespace
 {
-    constexpr int POSITION_ATTRIBUTE_LOCATION = 0;
-    constexpr int COLOR_ATTRIBUTE_LOCATION = 1;
-
-    constexpr int POSITION_VBO_INDEX = 0;
-    constexpr int COLOR_VBO_INDEX = 1;
+    constexpr int POSITION_SSBO_INDEX = 0;
+    constexpr int COLOR_SSBO_INDEX = 1;
 
     constexpr float PI = 3.1415926535f;
     constexpr float TWO_PI = PI * 2.0f;
@@ -265,75 +262,76 @@ namespace
         );
     }
 
-        void addLineWall(
-    std::vector<float3>& positions,
-    std::vector<float3>& colors)
-{
-    constexpr int lineCount = 10000;
-
-    constexpr int columns = 100;
-    constexpr int rows = 100;
-
-    constexpr float spacing = 0.08f;
-    constexpr float lineLength = 0.06f;
-
-    const float wallZ = -10.0f;
-    const float wallCenterY = 4.0f;
-
-    const float halfWidth =
-        static_cast<float>(columns - 1) * spacing * 0.5f;
-
-    const float halfHeight =
-        static_cast<float>(rows - 1) * spacing * 0.5f;
-
-    for (int i = 0; i < lineCount; ++i)
+    void addLineWall(
+        std::vector<float3>& positions,
+        std::vector<float3>& colors)
     {
-        const int xIndex = i % columns;
-        const int yIndex = i / columns;
+        constexpr int lineCount = 10000;
 
-        const float x =
-            static_cast<float>(xIndex) * spacing - halfWidth;
+        constexpr int columns = 100;
+        constexpr int rows = 100;
 
-        const float y =
-            wallCenterY +
-            static_cast<float>(yIndex) * spacing - halfHeight;
+        constexpr float spacing = 0.08f;
+        constexpr float lineLength = 0.06f;
 
-        const float wave =
-            std::sin(static_cast<float>(xIndex) * 0.21f) *
-            std::cos(static_cast<float>(yIndex) * 0.17f);
+        const float wallZ = -10.0f;
+        const float wallCenterY = 4.0f;
 
-        const float depthOffset = wave * 0.35f;
+        const float halfWidth =
+            static_cast<float>(columns - 1) * spacing * 0.5f;
 
-        const float3 a(
-            x - lineLength,
-            y,
-            wallZ + depthOffset
-        );
+        const float halfHeight =
+            static_cast<float>(rows - 1) * spacing * 0.5f;
 
-        const float3 b(
-            x + lineLength,
-            y,
-            wallZ - depthOffset
-        );
+        for (int i = 0; i < lineCount; ++i)
+        {
+            const int xIndex = i % columns;
+            const int yIndex = i / columns;
 
-        const float colorAmount =
-            static_cast<float>(yIndex) / static_cast<float>(rows - 1);
+            const float x =
+                static_cast<float>(xIndex) * spacing - halfWidth;
 
-        const float3 color(
-            0.2f + colorAmount * 0.6f,
-            0.4f,
-            1.0f - colorAmount * 0.5f
-        );
+            const float y =
+                wallCenterY +
+                static_cast<float>(yIndex) * spacing - halfHeight;
 
-        addLine(
-            positions,
-            colors,
-            a,
-            b,
-            color
-        );
+            const float wave =
+                std::sin(static_cast<float>(xIndex) * 0.21f) *
+                std::cos(static_cast<float>(yIndex) * 0.17f);
+
+            const float depthOffset = wave * 0.35f;
+
+            const float3 a(
+                x - lineLength,
+                y,
+                wallZ + depthOffset
+            );
+
+            const float3 b(
+                x + lineLength,
+                y,
+                wallZ - depthOffset
+            );
+
+            const float colorAmount =
+                static_cast<float>(yIndex) /
+                static_cast<float>(rows - 1);
+
+            const float3 color(
+                0.2f + colorAmount * 0.6f,
+                0.4f,
+                1.0f - colorAmount * 0.5f
+            );
+
+            addLine(
+                positions,
+                colors,
+                a,
+                b,
+                color
+            );
+        }
     }
-}
 
     void buildDebugLines(
         std::vector<float3>& positions,
@@ -361,8 +359,6 @@ namespace
 
         return std::chrono::duration<float>(now - startTime).count();
     }
-
-
 }
 
 LineRenderer::LineRenderer()
@@ -401,12 +397,13 @@ bool LineRenderer::onInit()
         return false;
     }
 
-    if (!createFloat3AttributeBuffer({
-            POSITION_ATTRIBUTE_LOCATION,
-            COLOR_ATTRIBUTE_LOCATION
-        }))
+    /*
+        SSBO 0: positions, float3[]
+        SSBO 1: colors, float3[]
+    */
+    if (!createBuffer<float3, float3>())
     {
-        std::cout << "Failed to create line renderer attribute buffer\n";
+        std::cout << "Failed to create line renderer SSBOs\n";
         return false;
     }
 
@@ -418,14 +415,9 @@ bool LineRenderer::onInit()
     return true;
 }
 
-float t = 0.0f;
-
 bool LineRenderer::onRender(Camera& camera)
 {
     const float time = getElapsedTimeSeconds();
-    float dt = time - t;
-    t = time;
-    std::cout << dt << std::endl;
 
     buildDebugLines(positions, colors, time);
 
@@ -441,10 +433,11 @@ bool LineRenderer::onRender(Camera& camera)
         return false;
     }
 
-    const int vertexCount = static_cast<int>(positions.size());
+    const int vertexCount =
+        static_cast<int>(positions.size());
 
-    if (!uploadFloat3Data(
-            POSITION_VBO_INDEX,
+    if (!uploadBufferData<float3>(
+            POSITION_SSBO_INDEX,
             positions.data(),
             vertexCount
         ))
@@ -453,8 +446,8 @@ bool LineRenderer::onRender(Camera& camera)
         return false;
     }
 
-    if (!uploadFloat3Data(
-            COLOR_VBO_INDEX,
+    if (!uploadBufferData<float3>(
+            COLOR_SSBO_INDEX,
             colors.data(),
             vertexCount
         ))
@@ -471,7 +464,11 @@ bool LineRenderer::onRender(Camera& camera)
         return false;
     }
 
-    glDrawArrays(GL_LINES, 0, vertexCount);
+    glDrawArrays(
+        GL_LINES,
+        0,
+        vertexCount
+    );
 
     return true;
 }
@@ -481,5 +478,5 @@ void LineRenderer::onRelease()
     positions.clear();
     colors.clear();
 
-    std::cout << "Releasing Line renderer" << std::endl;
+    std::cout << "Releasing Line renderer\n";
 }

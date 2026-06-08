@@ -10,7 +10,6 @@ class LineRenderer : public Float3Renderer
 public:
     LineRenderer();
 
-    
 protected:
     bool onRender(Camera& camera) override;
     bool onInit() override;

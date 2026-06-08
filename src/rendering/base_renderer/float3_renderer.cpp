@@ -9,12 +9,11 @@ Float3Renderer::Float3Renderer()
 
 Float3Renderer::~Float3Renderer()
 {
-    if (shaderProgram != 0)
-    {
-        glDeleteProgram(shaderProgram);
-        shaderProgram = 0;
-    }
-
+    /*
+        Do not call release() here because release() calls onRelease(),
+        which is virtual. Avoid calling virtual functions from destructors.
+    */
+    deleteShaderProgram();
     deleteBuffer();
 }
 
@@ -26,29 +25,33 @@ bool Float3Renderer::init()
 
     if (!initialized)
     {
-        std::cout << "Failed to initialize renderer" << std::endl;
+        std::cout << "Failed to initialize renderer\n";
+
+        /*
+            If onInit() partially created resources before failing,
+            clean them here.
+        */
+        deleteShaderProgram();
+        deleteBuffer();
+
+        return false;
     }
 
-    return initialized;
+    return true;
 }
 
 void Float3Renderer::release()
 {
-    if (!initialized)
-    {
-        return;
-    }
+    const bool wasInitialized = initialized;
 
     initialized = false;
 
-    onRelease();
-
-    if (shaderProgram != 0)
+    if (wasInitialized)
     {
-        glDeleteProgram(shaderProgram);
-        shaderProgram = 0;
+        onRelease();
     }
 
+    deleteShaderProgram();
     deleteBuffer();
 }
 
@@ -56,7 +59,7 @@ bool Float3Renderer::render(Camera& camera)
 {
     if (!initialized)
     {
-        std::cout << "Cannot render, renderer not initialized" << std::endl;
+        std::cout << "Cannot render, renderer not initialized\n";
         return false;
     }
 
@@ -66,10 +69,154 @@ bool Float3Renderer::render(Camera& camera)
     }
 
     const bool renderResult = onRender(camera);
-
     const bool endResult = endRender();
 
     return renderResult && endResult;
+}
+
+bool Float3Renderer::createBufferFromElementSizes(
+    const std::vector<std::size_t>& elementSizes
+)
+{
+    if (elementSizes.empty())
+    {
+        std::cout << "Cannot create SSBO buffer with no element types\n";
+        return false;
+    }
+
+    for (std::size_t elementSize : elementSizes)
+    {
+        if (elementSize == 0)
+        {
+            std::cout << "Cannot create SSBO with zero-sized element\n";
+            return false;
+        }
+    }
+
+    deleteBuffer();
+
+    GLuint vao = 0;
+    glGenVertexArrays(1, &vao);
+
+    if (vao == 0)
+    {
+        std::cout << "VAO could not be generated\n";
+        return false;
+    }
+
+    /*
+        Bind once so the VAO is initialized.
+        It intentionally has no vertex attributes.
+    */
+    glBindVertexArray(vao);
+    glBindVertexArray(0);
+
+    std::vector<GLuint> ids(elementSizes.size(), 0);
+
+    glGenBuffers(
+        static_cast<GLsizei>(ids.size()),
+        ids.data()
+    );
+
+    for (GLuint id : ids)
+    {
+        if (id == 0)
+        {
+            std::cout << "One or more SSBOs could not be generated\n";
+
+            for (GLuint createdId : ids)
+            {
+                if (createdId != 0)
+                {
+                    glDeleteBuffers(1, &createdId);
+                }
+            }
+
+            glDeleteVertexArrays(1, &vao);
+
+            return false;
+        }
+    }
+
+    std::vector<SSBO> ssbos;
+    ssbos.reserve(elementSizes.size());
+
+    for (std::size_t i = 0; i < elementSizes.size(); ++i)
+    {
+        const GLuint id = ids[i];
+        const GLuint binding = static_cast<GLuint>(i);
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, id);
+
+        /*
+            No storage allocated here.
+            Storage is allocated later by uploadBufferData<T>().
+        */
+
+        glBindBufferBase(
+            GL_SHADER_STORAGE_BUFFER,
+            binding,
+            id
+        );
+
+        SSBO ssbo;
+        ssbo.id = id;
+        ssbo.binding = binding;
+        ssbo.elementSize = elementSizes[i];
+        ssbo.elementCount = 0;
+        ssbo.byteSize = 0;
+
+        ssbos.push_back(ssbo);
+    }
+
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+
+    buffer.vao = vao;
+    buffer.ssbos = std::move(ssbos);
+
+    return true;
+}
+
+bool Float3Renderer::beginRender()
+{
+    if (!isValidShaderProgram())
+    {
+        std::cout << "Shader program has not been created\n";
+        return false;
+    }
+
+    if (!isValidBuffer())
+    {
+        std::cout << "SSBO buffer has not been created\n";
+        return false;
+    }
+
+    glUseProgram(shaderProgram);
+    glBindVertexArray(buffer.vao);
+
+    /*
+        Rebind before rendering in case another renderer changed the
+        GL_SHADER_STORAGE_BUFFER binding points.
+    */
+    for (const SSBO& ssbo : buffer.ssbos)
+    {
+        glBindBufferBase(
+            GL_SHADER_STORAGE_BUFFER,
+            ssbo.binding,
+            ssbo.id
+        );
+    }
+
+    return true;
+}
+
+bool Float3Renderer::endRender()
+{
+    glBindVertexArray(0);
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+    glUseProgram(0);
+
+    return true;
 }
 
 bool Float3Renderer::setMat4Uniform(
@@ -77,8 +224,10 @@ bool Float3Renderer::setMat4Uniform(
     const float* matrixData
 )
 {
-    // This works because beginRender() already calls glUseProgram (set shader)
-    
+    /*
+        This assumes beginRender() has already called glUseProgram().
+    */
+
     if (!isValidShaderProgram())
     {
         std::cout << "Shader program has not been created\n";
@@ -119,33 +268,31 @@ bool Float3Renderer::setMat4Uniform(
     return true;
 }
 
-void Float3Renderer::deleteBuffer()
+bool Float3Renderer::setShaderProgram(
+    const char* vertexShaderText,
+    const char* fragmentShaderText
+)
 {
-    if (!buffer.vbos.empty())
+    if (vertexShaderText == nullptr)
     {
-        glDeleteBuffers(
-            static_cast<GLsizei>(buffer.vbos.size()),
-            buffer.vbos.data()
-        );
-
-        buffer.vbos.clear();
+        std::cout << "Vertex shader text cannot be nullptr\n";
+        return false;
     }
 
-    if (buffer.vao != 0)
+    if (fragmentShaderText == nullptr)
     {
-        glDeleteVertexArrays(1, &buffer.vao);
-        buffer.vao = 0;
+        std::cout << "Fragment shader text cannot be nullptr\n";
+        return false;
     }
-}
 
-bool Float3Renderer::setShaderProgram(const char* vertexShaderText, const char* fragmentShaderText)
-{
+    deleteShaderProgram();
+
     GLuint vertexShader = glCreateShader(GL_VERTEX_SHADER);
     GLuint fragmentShader = glCreateShader(GL_FRAGMENT_SHADER);
 
     if (vertexShader == 0 || fragmentShader == 0)
     {
-        std::cout << "Failed to create line shaders\n";
+        std::cout << "Failed to create shaders\n";
 
         if (vertexShader != 0)
         {
@@ -174,11 +321,11 @@ bool Float3Renderer::setShaderProgram(const char* vertexShaderText, const char* 
         return false;
     }
 
-    shaderProgram = glCreateProgram();
+    GLuint newShaderProgram = glCreateProgram();
 
-    if (shaderProgram == 0)
+    if (newShaderProgram == 0)
     {
-        std::cout << "Failed to create line shader program\n";
+        std::cout << "Failed to create shader program\n";
 
         glDeleteShader(vertexShader);
         glDeleteShader(fragmentShader);
@@ -186,51 +333,78 @@ bool Float3Renderer::setShaderProgram(const char* vertexShaderText, const char* 
         return false;
     }
 
-    glAttachShader(shaderProgram, vertexShader);
-    glAttachShader(shaderProgram, fragmentShader);
+    glAttachShader(newShaderProgram, vertexShader);
+    glAttachShader(newShaderProgram, fragmentShader);
 
-    glLinkProgram(shaderProgram);
+    glLinkProgram(newShaderProgram);
 
     glDeleteShader(vertexShader);
     glDeleteShader(fragmentShader);
 
     GLint success = 0;
-    glGetProgramiv(shaderProgram, GL_LINK_STATUS, &success);
+    glGetProgramiv(
+        newShaderProgram,
+        GL_LINK_STATUS,
+        &success
+    );
 
     if (!success)
     {
         char infoLog[1024];
+
         glGetProgramInfoLog(
-            shaderProgram,
+            newShaderProgram,
             sizeof(infoLog),
             nullptr,
             infoLog
         );
 
-        std::cout << "Failed to link line shader program:\n"
+        std::cout << "Failed to link shader program:\n"
                   << infoLog
-                  << std::endl;
+                  << '\n';
 
-        glDeleteProgram(shaderProgram);
-        shaderProgram = 0;
+        glDeleteProgram(newShaderProgram);
 
         return false;
     }
 
+    shaderProgram = newShaderProgram;
+
     return true;
 }
 
-bool Float3Renderer::compileShader(GLuint shader, const char* source)
+bool Float3Renderer::compileShader(
+    GLuint shader,
+    const char* source
+)
 {
+    if (shader == 0)
+    {
+        std::cout << "Shader handle is invalid\n";
+        return false;
+    }
+
+    if (source == nullptr)
+    {
+        std::cout << "Shader source cannot be nullptr\n";
+        return false;
+    }
+
     glShaderSource(shader, 1, &source, nullptr);
     glCompileShader(shader);
 
     GLint success = 0;
-    glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
+
+    glGetShaderiv(
+        shader,
+        GL_COMPILE_STATUS,
+        &success
+    );
 
     if (!success)
     {
         char infoLog[1024];
+
         glGetShaderInfoLog(
             shader,
             sizeof(infoLog),
@@ -238,9 +412,9 @@ bool Float3Renderer::compileShader(GLuint shader, const char* source)
             infoLog
         );
 
-        std::cout << "Failed to compile line shader:\n"
+        std::cout << "Failed to compile shader:\n"
                   << infoLog
-                  << std::endl;
+                  << '\n';
 
         return false;
     }
@@ -248,165 +422,51 @@ bool Float3Renderer::compileShader(GLuint shader, const char* source)
     return true;
 }
 
-bool Float3Renderer::createFloat3AttributeBuffer(
-    const std::vector<int>& shaderAttributeLocations
-)
+void Float3Renderer::deleteShaderProgram()
 {
-    if (shaderAttributeLocations.empty())
+    if (shaderProgram != 0)
     {
-        std::cout << "Cannot create attribute buffer with no attributes\n";
-        return false;
+        glDeleteProgram(shaderProgram);
+        shaderProgram = 0;
     }
+}
 
-    /*
-        If this renderer already has a buffer, delete it before creating
-        a new one. This prevents leaking the old VAO/VBOs.
-    */
-    deleteBuffer();
-
-    GLuint vao = 0;
-    glGenVertexArrays(1, &vao);
-
-    if (vao == 0)
+void Float3Renderer::deleteBuffer()
+{
+    if (!buffer.ssbos.empty())
     {
-        std::cout << "VAO could not be generated\n";
-        return false;
-    }
+        std::vector<GLuint> ids;
+        ids.reserve(buffer.ssbos.size());
 
-    std::vector<GLuint> vbos(shaderAttributeLocations.size(), 0);
-
-    glGenBuffers(
-        static_cast<GLsizei>(vbos.size()),
-        vbos.data()
-    );
-
-    for (GLuint vbo : vbos)
-    {
-        if (vbo == 0)
+        for (const SSBO& ssbo : buffer.ssbos)
         {
-            std::cout << "One or more VBOs could not be generated\n";
-
-            for (GLuint createdVbo : vbos)
+            if (ssbo.id != 0)
             {
-                if (createdVbo != 0)
-                {
-                    glDeleteBuffers(1, &createdVbo);
-                }
+                ids.push_back(ssbo.id);
             }
-
-            glDeleteVertexArrays(1, &vao);
-
-            return false;
         }
+
+        if (!ids.empty())
+        {
+            glDeleteBuffers(
+                static_cast<GLsizei>(ids.size()),
+                ids.data()
+            );
+        }
+
+        buffer.ssbos.clear();
     }
 
-    glBindVertexArray(vao);
-
-    for (std::size_t i = 0; i < shaderAttributeLocations.size(); ++i)
+    if (buffer.vao != 0)
     {
-        const int attributeLocation = shaderAttributeLocations[i];
-        const GLuint vbo = vbos[i];
-
-        glBindBuffer(GL_ARRAY_BUFFER, vbo);
-
-        glEnableVertexAttribArray(attributeLocation);
-
-        glVertexAttribPointer(
-            attributeLocation,
-            3,
-            GL_FLOAT,
-            GL_FALSE,
-            sizeof(float3),
-            reinterpret_cast<void*>(0)
-        );
+        glDeleteVertexArrays(1, &buffer.vao);
+        buffer.vao = 0;
     }
-
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
-    glBindVertexArray(0);
-
-    buffer.vao = vao;
-    buffer.vbos = std::move(vbos);
-
-    return true;
-}
-
-bool Float3Renderer::uploadFloat3Data(
-    int vboIndex,
-    const float3* data,
-    int count
-)
-{
-    if (!isValidBuffer())
-    {
-        std::cout << "Attribute buffer has not been created\n";
-        return false;
-    }
-
-    if (data == nullptr)
-    {
-        std::cout << "Data cannot be nullptr\n";
-        return false;
-    }
-
-    if (count <= 0)
-    {
-        std::cout << "Count must be greater than zero\n";
-        return false;
-    }
-
-    if (!isValidVboIndex(buffer, vboIndex))
-    {
-        return false;
-    }
-
-    const GLuint vbo = buffer.vbos[static_cast<std::size_t>(vboIndex)];
-
-    glBindBuffer(GL_ARRAY_BUFFER, vbo);
-
-    glBufferData(
-        GL_ARRAY_BUFFER,
-        static_cast<GLsizeiptr>(sizeof(float3) * count),
-        data,
-        GL_DYNAMIC_DRAW
-    );
-
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
-
-    return true;
-}
-
-bool Float3Renderer::beginRender()
-{
-    if (!isValidShaderProgram())
-    {
-        std::cout << "Shader program has not been created\n";
-        return false;
-    }
-
-    if (!isValidBuffer())
-    {
-        std::cout << "Attribute buffer has not been created\n";
-        return false;
-    }
-
-    glUseProgram(shaderProgram);
-    glBindVertexArray(buffer.vao);
-
-    return true;
-}
-
-bool Float3Renderer::endRender()
-{
-    glBindVertexArray(0);
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
-    glUseProgram(0);
-
-    return true;
 }
 
 bool Float3Renderer::isValidBuffer() const
 {
-    return buffer.vao != 0 && !buffer.vbos.empty();
+    return buffer.vao != 0 && !buffer.ssbos.empty();
 }
 
 bool Float3Renderer::isValidShaderProgram() const
@@ -414,20 +474,20 @@ bool Float3Renderer::isValidShaderProgram() const
     return shaderProgram != 0;
 }
 
-bool Float3Renderer::isValidVboIndex(
-    const PositionAttributeBuffer& buffer,
-    int vboIndex
+bool Float3Renderer::isValidSsboIndex(
+    const RendererBuffer& buffer,
+    int ssboIndex
 ) const
 {
-    if (vboIndex < 0)
+    if (ssboIndex < 0)
     {
-        std::cout << "VBO index cannot be negative\n";
+        std::cout << "SSBO index cannot be negative\n";
         return false;
     }
 
-    if (static_cast<std::size_t>(vboIndex) >= buffer.vbos.size())
+    if (static_cast<std::size_t>(ssboIndex) >= buffer.ssbos.size())
     {
-        std::cout << "VBO index out of range\n";
+        std::cout << "SSBO index out of range\n";
         return false;
     }
 
