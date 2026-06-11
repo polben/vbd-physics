@@ -20,6 +20,7 @@ public:
     };
 
     Camera(const CameraConfig& config);
+    Camera();
 
     
     void resize(int width, int height);

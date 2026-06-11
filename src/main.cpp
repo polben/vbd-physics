@@ -1,27 +1,14 @@
-#include "circle_renderer.h"
-#include "render_window.h"
-#include "line_renderer.h"
-#include "mesh_renderer.h"
+#include "app.h"
+
+#include "iostream"
 
 int main()
 {
-    LineRenderer lineRenderer;
-    CircleRenderer circleRenderer;
-    MeshRenderer meshRenderer;
+    Application app;
     
-    RenderWindow window(
-        1280,
-        720,
-        "Line Renderer Test",
-        meshRenderer
-    );
+    
+    app.run();
 
-    if (!window.create())
-    {
-        return 1;
-    }
-
-    window.run();
-
+    std::cout << "Closing VBD app" << std::endl;
     return 0;
 }

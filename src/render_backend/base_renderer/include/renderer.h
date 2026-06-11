@@ -45,6 +45,11 @@ public:
         deleteBuffer();
     }
 
+    bool isInited() final
+    {
+        return initialized;
+    }
+
     bool init() final
     {
         release();
@@ -113,16 +118,11 @@ public:
 protected:
     virtual const Shader& getShader() const = 0;
 
-    virtual bool onInit()
-    {
-        return true;
-    }
+    virtual bool onInit() = 0;
 
     virtual bool onRender(Camera& camera) = 0;
 
-    virtual void onRelease()
-    {
-    }
+    virtual void onRelease() = 0;
 
     template <typename T>
     bool uploadBufferData(

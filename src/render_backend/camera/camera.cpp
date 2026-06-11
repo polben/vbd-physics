@@ -9,6 +9,19 @@ Camera::Camera(const CameraConfig& config)
 {
 }
 
+Camera::Camera()
+    : rotation(quaternion::Identity),
+      position(float3::Zero),
+      currentConfig(Camera::CameraConfig{
+            1280,
+            920,
+            1.0f,
+            0.1f,
+            100.0f
+        })
+{
+}
+
 void Camera::updatePosition(float forwardDelta, float sidewaysDelta)
 {
     float3 directionForward = this->forward();

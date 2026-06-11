@@ -12,29 +12,41 @@ find_package(glfw3 REQUIRED)
 add_library(corelibs
     external/glad/src/gl.c
 
-    src/rendering/render_window/render_window.cpp
-    src/rendering/base_renderer/shader_reader.cpp
-    src/rendering/camera/camera.cpp
+    src/render_backend/base_renderer/shader_reader.cpp
+    src/render_backend/camera/camera.cpp
     
-    src/rendering/test_renderers/line_renderer/line_renderer.cpp
-    src/rendering/test_renderers/circle_renderer/circle_renderer.cpp
-    src/rendering/test_renderers/mesh_renderer/mesh_renderer.cpp
+    src/render_backend/test_renderers/line_renderer/line_renderer.cpp
+    src/render_backend/test_renderers/circle_renderer/circle_renderer.cpp
+    src/render_backend/test_renderers/mesh_renderer/mesh_renderer.cpp
+
+    src/windowing/window.cpp
+    src/windowing/menu_window.cpp
+    src/windowing/opengl_window.cpp
+    src/windowing/editor_window.cpp
+    
+    src/runtime/app.cpp
+
 )
 
 target_include_directories(corelibs PUBLIC
     external/glad/include
 
-    src/rendering/render_window/include
-    src/rendering/base_renderer/include
-    src/rendering/camera/include
+    src/render_backend/base_renderer/include
+    src/render_backend/camera/include
 
     src/data/math/include
 
-    src/rendering/shaders/debug/include
+    src/render_backend/shaders/debug/include
 
-    src/rendering/test_renderers/line_renderer/include
-    src/rendering/test_renderers/circle_renderer/include
-    src/rendering/test_renderers/mesh_renderer/include
+    src/render_backend/test_renderers/line_renderer/include
+    src/render_backend/test_renderers/circle_renderer/include
+    src/render_backend/test_renderers/mesh_renderer/include
+
+
+    src/windowing/include
+
+    src/runtime/include
+
 )
 
 target_link_libraries(corelibs PUBLIC

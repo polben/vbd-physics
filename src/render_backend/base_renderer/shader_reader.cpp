@@ -17,7 +17,7 @@ std::filesystem::path ShaderReader::getShaderDirectory()
 {
     return getProjectRootDirectory()
         / "src"
-        / "rendering"
+        / "render_backend"
         / "shaders";
 }
 
