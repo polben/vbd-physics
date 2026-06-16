@@ -6,10 +6,10 @@
 
 #include <vector>
 
-class CircleRenderer : public Renderer<float3, float4>
+class TestCircleRenderer : public Renderer<float3, float4>
 {
 public:
-    CircleRenderer() = default;
+    TestCircleRenderer() = default;
 
 protected:
     const Shader& getShader() const override;

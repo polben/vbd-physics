@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <limits>
 #include <array>
+#include <utility>
+#include <vector>
 
 
     struct uint2
@@ -851,3 +853,441 @@ inline const mat4 mat4::Zero = mat4::zero();
     );
 }
 
+    struct aabb
+    {
+        float3 min;
+        float3 max;
+
+        constexpr aabb() = default;
+        constexpr aabb(const float3& min_, const float3& max_) : min(min_), max(max_) {}
+
+        static const aabb Inverted;
+        static const aabb Infinite;
+        static const aabb Zero;
+    };
+
+    inline const aabb aabb::Inverted = aabb(
+        float3(std::numeric_limits<float>::max(),
+               std::numeric_limits<float>::max(),
+               std::numeric_limits<float>::max()),
+        float3(std::numeric_limits<float>::lowest(),
+               std::numeric_limits<float>::lowest(),
+               std::numeric_limits<float>::lowest())
+    );
+
+    inline const aabb aabb::Infinite = aabb(
+        float3(std::numeric_limits<float>::lowest(),
+               std::numeric_limits<float>::lowest(),
+               std::numeric_limits<float>::lowest()),
+        float3(std::numeric_limits<float>::max(),
+               std::numeric_limits<float>::max(),
+               std::numeric_limits<float>::max())
+    );
+
+    inline const aabb aabb::Zero = aabb(
+        float3(0.0f, 0.0f, 0.0f),
+        float3(0.0f, 0.0f, 0.0f)
+    );
+
+    struct particleinfo
+    {
+        float radius = 0.0f;
+        int flag = 0;
+        int bodyIndex = -1;
+        float mass = -1.0f;
+        float3 locality;
+
+        static constexpr int DynamicBit = 0;
+        static constexpr int SurfaceBit = 1;
+        static constexpr int VisibleBit = 2;
+        static constexpr int SelectedBit = 3;
+
+        static constexpr int DynamicMask = 1 << DynamicBit;
+        static constexpr int SurfaceMask = 1 << SurfaceBit;
+        static constexpr int VisibleMask = 1 << VisibleBit;
+        static constexpr int SelectedMask = 1 << SelectedBit;
+
+        constexpr particleinfo() = default;
+
+        void SetMass(float newMass)
+        {
+            mass = newMass;
+        }
+
+        void SetRadius(float newRadius)
+        {
+            radius = newRadius;
+        }
+
+        void SetBit(int mask, bool value)
+        {
+            if (value)
+                flag |= mask;
+            else
+                flag &= ~mask;
+        }
+
+        void SetDynamic(bool value) { SetBit(DynamicMask, value); }
+        void SetSurface(bool value) { SetBit(SurfaceMask, value); }
+        void SetVisible(bool value) { SetBit(VisibleMask, value); }
+        void SetSelected(bool value) { SetBit(SelectedMask, value); }
+
+        [[nodiscard]] constexpr bool IsDynamic() const { return (flag & DynamicMask) != 0; }
+        [[nodiscard]] constexpr bool IsSurface() const { return (flag & SurfaceMask) != 0; }
+        [[nodiscard]] constexpr bool IsVisible() const { return (flag & VisibleMask) != 0; }
+        [[nodiscard]] constexpr bool IsSelected() const { return (flag & SelectedMask) != 0; }
+
+        void SetBodyIndex(int newBodyIndex)
+        {
+            bodyIndex = newBodyIndex;
+        }
+    };
+
+    struct distanceconstraint
+    {
+        int indexA = 0;
+        int indexB = 0;
+        float distance = 0.0f;
+        float lambda = 0.0f;
+
+        constexpr distanceconstraint() = default;
+        constexpr distanceconstraint(int indexA_, int indexB_, float distance_)
+            : indexA(indexA_), indexB(indexB_), distance(distance_), lambda(0.0f) {}
+
+        [[nodiscard]] static constexpr distanceconstraint Uniquefy(const distanceconstraint& constraint)
+        {
+            const int a = constraint.indexA;
+            const int b = constraint.indexB;
+
+            const int minIndex = a < b ? a : b;
+            const int maxIndex = a > b ? a : b;
+
+            return distanceconstraint(minIndex, maxIndex, constraint.distance);
+        }
+    };
+
+    struct volumeconstraint
+    {
+        int indexA = 0;
+        int indexB = 0;
+        int indexC = 0;
+        int indexD = 0;
+        float v0 = 0.0f;
+        float lambda = 0.0f;
+
+        constexpr volumeconstraint() = default;
+        constexpr volumeconstraint(int indexA_, int indexB_, int indexC_, int indexD_, float v0_)
+            : indexA(indexA_),
+              indexB(indexB_),
+              indexC(indexC_),
+              indexD(indexD_),
+              v0(v0_),
+              lambda(0.0f) {}
+    };
+
+    struct treenode
+    {
+        int parent = 0;
+        int left = 0;
+        int right = 0;
+        int objectindex = 0;
+
+        constexpr treenode() = default;
+        constexpr treenode(int parent_, int left_, int right_, int objectindex_)
+            : parent(parent_), left(left_), right(right_), objectindex(objectindex_) {}
+    };
+
+    struct ellipsoid
+    {
+        float3 radii;
+        float3 axis0;
+        float3 axis1;
+        float3 axis2;
+        float3 eigen;
+        float3 center;
+
+        constexpr ellipsoid() = default;
+        constexpr ellipsoid(
+            const float3& radii_,
+            const float3& axis0_,
+            const float3& axis1_,
+            const float3& axis2_,
+            const float3& eigen_,
+            const float3& center_)
+            : radii(radii_),
+              axis0(axis0_),
+              axis1(axis1_),
+              axis2(axis2_),
+              eigen(eigen_),
+              center(center_) {}
+    };
+
+    enum class CollisionMode
+    {
+        COLLISION_MODE_PARTICLE = 0,
+        COLLISION_MODE_EDGE = 1,
+    };
+
+    enum class FitMode
+    {
+        ABSOLUTE = 0,
+        INCREMENTAL = 1,
+    };
+
+    struct traceinfo_t
+    {
+        float tmax = 0.0f;
+        float thit = -1.0f;
+        int primitiveindex = -1;
+        int hitCount = -1;
+
+        constexpr traceinfo_t() = default;
+
+        constexpr traceinfo_t(float tmax_, float thit_, int primitiveindex_)
+            : tmax(tmax_),
+              thit(thit_),
+              primitiveindex(primitiveindex_),
+              hitCount(-1) {}
+
+        explicit constexpr traceinfo_t(float tmax_)
+            : tmax(tmax_),
+              thit(-1.0f),
+              primitiveindex(-1),
+              hitCount(-1) {}
+    };
+
+    using traceinfo = traceinfo_t;
+
+    struct ray
+    {
+        float3 dir;
+        float3 origin;
+        traceinfo_t traceinfo;
+
+        constexpr ray() = default;
+
+        constexpr ray(const float3& dir_, const float3& origin_, float tmax)
+            : dir(dir_), origin(origin_), traceinfo(tmax) {}
+
+        [[nodiscard]] static ray NullRay()
+        {
+            ray ret;
+            ret.origin = float3(
+                std::numeric_limits<float>::max(),
+                std::numeric_limits<float>::lowest(),
+                std::numeric_limits<float>::lowest()
+            );
+            ret.dir = float3(
+                std::numeric_limits<float>::lowest(),
+                std::numeric_limits<float>::max(),
+                std::numeric_limits<float>::lowest()
+            );
+            ret.traceinfo = traceinfo_t(0.0f);
+
+            return ret;
+        }
+
+        [[nodiscard]] static bool equal(const ray& r1, const ray& r2)
+        {
+            return float3::ApproxEquals(r1.dir, r2.dir) &&
+                   float3::ApproxEquals(r1.origin, r2.origin) &&
+                   float3::ApproxEquals(float3(r1.traceinfo.tmax), float3(r2.traceinfo.tmax));
+        }
+    };
+
+    struct particlebody
+    {
+        float3 position;
+        quaternion orientation = quaternion::identity();
+        float derivedMass = -1.0f;
+
+        int particleStart = 0;
+        int particleCount = 0;
+        int bodyIndex = 0;
+
+        constexpr particlebody() = default;
+
+        particlebody(
+            const float3& position_,
+            const quaternion& orientation_,
+            int particleStart_,
+            int particleCount_,
+            int bodyIndex_)
+            : position(position_),
+              orientation(quaternion::normalize(orientation_)),
+              derivedMass(-1.0f),
+              particleStart(particleStart_),
+              particleCount(particleCount_),
+              bodyIndex(bodyIndex_) {}
+    };
+
+    struct bodyid
+    {
+        int bodyNumber = 0;
+        int2 particleRange;
+        int2 distanceRange;
+        int2 volumeRange;
+
+        float rigidness = 0.0f;
+        float distanceStiffness = 0.0f;
+        float volumeStiffness = 0.0f;
+        float linearDampening = 0.0f;
+        float structuralDampening = 0.0f;
+        float collisionFriction = 0.0f;
+
+        [[nodiscard]] constexpr int ParticleCount() const
+        {
+            return particleRange.y - particleRange.x;
+        }
+
+        [[nodiscard]] constexpr int DistanceCount() const
+        {
+            return distanceRange.y - distanceRange.x;
+        }
+
+        [[nodiscard]] constexpr int VolumeCount() const
+        {
+            return volumeRange.y - volumeRange.x;
+        }
+
+        [[nodiscard]] bool TryGetParticleIndex(int id, int& index) const
+        {
+            if (id >= ParticleCount())
+            {
+                index = -1;
+                return false;
+            }
+
+            index = particleRange.x + id;
+            return true;
+        }
+
+        [[nodiscard]] bool TryGetDistanceIndex(int id, int& index) const
+        {
+            if (id >= DistanceCount())
+            {
+                index = -1;
+                return false;
+            }
+
+            index = distanceRange.x + id;
+            return true;
+        }
+
+        [[nodiscard]] bool TryGetVolumeIndex(int id, int& index) const
+        {
+            if (id >= VolumeCount())
+            {
+                index = -1;
+                return false;
+            }
+
+            index = volumeRange.x + id;
+            return true;
+        }
+    };
+
+    struct simulationdata
+    {
+        int numParticles = 0;
+        int numDistances = 0;
+        int numVolumes = 0;
+        int numBodies = 0;
+        int numJoints = 0;
+    };
+
+    struct simulationsize
+    {
+        int maxParticles = 0;
+        int maxDistances = 0;
+        int maxVolumes = 0;
+        int maxBodies = 0;
+        int maxJoints = 0;
+        int maxRays = 0;
+    };
+
+    struct simulationsettings
+    {
+        float deltaTime = 0.0f;
+        int substeps = 0;
+        std::uint8_t gravity = 0;
+        std::uint8_t collisions = 0;
+
+        [[nodiscard]] constexpr bool Collisions() const
+        {
+            return collisions != 0;
+        }
+
+        [[nodiscard]] constexpr bool Gravity() const
+        {
+            return gravity != 0;
+        }
+    };
+
+    struct joint
+    {
+        int bodyA = 0;
+        int bodyB = 0;
+
+        float3 localTranslationBodyA;
+        float3 localTranslationBodyB;
+        float3 jointPosition;
+
+        float constrainDistance = 0.0f;
+
+        constexpr joint() = default;
+
+        constexpr joint(
+            int bodyA_,
+            int bodyB_,
+            const float3& jointPos_,
+            float constrainDistance_)
+            : bodyA(bodyA_),
+              bodyB(bodyB_),
+              localTranslationBodyA(0.0f),
+              localTranslationBodyB(0.0f),
+              jointPosition(jointPos_),
+              constrainDistance(constrainDistance_) {}
+    };
+
+    struct bodycorrection
+    {
+        float3 linear;
+        float3 angular;
+        std::uint32_t linearCount = 0;
+        std::uint32_t angularCount = 0;
+    };
+
+    struct triangle
+    {
+        int a = 0;
+        int b = 0;
+        int c = 0;
+    };
+
+    struct softbody
+    {
+        std::vector<float3> particles;
+        std::vector<particleinfo> particleinfos;
+        std::vector<distanceconstraint> distanceconstraints;
+        std::vector<volumeconstraint> volumeconstraints;
+        std::vector<std::uint32_t> neighborhoods;
+
+        softbody() = default;
+
+        softbody(
+            std::vector<float3> particles_,
+            std::vector<particleinfo> particleinfos_,
+            std::vector<distanceconstraint> distanceconstraints_,
+            std::vector<volumeconstraint> volumeconstraints_,
+            std::vector<std::uint32_t> neighborhoods_)
+            : particles(std::move(particles_)),
+              particleinfos(std::move(particleinfos_)),
+              distanceconstraints(std::move(distanceconstraints_)),
+              volumeconstraints(std::move(volumeconstraints_)),
+              neighborhoods(std::move(neighborhoods_)) {}
+
+        static const softbody NullBody;
+    };
+
+    inline const softbody softbody::NullBody = softbody();

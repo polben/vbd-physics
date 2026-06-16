@@ -6,7 +6,6 @@ int main()
 {
     Application app;
     
-    
     app.run();
 
     std::cout << "Closing VBD app" << std::endl;

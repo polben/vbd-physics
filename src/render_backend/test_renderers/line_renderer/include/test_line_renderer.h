@@ -6,10 +6,10 @@
 
 #include <vector>
 
-class LineRenderer : public Renderer<float3, float3>
+class TestLineRenderer : public Renderer<float3, float3>
 {
 public:
-    LineRenderer() = default;
+    TestLineRenderer() = default;
 
 protected:
     const Shader& getShader() const override;

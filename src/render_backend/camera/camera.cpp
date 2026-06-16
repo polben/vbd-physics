@@ -4,14 +4,14 @@
 
 Camera::Camera(const CameraConfig& config)
     : rotation(quaternion::Identity),
-      position(float3::Zero),
+      position(float3::One),
       currentConfig(config)
 {
 }
 
 Camera::Camera()
     : rotation(quaternion::Identity),
-      position(float3::Zero),
+      position(float3::One),
       currentConfig(Camera::CameraConfig{
             1280,
             920,
@@ -20,6 +20,44 @@ Camera::Camera()
             100.0f
         })
 {
+}
+
+ray Camera::screenPointToRay(float screenX, float screenY) {
+    const float width = static_cast<float>(currentConfig.width);
+    const float height = static_cast<float>(currentConfig.height);
+
+    if (width <= 0.0f || height <= 0.0f) {
+        return ray::NullRay();
+    }
+
+    const float ndcX = (2.0f * screenX / width) - 1.0f;
+    const float ndcY = 1.0f - (2.0f * screenY / height);
+
+    const float aspect = width / height;
+
+    const float halfVerticalSize =
+        std::tan(currentConfig.fovYRadians * 0.5f);
+
+    const float halfHorizontalSize =
+        aspect * halfVerticalSize;
+
+    const float3 cameraForward = float3::normalizeSafe(-forward());
+    const float3 cameraUp = float3::normalizeSafe(up());
+
+    const float3 cameraRight =
+        float3::normalizeSafe(float3::cross(cameraForward, cameraUp));
+
+    const float3 rayDirection = float3::normalizeSafe(
+        cameraForward +
+        cameraRight * (ndcX * halfHorizontalSize) +
+        cameraUp * (ndcY * halfVerticalSize)
+    );
+
+    return ray(
+        rayDirection,
+        position,
+        currentConfig.farPlane
+    );
 }
 
 void Camera::updatePosition(float forwardDelta, float sidewaysDelta)

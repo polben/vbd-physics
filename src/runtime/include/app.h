@@ -4,9 +4,6 @@
 #include <vector>
 #include "window.h"
 
-
-#include "opengl_window.h"
-
 class Application{
 
 public:

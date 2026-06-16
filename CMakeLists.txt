@@ -15,9 +15,16 @@ add_library(corelibs
     src/render_backend/base_renderer/shader_reader.cpp
     src/render_backend/camera/camera.cpp
     
-    src/render_backend/test_renderers/line_renderer/line_renderer.cpp
-    src/render_backend/test_renderers/circle_renderer/circle_renderer.cpp
+    src/render_backend/test_renderers/line_renderer/test_line_renderer.cpp
+    src/render_backend/test_renderers/circle_renderer/test_circle_renderer.cpp
     src/render_backend/test_renderers/mesh_renderer/mesh_renderer.cpp
+
+    src/render_backend/renderers/grid_renderer.cpp
+    src/render_backend/renderers/line_renderer.cpp
+    src/render_backend/renderers/circle_renderer.cpp
+
+    src/editor_backend/editor.cpp
+    src/editor_backend/transform.cpp
 
     src/windowing/window.cpp
     src/windowing/menu_window.cpp
@@ -42,6 +49,11 @@ target_include_directories(corelibs PUBLIC
     src/render_backend/test_renderers/circle_renderer/include
     src/render_backend/test_renderers/mesh_renderer/include
 
+    src/compute_backend/include
+
+    src/editor_backend/include
+
+    src/render_backend/renderers/include
 
     src/windowing/include
 

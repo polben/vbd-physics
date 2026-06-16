@@ -1,6 +1,4 @@
 #include "app.h"
-#include "menu_window.h"
-#include "editor_window.h"
 
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
@@ -9,6 +7,9 @@
 
 #include <chrono>
 #include <thread>
+
+#include "menu_window.h"
+#include "editor_window.h"
 
 Application::Application() {
     glfwSetErrorCallback(Application::glfwErrorCallback);
@@ -24,7 +25,7 @@ Application::Application() {
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-    appWindows.push_back(std::make_unique<MenuWindow>());
+    //appWindows.push_back(std::make_unique<MenuWindow>());
 }
 
 Application::~Application()
@@ -59,6 +60,9 @@ void Application::run()
     constexpr double targetFrameTime = 1.0 / targetFPS;
 
     double lastFrameTime = glfwGetTime();
+
+    double debugTimer = glfwGetTime();
+    int frameCount = 0;
 
     while (!appWindows.empty())
     {
@@ -97,15 +101,34 @@ void Application::run()
             ++it;
         }
 
-        const double frameEnd = glfwGetTime();
-        const double frameDuration = frameEnd - frameStart;
-        const double remainingTime = targetFrameTime - frameDuration;
+        const double workEnd = glfwGetTime();
+        const double workDuration = workEnd - frameStart;
+        const double remainingTime = targetFrameTime - workDuration;
 
         if (remainingTime > 0.0)
         {
             std::this_thread::sleep_for(
                 std::chrono::duration<double>(remainingTime)
             );
+        }
+
+        frameCount++;
+
+        const double now = glfwGetTime();
+        const double debugElapsed = now - debugTimer;
+
+        if (debugElapsed >= 1.0)
+        {
+            const double fps = static_cast<double>(frameCount) / debugElapsed;
+
+            std::cout
+                << "Running"
+                << " | Windows: " << appWindows.size()
+                << " | FPS: " << static_cast<int>(fps)
+                << std::endl;
+
+            frameCount = 0;
+            debugTimer = now;
         }
     }
 }

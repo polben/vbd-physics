@@ -25,7 +25,8 @@ public:
     
     void resize(int width, int height);
 
-
+    ray screenPointToRay(float screenX, float screenY);
+    
     void updatePosition(float forwardDelta, float sidewaysDelta);
     void updateView(float xDelta, float yDelta);
     float3 forward();

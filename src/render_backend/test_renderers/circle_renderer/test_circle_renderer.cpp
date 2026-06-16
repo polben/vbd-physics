@@ -1,4 +1,4 @@
-#include "circle_renderer.h"
+#include "test_circle_renderer.h"
 
 #include <array>
 #include <chrono>
@@ -294,12 +294,12 @@ namespace
     }
 }
 
-const Shader& CircleRenderer::getShader() const
+const Shader& TestCircleRenderer::getShader() const
 {
     return shader;
 }
 
-bool CircleRenderer::onInit()
+bool TestCircleRenderer::onInit()
 {
     positions.clear();
     circleData.clear();
@@ -313,7 +313,7 @@ bool CircleRenderer::onInit()
     return true;
 }
 
-bool CircleRenderer::onRender(Camera& camera)
+bool TestCircleRenderer::onRender(Camera& camera)
 {
     const float time = getElapsedTimeSeconds();
 
@@ -379,7 +379,7 @@ bool CircleRenderer::onRender(Camera& camera)
     return true;
 }
 
-void CircleRenderer::onRelease()
+void TestCircleRenderer::onRelease()
 {
     positions.clear();
     circleData.clear();

@@ -1,4 +1,4 @@
-#include "line_renderer.h"
+#include "test_line_renderer.h"
 
 #include <array>
 #include <iostream>
@@ -353,12 +353,12 @@ namespace
     }
 }
 
-const Shader& LineRenderer::getShader() const
+const Shader& TestLineRenderer::getShader() const
 {
     return shader;
 }
 
-bool LineRenderer::onInit()
+bool TestLineRenderer::onInit()
 {
     positions.clear();
     colors.clear();
@@ -372,7 +372,7 @@ bool LineRenderer::onInit()
     return true;
 }
 
-bool LineRenderer::onRender(Camera& camera)
+bool TestLineRenderer::onRender(Camera& camera)
 {
     const float time = getElapsedTimeSeconds();
 
@@ -437,7 +437,7 @@ bool LineRenderer::onRender(Camera& camera)
     return true;
 }
 
-void LineRenderer::onRelease()
+void TestLineRenderer::onRelease()
 {
     positions.clear();
     colors.clear();
