@@ -23,7 +23,7 @@ add_library(corelibs
     src/render_backend/renderers/line_renderer.cpp
     src/render_backend/renderers/circle_renderer.cpp
 
-    src/editor_backend/editor.cpp
+    src/editor_backend/editor.cpp 
     src/editor_backend/transform.cpp
 
     src/windowing/window.cpp
@@ -48,6 +48,8 @@ target_include_directories(corelibs PUBLIC
     src/render_backend/test_renderers/line_renderer/include
     src/render_backend/test_renderers/circle_renderer/include
     src/render_backend/test_renderers/mesh_renderer/include
+
+    src/render_backend/utils/include
 
     src/compute_backend/include
 

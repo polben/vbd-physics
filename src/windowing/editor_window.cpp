@@ -1,20 +1,21 @@
 #include "editor_window.h"
 #include "interface_renderer.h"
+#include "line_utils.h"
 
 #include <cmath>
 #include <vector>
 
 void EditorWindow::onUpdate(float deltaTime)
 {
-    Input input = updateInput(deltaTime);
+    Input& input = updateInput(deltaTime);
 
     lineRenderer.clear();
     circleRenderer.clear();
 
     editor.update(input);
 
-    std::vector<float3> lines = editor.getRenderLines();
-    std::vector<float3> colors = editor.getRenderColors();
+    LineUtils::LineData editorLineData = editor.getDrawData(input);
+
 
     if (!ray::equal(input.mouseRay, ray::NullRay())) {
         const float rayStartDistance = 0.15f;
@@ -30,29 +31,35 @@ void EditorWindow::onUpdate(float deltaTime)
         const float3 rayColor = float3(1.0f, 1.0f, 0.0f);
 
         // Main mouse ray
-        lines.push_back(rayStart);
-        lines.push_back(rayEnd);
-        colors.push_back(rayColor);
-        colors.push_back(rayColor);
+        LineUtils::addLine(editorLineData, rayStart, rayEnd, rayColor);
 
         // Small cross at ray end - X
-        lines.push_back(rayEnd + float3::X * crossSize);
-        lines.push_back(rayEnd - float3::X * crossSize);
-        colors.push_back(rayColor);
-        colors.push_back(rayColor);
+        LineUtils::addLine(
+            editorLineData,
+            rayEnd + float3::X * crossSize,
+            rayEnd - float3::X * crossSize,
+            rayColor
+        );
 
         // Small cross at ray end - Y
-        lines.push_back(rayEnd + float3::Y * crossSize);
-        lines.push_back(rayEnd - float3::Y * crossSize);
-        colors.push_back(rayColor);
-        colors.push_back(rayColor);
+        LineUtils::addLine(
+            editorLineData,
+            rayEnd + float3::Y * crossSize,
+            rayEnd - float3::Y * crossSize,
+            rayColor
+        );
 
         // Small cross at ray end - Z
-        lines.push_back(rayEnd + float3::Z * crossSize);
-        lines.push_back(rayEnd - float3::Z * crossSize);
-        colors.push_back(rayColor);
-        colors.push_back(rayColor);
+        LineUtils::addLine(
+            editorLineData,
+            rayEnd + float3::Z * crossSize,
+            rayEnd - float3::Z * crossSize,
+            rayColor
+        );
     }
+
+    const auto& lines = editorLineData.positions;
+    const auto& colors = editorLineData.colors;
 
     for (int i = 0; i + 1 < lines.size() && i + 1 < colors.size(); i += 2) {
         lineRenderer.addLine(lines[i], lines[i + 1], colors[i], colors[i + 1]);
@@ -91,65 +98,31 @@ void EditorWindow::onCameraChange()
     camera.resize(framebufferWidth, framebufferHeight);
 }
 
-Input EditorWindow::updateInput(float deltaTime)
+Input& EditorWindow::updateInput(float deltaTime)
 {
     GLFWwindow* window = getWindowPointer();
 
-    Input input;
+    input.update(window, deltaTime);
 
-    double mouseX = 0.0;
-    double mouseY = 0.0;
-    glfwGetCursorPos(window, &mouseX, &mouseY);
+    const int framebufferWidth =
+        static_cast<int>(input.windowSize.x);
 
-    int windowWidth = 0;
-    int windowHeight = 0;
-    glfwGetWindowSize(window, &windowWidth, &windowHeight);
-
-    int framebufferWidth = 0;
-    int framebufferHeight = 0;
-    glfwGetFramebufferSize(window, &framebufferWidth, &framebufferHeight);
-
-    const float scaleX =
-        windowWidth > 0
-            ? static_cast<float>(framebufferWidth) / static_cast<float>(windowWidth)
-            : 1.0f;
-
-    const float scaleY =
-        windowHeight > 0
-            ? static_cast<float>(framebufferHeight) / static_cast<float>(windowHeight)
-            : 1.0f;
-
-    const float mouseFramebufferX =
-        static_cast<float>(mouseX) * scaleX;
-
-    const float mouseFramebufferY =
-        static_cast<float>(mouseY) * scaleY;
+    const int framebufferHeight =
+        static_cast<int>(input.windowSize.y);
 
     camera.resize(framebufferWidth, framebufferHeight);
-
-    input.leftMouseDown =
-        glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
-
-    input.rightMouseDown =
-        glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
-
-    input.mousePosition = float3(
-        mouseFramebufferX,
-        mouseFramebufferY,
-        0.0f
-    );
-
-    input.windowSize = float3(
-        static_cast<float>(framebufferWidth),
-        static_cast<float>(framebufferHeight),
-        0.0f
-    );
 
     const bool cinematicMode = true;
         // glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS;
 
     const float activeMouseSens =
         cinematicMode ? cinematicMouseSens : mouseSens;
+
+    const double mouseX =
+        static_cast<double>(input.rawMousePosition.x);
+
+    const double mouseY =
+        static_cast<double>(input.rawMousePosition.y);
 
     const float rawXDelta =
         static_cast<float>(mouseX - m_lastMouseX) * activeMouseSens;
@@ -169,8 +142,8 @@ Input EditorWindow::updateInput(float deltaTime)
         m_smoothedMouseYDelta = 0.0f;
 
         input.mouseRay = camera.screenPointToRay(
-            mouseFramebufferX,
-            mouseFramebufferY
+            input.mousePosition.x,
+            input.mousePosition.y
         );
 
         return input;
@@ -188,8 +161,8 @@ Input EditorWindow::updateInput(float deltaTime)
         input.mouseDelta = float3(0.0f);
 
         input.mouseRay = camera.screenPointToRay(
-            mouseFramebufferX,
-            mouseFramebufferY
+            input.mousePosition.x,
+            input.mousePosition.y
         );
 
         return input;
@@ -254,8 +227,8 @@ Input EditorWindow::updateInput(float deltaTime)
 
     // Important: calculate ray AFTER camera movement/view update.
     input.mouseRay = camera.screenPointToRay(
-        mouseFramebufferX,
-        mouseFramebufferY
+        input.mousePosition.x,
+        input.mousePosition.y
     );
 
     return input;

@@ -1,48 +1,100 @@
 #pragma once
 
-#include "bounding_box.h"
+#include "line_utils.h"
 #include "scalars_math.h"
 #include <memory>
 #include <vector>
 #include "input.h"
 
-class Transform{
+#include <iostream>
+#include "base_widget.h"
+#include <algorithm>
 
+class Transform {
 public:
-    Transform();
+    explicit Transform(Transform* parent = nullptr);
 
-    void update(Input& input);
-    virtual void onUpdate() {};
+    virtual ~Transform() = default;
 
-    std::vector<float3> getRenderLines();
-    std::vector<float3> getRenderLineColors();
 
-    void updatePosition(float3 positionDelta){
-        this->position = this->position + positionDelta;
+    template <typename T, typename... Args>
+    BaseWidget* addWidget(Args&&... args) {
+        std::unique_ptr<BaseWidget> widget = std::make_unique<T>(this, std::forward<Args>(args)...);
+        widgets.push_back(std::move(widget));
+        return widgets.back().get();
     }
 
-    quaternion getRotation(){ return rotation; }
-    float3 getPosition(){ return position; }
-
-protected:
-    virtual std::vector<float3> onRenderLines() {
-        return std::vector<float3>();
-    };
-    virtual std::vector<float3> onRenderLineColors() {
-        return std::vector<float3>();
-    };
+    Transform* getParent() const {
+        return parent;
+    }
 
 
-    // decentralized tracing
+    std::vector<Transform*> getChildren(){
+        return children;
+    }
+
+    void addChild(Transform* child){
+        children.push_back(child);
+    }
+
+    void removeChild(Transform* child){
+
+        auto it = std::find(children.begin(), children.end(), child);
+        if(it != children.end()){
+            children.erase(it);
+        }
+
+    }
+
+    std::vector<std::unique_ptr<BaseWidget>>& getWidgets(){
+        return widgets;
+    }
+
+    LineUtils::LineData drawWidgets( Input& input, bool showBoundingBoxes = true){
+
+        LineUtils::LineData drawData;
+
+        for(std::unique_ptr<BaseWidget>& childWidget : widgets){
+            drawData += childWidget->getRenderData(showBoundingBoxes, input.deltaTime);
+        }
+
+        return drawData;
+    }
+
+    int input(Input& input, std::vector<BaseWidget*> selectedWidgets) {
+
+        for(std::unique_ptr<BaseWidget>& widget : this->getWidgets()){
+            if(std::find(selectedWidgets.begin(), selectedWidgets.end(), widget.get()) != selectedWidgets.end()){
+                widget->interact(input);
+            }
+        }
+
+        return 0;
+    }
+
+    float3 getPosition(){
+        return position;
+    }
+
+    quaternion getRotation(){
+        return rotation;
+    }
+
+    void setPosition(float3 position){
+        this->position = position;
+    }
+
+    void setRotation(quaternion rotation){
+        this->rotation = rotation;
+    }
+
 private:
-
+    Transform* parent = nullptr;
     std::vector<Transform*> children;
-    std::vector<std::unique_ptr<BoundingBox>> boundingBoxes;
+    std::vector<std::unique_ptr<BaseWidget>> widgets;
 
 protected:
     float3 position;
     quaternion rotation;
-
-    std::vector<float3> renderLines;
-    std::vector<float3> renderLineColors;
+    bool traceSelected;
 };

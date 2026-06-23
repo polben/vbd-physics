@@ -1,5 +1,6 @@
 #pragma once
 
+#include "line_utils.h"
 #include "scalars_math.h"
 #include "transform.h"
 
@@ -7,18 +8,21 @@
 #include <memory>
 #include "input.h"
 
+#include "widget_selector.h"
+
 class Editor {
 
 public:
     Editor();
 
-    std::vector<float3> getRenderLines(); 
-    std::vector<float3> getRenderColors(); 
-
+    LineUtils::LineData getDrawData(Input& input);
     void update(Input& input);
 
     void castRay(ray r);
     
 private:
     std::vector<std::unique_ptr<Transform>> transforms;
+    WidgetSelector selector;
+
+    bool showWidgetBoundingBoxes = false;
 };

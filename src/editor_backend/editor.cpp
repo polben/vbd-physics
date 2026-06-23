@@ -3,56 +3,48 @@
 #include <iostream>
 #include <memory>
 
+#include "axis_widget.h"
+#include "base_widget.h"
+#include "line_utils.h"
+#include "scalars_math.h"
 #include "transform.h"
 #include "input.h"
 
 Editor::Editor() {
     std::cout << "Editor created" << std::endl;
 
-    
-    transforms.push_back(std::make_unique<Transform>());
+    auto t1 = std::make_unique<Transform>();
+
+    transforms.push_back(std::move(t1));
+
+    auto t2 = std::make_unique<Transform>();
+    t2->setPosition(float3::One);
+    transforms.push_back(std::move(t2));
 }
 
 void Editor::castRay(ray r){
 
 }
 
-std::vector<float3> Editor::getRenderColors() {
-    std::vector<float3> colors;
+LineUtils::LineData Editor::getDrawData(Input& input){
+    LineUtils::LineData editorRenderData;
 
     for (const std::unique_ptr<Transform>& transform : transforms) {
-        std::vector<float3> transformColors = transform->getRenderLineColors();
-
-        colors.insert(
-            colors.end(),
-            transformColors.begin(),
-            transformColors.end()
-        );
+        editorRenderData += transform->drawWidgets(input, this->showWidgetBoundingBoxes);
     }
 
-    return colors;
-}
-
-std::vector<float3> Editor::getRenderLines() {
-    std::vector<float3> lines;
-
-    for (const std::unique_ptr<Transform>& transform : transforms) {
-        std::vector<float3> transformLines = transform->getRenderLines();
-
-        lines.insert(
-            lines.end(),
-            transformLines.begin(),
-            transformLines.end()
-        );
-    }
-
-    return lines;
+    return editorRenderData;
 }
 
 void Editor::update(Input& input) {
     std::cout << "Editor updating" << std::endl;
 
-    for (std::unique_ptr<Transform>& transform : transforms) {
-        transform->update(input);
+    std::vector<BaseWidget*> selectedWidgets = selector.trace(input, transforms);
+ 
+    if(selectedWidgets[0] != nullptr){ // could trace agains multiple objects, but it only make sense to trace for one for now
+
+        for (std::unique_ptr<Transform>& transform : transforms) {
+            transform->input(input, selectedWidgets);
+        }
     }
 }

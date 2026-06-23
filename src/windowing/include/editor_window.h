@@ -34,7 +34,7 @@ public:
 
 private:
     std::vector<InterfaceRenderer*> getRenderers();
-    Input updateInput(float deltaTime);
+    Input& updateInput(float deltaTime);
 
 private:
     Editor editor;

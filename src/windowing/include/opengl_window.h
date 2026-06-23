@@ -7,6 +7,7 @@
 #include <GLFW/glfw3.h>
 
 #include "camera.h"
+#include "input.h"
 #include "interface_renderer.h"
 
 #include "window.h"
@@ -30,4 +31,6 @@ protected:
         const std::vector<InterfaceRenderer*>& renderers,
         Camera& camera
     );
+
+    Input input;
 };
