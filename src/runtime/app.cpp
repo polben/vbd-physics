@@ -10,6 +10,8 @@
 
 #include "menu_window.h"
 #include "editor_window.h"
+#include "opengl_context.h"
+#include "simulation_window.h"
 
 Application::Application() {
     glfwSetErrorCallback(Application::glfwErrorCallback);
@@ -30,15 +32,15 @@ Application::Application() {
 
 Application::~Application()
 {
-    for (auto& window : appWindows)
+    for (auto& context : contexts)
     {
-        if (window)
+        if (context)
         {
-            window->terminate();
+            context->terminate();
         }
     }
 
-    appWindows.clear();
+    contexts.clear();
 
     if (startup)
     {
@@ -54,7 +56,8 @@ void Application::run()
         return;
     }
 
-    appWindows.push_back(std::make_unique<EditorWindow>());
+    contexts.push_back(std::make_unique<EditorWindow>());
+    contexts.push_back(std::make_unique<SimulationWindow>());
 
     constexpr double targetFPS = 60.0;
     constexpr double targetFrameTime = 1.0 / targetFPS;
@@ -64,7 +67,7 @@ void Application::run()
     double debugTimer = glfwGetTime();
     int frameCount = 0;
 
-    while (!appWindows.empty())
+    while (!contexts.empty())
     {
         const double frameStart = glfwGetTime();
 
@@ -73,29 +76,17 @@ void Application::run()
         const double deltaTime = frameStart - lastFrameTime;
         lastFrameTime = frameStart;
 
-        for (auto it = appWindows.begin(); it != appWindows.end(); )
+        for (auto it = contexts.begin(); it != contexts.end(); )
         {
-            Window& window = **it;
+            OpenglContext& context = **it;
 
-            if (window.shouldTerminate())
+            context.update();
+
+            if (context.shouldTerminate())
             {
-                window.terminate();
-                it = appWindows.erase(it);
+                context.terminate();
+                it = contexts.erase(it);
                 continue;
-            }
-
-            window.update(deltaTime);
-
-            if (window.shouldTerminate())
-            {
-                window.terminate();
-                it = appWindows.erase(it);
-                continue;
-            }
-
-            if (window.canRender())
-            {
-                window.render();
             }
 
             ++it;
@@ -123,7 +114,7 @@ void Application::run()
 
             std::cout
                 << "Running"
-                << " | Windows: " << appWindows.size()
+                << " | GL Contexts: " << contexts.size()
                 << " | FPS: " << static_cast<int>(fps)
                 << std::endl;
 
@@ -131,10 +122,6 @@ void Application::run()
             debugTimer = now;
         }
     }
-}
-
-void Application::openWindow(std::unique_ptr<Window> window) {
-    appWindows.push_back(std::move(window));
 }
 
 void Application::glfwErrorCallback(

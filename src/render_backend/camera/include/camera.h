@@ -3,6 +3,8 @@
 
 #include <array>
 
+class Input;
+
 class Camera{
 
     quaternion rotation;
@@ -21,6 +23,8 @@ public:
 
     Camera(const CameraConfig& config);
     Camera();
+
+    void updateFromInput(const Input& input);
 
     
     void resize(int width, int height);

@@ -6,7 +6,8 @@
 
 namespace LineUtils
 {
-    class LineData
+    
+class LineData
 {
 public:
     std::vector<float3> positions;

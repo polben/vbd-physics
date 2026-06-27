@@ -37,6 +37,13 @@
     [[nodiscard]] constexpr float3 operator*(float s, const float3& a);
     [[nodiscard]] constexpr float3 operator/(const float3& a, float s);
     [[nodiscard]] constexpr float3 operator-(const float3& v);
+    constexpr float3& operator+=(float3& a, const float3& b);
+    constexpr float3& operator-=(float3& a, const float3& b);
+    constexpr float3& operator*=(float3& a, const float3& b);
+    constexpr float3& operator/=(float3& a, const float3& b);
+
+    constexpr float3& operator*=(float3& a, float s);
+    constexpr float3& operator/=(float3& a, float s);
 
     struct float3
     {
@@ -151,6 +158,54 @@
     inline const float3 float3::X    = float3(1.0f, 0.0f, 0.0f);
     inline const float3 float3::Y    = float3(0.0f, 1.0f, 0.0f);
     inline const float3 float3::Z    = float3(0.0f, 0.0f, 1.0f);
+
+    constexpr float3& operator+=(float3& a, const float3& b)
+    {
+        a.x += b.x;
+        a.y += b.y;
+        a.z += b.z;
+        return a;
+    }
+
+    constexpr float3& operator-=(float3& a, const float3& b)
+    {
+        a.x -= b.x;
+        a.y -= b.y;
+        a.z -= b.z;
+        return a;
+    }
+
+    constexpr float3& operator*=(float3& a, const float3& b)
+    {
+        a.x *= b.x;
+        a.y *= b.y;
+        a.z *= b.z;
+        return a;
+    }
+
+    constexpr float3& operator/=(float3& a, const float3& b)
+    {
+        a.x /= b.x;
+        a.y /= b.y;
+        a.z /= b.z;
+        return a;
+    }
+
+    constexpr float3& operator*=(float3& a, float s)
+    {
+        a.x *= s;
+        a.y *= s;
+        a.z *= s;
+        return a;
+    }
+
+    constexpr float3& operator/=(float3& a, float s)
+    {
+        a.x /= s;
+        a.y /= s;
+        a.z /= s;
+        return a;
+    }
 
     struct float4
     {

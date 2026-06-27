@@ -1,55 +1,50 @@
 #include "window.h"
 
+#include "camera.h"
+#include "interface_renderer.h"
 #include "iostream"
+#include "opengl_context.h"
 #include <GLFW/glfw3.h>
+#include <vector>
 
 Window::Window(
     int width,
     int height,
     const std::string& title
-) :
+) : OpenglContext(),
     width(width),
     height(height),
-    title(title),
-    terminateFlag(false),
-    initialized(false)
+    title(title)
+
 {
-    window = glfwCreateWindow(
-        width,
-        height,
-        title.c_str(),
-        nullptr,
-        nullptr
-    );
+    GLFWwindow* context = getContext();
 
-    if(!window){
-        std::cerr << "Failed to create a GLFW window" << std::endl;
-        initialized = false;
-        return;
-    }
+    glfwSetWindowTitle(context, title.c_str());
+    glfwShowWindow(context);
+    glfwSetWindowSize(context, width, height);
 
-    glfwMakeContextCurrent(window);
+    
+    glfwMakeContextCurrent(context);
     glfwSwapInterval(0);
 
     if (!gladLoadGL(reinterpret_cast<GLADloadfunc>(glfwGetProcAddress)))
     {
         std::cerr << "Failed to initialize GLAD for window\n";
-        initialized = false;
         return;
     }
 
-    glfwSetWindowUserPointer(window, this);
+    glfwSetWindowUserPointer(context, this);
 
     glfwSetFramebufferSizeCallback(
-        window,
-        Window::framebufferSizeCallback
+        context,
+        Window::windowSizeChange
     );
 
     int framebufferWidth = 0;
     int framebufferHeight = 0;
 
     glfwGetFramebufferSize(
-        window,
+        context,
         &framebufferWidth,
         &framebufferHeight
     );
@@ -62,103 +57,74 @@ Window::Window(
     glEnable(GL_DEPTH_TEST);
     glLineWidth(1.0f);
 
-    initialized = true;
+
+    // set keys to query
+    Input& input = getInput();
+    input.addKey("w");
+    input.addKey("a");
+    input.addKey("s");
+    input.addKey("d");
+
+    return;
 }
 
 Window::~Window()
 {
-    if (window)
-    {
-        glfwDestroyWindow(window);
-        window = nullptr;
-    }
+    
 }
 
-void Window::update(float deltaTime)
-{
-    if (!initialized)
-    {
-        std::cerr << "Window is not initialized" << std::endl;
-        return;
-    }
-
-    if (glfwWindowShouldClose(window))
-    {
+int Window::contextUpdate(float deltaTime){
+    if(glfwWindowShouldClose(getContext())){
         setTerminate();
-        return;
     }
 
-    glfwMakeContextCurrent(window);
+    input.update(getContext(), deltaTime);
 
     onUpdate(deltaTime);
-
-}
-
-bool Window::canRender()
-{
-    if (!initialized || !window)
-    {
-        return false;
-    }
-
-    if (glfwWindowShouldClose(window))
-    {
-        return false;
-    }
-
-    if (glfwGetWindowAttrib(window, GLFW_ICONIFIED))
-    {
-        return false;
-    }
-
-
-    if (width <= 0 || height <= 0)
-    {
-        return false;
-    }
-
-    return true;
-}
-
-void Window::render()
-{
-
-    glfwMakeContextCurrent(window);
 
     glViewport(0, 0, width, height);
 
     glClearColor(0.1f, 0.1f, 0.15f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-    onRender();
+    std::vector<InterfaceRenderer* > renderers = get3DRenderers();
+    Camera* camera = getCamera();
 
-    glfwSwapBuffers(window);
-}
+    if(!renderers.empty() && camera != nullptr){
+        camera->updateFromInput(getInput());
 
-void Window::terminate()
-{
-    if (!window)
-    {
-        return;
+
+        for (InterfaceRenderer* renderer : get3DRenderers())
+        {
+            if (renderer == nullptr)
+            {
+                continue;
+            }
+
+            if (!renderer->isInited())
+            {
+                if (!renderer->init())
+                {
+                    std::cerr << "Renderer initialization failed\n";
+                    continue;
+                }
+            }
+
+            if (!renderer->render(*getCamera()))
+            {
+                std::cerr << "Renderer render failed\n";
+            }
+        }
     }
 
-    initialized = false;
+    onRender2D();
 
-    onTerminate();
+    glfwSwapBuffers(getContext());
 
-    glfwDestroyWindow(window);
-    window = nullptr;
+    return 0;
 }
 
-bool Window::shouldTerminate(){
-    return terminateFlag;
-}
-
-void Window::setTerminate(){
-    terminateFlag = true;
-}
-
-void Window::framebufferSizeCallback(
+void Window::windowSizeChange(
     GLFWwindow* glfwWindow,
     int width,
     int height
@@ -167,7 +133,7 @@ void Window::framebufferSizeCallback(
     Window* renderWindow =
         static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
 
-    if (!renderWindow)
+    if (!renderWindow)      
     {
         return;
     }
@@ -180,12 +146,29 @@ void Window::framebufferSizeCallback(
         return;
     }
 
-    renderWindow->onCameraChange();
+    GLFWwindow* previousContext = glfwGetCurrentContext();
 
     glfwMakeContextCurrent(glfwWindow);
+
+    renderWindow->onWindowSizeChange();
+
     glViewport(0, 0, width, height);
+
+    glfwMakeContextCurrent(previousContext);
 }
 
-GLFWwindow* Window::getWindowPointer(){
-    return window;
+void Window::onWindowSizeChange()
+{
+    Camera* camera = getCamera();
+
+    if(camera != nullptr){
+        GLFWwindow* window = getContext();
+
+        int framebufferWidth = 0;
+        int framebufferHeight = 0;
+
+        glfwGetFramebufferSize(window, &framebufferWidth, &framebufferHeight);
+
+        getCamera()->resize(framebufferWidth, framebufferHeight);
+    }
 }

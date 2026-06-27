@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <vector>
+#include "opengl_context.h"
 #include "window.h"
 
 class Application{
@@ -12,12 +13,11 @@ public:
 
     void run();
 
-    void openWindow(std::unique_ptr<Window> window);
 private:
     static void glfwErrorCallback(int error, const char* description);
 
 
 private:
-    std::vector<std::unique_ptr<Window>> appWindows;
+    std::vector<std::unique_ptr<OpenglContext>> contexts;
     bool startup;
 };

@@ -27,9 +27,8 @@ add_library(corelibs
     src/editor_backend/transform.cpp
 
     src/windowing/window.cpp
-    src/windowing/menu_window.cpp
-    src/windowing/opengl_window.cpp
     src/windowing/editor_window.cpp
+    src/windowing/simulation_window.cpp
     
     src/runtime/app.cpp
 

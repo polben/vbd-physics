@@ -3,12 +3,39 @@
 #include "scalars_math.h"
 #include <GLFW/glfw3.h>
 
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <algorithm>
+
 class Input {
 public:
+    Input()
+    {
+        initializeKeyMap();
+    }
+
+    void addKey(const std::string& name)
+    {
+        const int key = getKeyCode(name);
+
+        if (key == GLFW_KEY_UNKNOWN)
+            return;
+
+        trackedKeys.insert(key);
+        keyDown[key] = false;
+        previousKeyDown[key] = false;
+    }
+
     void update(GLFWwindow* window, float deltaTime)
     {
         previousLeftMouseDown = leftMouseDown;
         previousRightMouseDown = rightMouseDown;
+
+        for (int key : trackedKeys)
+        {
+            previousKeyDown[key] = keyDown[key];
+        }
 
         this->deltaTime = deltaTime;
 
@@ -71,8 +98,42 @@ public:
             !rightMouseDown && previousRightMouseDown;
 
         mouseDelta = rawMousePosition - previousRawMousePosition;
-
         previousRawMousePosition = rawMousePosition;
+
+        for (int key : trackedKeys)
+        {
+            keyDown[key] = glfwGetKey(window, key) == GLFW_PRESS;
+        }
+    }
+
+    bool isDown(const std::string& name) const
+    {
+        const int key = getKeyCode(name);
+
+        if (!isTracked(key))
+            return false;
+
+        return keyDown.at(key);
+    }
+
+    bool isPressed(const std::string& name) const
+    {
+        const int key = getKeyCode(name);
+
+        if (!isTracked(key))
+            return false;
+
+        return keyDown.at(key) && !previousKeyDown.at(key);
+    }
+
+    bool isReleased(const std::string& name) const
+    {
+        const int key = getKeyCode(name);
+
+        if (!isTracked(key))
+            return false;
+
+        return !keyDown.at(key) && previousKeyDown.at(key);
     }
 
 public:
@@ -99,4 +160,79 @@ private:
     bool previousRightMouseDown = false;
 
     float3 previousRawMousePosition = float3(0);
+
+    std::unordered_set<int> trackedKeys;
+    std::unordered_map<int, bool> keyDown;
+    std::unordered_map<int, bool> previousKeyDown;
+
+    std::unordered_map<std::string, int> keyMap;
+
+private:
+    bool isTracked(int key) const
+    {
+        return key != GLFW_KEY_UNKNOWN &&
+               trackedKeys.find(key) != trackedKeys.end();
+    }
+
+    int getKeyCode(std::string name) const
+    {
+        std::transform(
+            name.begin(),
+            name.end(),
+            name.begin(),
+            [](unsigned char c)
+            {
+                return static_cast<char>(std::tolower(c));
+            }
+        );
+
+        const auto it = keyMap.find(name);
+
+        if (it == keyMap.end())
+            return GLFW_KEY_UNKNOWN;
+
+        return it->second;
+    }
+
+    void initializeKeyMap()
+    {
+        for (char c = 'a'; c <= 'z'; c++)
+        {
+            std::string keyName(1, c);
+            keyMap[keyName] = GLFW_KEY_A + (c - 'a');
+        }
+
+        for (char c = '0'; c <= '9'; c++)
+        {
+            std::string keyName(1, c);
+            keyMap[keyName] = GLFW_KEY_0 + (c - '0');
+        }
+
+        keyMap["space"] = GLFW_KEY_SPACE;
+        keyMap["escape"] = GLFW_KEY_ESCAPE;
+        keyMap["esc"] = GLFW_KEY_ESCAPE;
+        keyMap["enter"] = GLFW_KEY_ENTER;
+        keyMap["return"] = GLFW_KEY_ENTER;
+        keyMap["tab"] = GLFW_KEY_TAB;
+        keyMap["backspace"] = GLFW_KEY_BACKSPACE;
+        keyMap["delete"] = GLFW_KEY_DELETE;
+
+        keyMap["left"] = GLFW_KEY_LEFT;
+        keyMap["right"] = GLFW_KEY_RIGHT;
+        keyMap["up"] = GLFW_KEY_UP;
+        keyMap["down"] = GLFW_KEY_DOWN;
+
+        keyMap["left_shift"] = GLFW_KEY_LEFT_SHIFT;
+        keyMap["right_shift"] = GLFW_KEY_RIGHT_SHIFT;
+        keyMap["shift"] = GLFW_KEY_LEFT_SHIFT;
+
+        keyMap["left_ctrl"] = GLFW_KEY_LEFT_CONTROL;
+        keyMap["right_ctrl"] = GLFW_KEY_RIGHT_CONTROL;
+        keyMap["ctrl"] = GLFW_KEY_LEFT_CONTROL;
+        keyMap["control"] = GLFW_KEY_LEFT_CONTROL;
+
+        keyMap["left_alt"] = GLFW_KEY_LEFT_ALT;
+        keyMap["right_alt"] = GLFW_KEY_RIGHT_ALT;
+        keyMap["alt"] = GLFW_KEY_LEFT_ALT;
+    }
 };

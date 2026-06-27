@@ -1,0 +1,89 @@
+// particle_update.comp
+#version 430
+
+layout(local_size_x = 256) in;
+
+struct Float3
+{
+    float x;
+    float y;
+    float z;
+};
+
+layout(std430, binding = 0) buffer PositionBuffer
+{
+    Float3 positions[];
+};
+
+layout(std430, binding = 1) buffer VelocityBuffer
+{
+    Float3 velocities[];
+};
+
+uniform float u_deltaTime;
+uniform uint u_particleCount;
+
+uniform vec3 u_minBounds;
+uniform vec3 u_maxBounds;
+uniform vec3 u_gravity;
+
+uniform float u_bounciness;
+
+void collideWithBounds(uint i)
+{
+    if (positions[i].x < u_minBounds.x)
+    {
+        positions[i].x = u_minBounds.x;
+        velocities[i].x = -velocities[i].x * u_bounciness;
+    }
+
+    if (positions[i].x > u_maxBounds.x)
+    {
+        positions[i].x = u_maxBounds.x;
+        velocities[i].x = -velocities[i].x * u_bounciness;
+    }
+
+    if (positions[i].y < u_minBounds.y)
+    {
+        positions[i].y = u_minBounds.y;
+        velocities[i].y = -velocities[i].y * u_bounciness;
+    }
+
+    if (positions[i].y > u_maxBounds.y)
+    {
+        positions[i].y = u_maxBounds.y;
+        velocities[i].y = -velocities[i].y * u_bounciness;
+    }
+
+    if (positions[i].z < u_minBounds.z)
+    {
+        positions[i].z = u_minBounds.z;
+        velocities[i].z = -velocities[i].z * u_bounciness;
+    }
+
+    if (positions[i].z > u_maxBounds.z)
+    {
+        positions[i].z = u_maxBounds.z;
+        velocities[i].z = -velocities[i].z * u_bounciness;
+    }
+}
+
+void main()
+{
+    uint i = gl_GlobalInvocationID.x;
+
+    if (i >= u_particleCount)
+    {
+        return;
+    }
+
+    velocities[i].x += u_gravity.x * u_deltaTime;
+    velocities[i].y += u_gravity.y * u_deltaTime;
+    velocities[i].z += u_gravity.z * u_deltaTime;
+
+    positions[i].x += velocities[i].x * u_deltaTime;
+    positions[i].y += velocities[i].y * u_deltaTime;
+    positions[i].z += velocities[i].z * u_deltaTime;
+
+    collideWithBounds(i);
+}

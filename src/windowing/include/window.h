@@ -5,8 +5,10 @@
 #include <GLFW/glfw3.h>
 #include <vector>
 #include "interface_renderer.h"
+#include "opengl_context.h"
+#include "input.h"
 
-class Window{
+class Window : public OpenglContext{
 
 public:
     Window(
@@ -16,27 +18,32 @@ public:
     );
     virtual ~Window();
 
-
-    virtual void onTerminate() = 0;
-    virtual void onUpdate(float deltaTime) = 0;
-    virtual void onRender() = 0;
-    virtual void onCameraChange() = 0;
-
-
-    bool shouldTerminate();
-    void setTerminate();
-    void terminate();
-    void update(float deltaTime);
-    void render();
-    bool canRender();
+    
 
 protected:
-    GLFWwindow* getWindowPointer();
+    int contextUpdate(float deltaTime) override final;
+    
+    virtual int onUpdate(float deltaTime) = 0;
+    virtual void onRender2D() {
+
+    };
+    virtual std::vector<InterfaceRenderer*> get3DRenderers() {
+        return {};
+    };
+    virtual Camera* getCamera(){
+        return nullptr;
+    };
+
     int getWidth() { return width; }
     int getHeight() { return height; }
+    Input& getInput(){
+        return input;
+    }
 
 private:
-    static void framebufferSizeCallback(
+    void onWindowSizeChange();
+
+    static void windowSizeChange(
         GLFWwindow* window,
         int width,
         int height
@@ -46,8 +53,5 @@ private:
     int width;
     int height;
     std::string title;
-    bool terminateFlag;
-    bool initialized = false;
-
-    GLFWwindow* window = nullptr;
+    Input input;
 };

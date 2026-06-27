@@ -1,5 +1,6 @@
 #pragma once
 
+#include "camera.h"
 #include "line_utils.h"
 #include "scalars_math.h"
 #include "transform.h"
@@ -16,7 +17,7 @@ public:
     Editor();
 
     LineUtils::LineData getDrawData(Input& input);
-    void update(Input& input);
+    void update(Input& input, Camera* camera);
 
     void castRay(ray r);
     

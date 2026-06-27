@@ -1,40 +1,44 @@
 #pragma once
 
 #include "camera.h"
+
 #include "circle_renderer.h"
 #include "grid_renderer.h"
 #include "interface_renderer.h"
 #include "line_renderer.h"
-#include "opengl_window.h"
 
 #include "editor.h"
-#include "input.h"
+#include "window.h"
 
 #include <vector>
 
-class EditorWindow : public OpenGLWindow {
+class EditorWindow : public Window {
 
 public:
     EditorWindow(
     int width = 1200,
     int height = 980,
     const std::string& title = "EditorWindow"
-    ) : OpenGLWindow(
+    ) : Window(
         width,
         height,
         title
     ) {
         camera.resize(width, height);
+
+        // set keys to query
+        Input& input = getInput();
+        input.addKey("w");
+        input.addKey("a");
+        input.addKey("s");
+        input.addKey("d");
     }
 
-    void onTerminate() override;
-    void onUpdate(float deltaTime) override;
-    void onRender() override;
-    void onCameraChange() override;
 
-private:
-    std::vector<InterfaceRenderer*> getRenderers();
-    Input& updateInput(float deltaTime);
+protected:
+    int onUpdate(float deltaTime) final override;
+    std::vector<InterfaceRenderer*> get3DRenderers() final override;
+    Camera* getCamera() final override;
 
 private:
     Editor editor;
@@ -44,18 +48,5 @@ private:
     LineRenderer lineRenderer;
     CircleRenderer circleRenderer;
 
-private:
-    float moveSpeed = 2.5f;
-    float mouseSens = 1.0f;
 
-    // Cinematic camera mode
-    float cinematicMouseSens = 0.25f;
-    float cinematicSmoothing = 12.0f;
-
-    float m_smoothedMouseXDelta = 0.0f;
-    float m_smoothedMouseYDelta = 0.0f;
-
-    double m_lastMouseX = 0.0;
-    double m_lastMouseY = 0.0;
-    bool m_firstMouse = true;
 };

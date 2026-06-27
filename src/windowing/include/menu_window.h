@@ -7,9 +7,11 @@ class MenuWindow : public Window{
 public:
     MenuWindow();
 
-    void onTerminate() override;
-    void onUpdate(float deltaTime) override;
-    void onRender() override;
-    void onCameraChange() override;
+    void onTerminate() override {
+
+    }
+    int onUpdate(float deltaTime) override{
+        return 0;
+    };
 
 };
