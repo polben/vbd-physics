@@ -2,26 +2,15 @@
 
 layout(local_size_x = 64) in;
 
-struct bodyid
-{
-    int bodyNumber;
-    ivec2 particleRange;
-    ivec2 distanceRange;
-    ivec2 volumeRange;
-};
 
-struct simulationsettings
-{
-    float deltaTime;
-    float subSteps;
-};
-
+// defines
 struct float3
 {
     float x;
     float y;
     float z;
 };
+
 
 struct particleinfo
 {
@@ -30,26 +19,8 @@ struct particleinfo
     int bodyIndex;
     float mass;
 
-    // layouts!
+    // layouts! dont use vec3
     float3 locality;
-};
-
-uniform bodyid uBodyId;
-uniform simulationsettings uSimSettings;
-
-layout(std430, binding = 0) buffer PositionBuffer
-{
-    float3 positions[];
-};
-
-layout(std430, binding = 1) buffer VelocityBuffer
-{
-    float3 velocities[];
-};
-
-layout(std430, binding = 2) buffer ParticleInfos
-{
-    particleinfo particleInfos[];
 };
 
 const int DynamicMask  = 1 << 0;
@@ -82,35 +53,61 @@ bool getSelected(particleinfo info)
     return hasFlag(info, SelectedMask);
 }
 
-vec3 loadFloat3(float3 value)
+vec3 fv3(float3 value)
 {
     return vec3(value.x, value.y, value.z);
 }
 
-float3 makeFloat3(vec3 value)
+float3 fv3(vec3 value)
 {
-    float3 result;
-    result.x = value.x;
-    result.y = value.y;
-    result.z = value.z;
-    return result;
+    return float3(value.x, value.y, value.z);
 }
 
-void main()
-{
-    uint threadIndex = gl_GlobalInvocationID.x;
+uniform float deltaTime;
+uniform int subSteps;
 
-    uint bodyStart = uint(uBodyId.particleRange.x);
-    uint bodyEnd   = uint(uBodyId.particleRange.y);
+uniform int bodyParticleStart;
+uniform int bodyParticleEnd;
+
+bool getParticleIndex(out int particleIndex){
+    uint threadIndex = gl_GlobalInvocationID.x;
+    uint bodyStart = uint(bodyParticleStart);
+    uint bodyEnd   = uint(bodyParticleEnd);
 
     uint bodyParticleCount = bodyEnd - bodyStart;
 
     if (threadIndex >= bodyParticleCount)
     {
-        return;
+        return false;
     }
 
-    uint particleIndex = bodyStart + threadIndex;
+    particleIndex = int(bodyStart + threadIndex);
+
+    return true;
+    
+}
+// \defines
+
+
+layout(std430, binding = 0) buffer VelocityBuffer
+{
+    float3 velocities[];
+};
+
+layout(std430, binding = 1) buffer ParticleInfos
+{
+    particleinfo particleInfos[];
+};
+
+
+void main()
+{
+    int particleIndex;
+
+    if (!getParticleIndex(particleIndex))
+    {
+        return;
+    }
 
     particleinfo info = particleInfos[particleIndex];
 
@@ -121,11 +118,11 @@ void main()
         return;
     }
 
-    vec3 velocity = loadFloat3(velocities[particleIndex]);
+    vec3 currentVelocity = fv3(velocities[particleIndex]);
 
-    float dt = uSimSettings.deltaTime / uSimSettings.subSteps;
+    float dt = deltaTime / subSteps;
 
-    velocity += vec3(0.0, -9.82, 0.0) * dt;
+    vec3 updatedVelocity = currentVelocity + vec3(0.0, -9.82, 0.0) * dt;
 
-    velocities[particleIndex] = makeFloat3(velocity);
+    velocities[particleIndex] = fv3(updatedVelocity);
 }

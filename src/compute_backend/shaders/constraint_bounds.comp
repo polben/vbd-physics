@@ -1,0 +1,245 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+// ------------------------------------------------------------
+// Shared structs / helpers
+// ------------------------------------------------------------
+
+struct float3
+{
+    float x;
+    float y;
+    float z;
+};
+
+struct particleinfo
+{
+    float radius;
+    int flag;
+    int bodyIndex;
+    float mass;
+
+    // layouts! dont use vec3
+    float3 locality;
+};
+
+const int DynamicMask  = 1 << 0;
+const int SurfaceMask  = 1 << 1;
+const int VisibleMask  = 1 << 2;
+const int SelectedMask = 1 << 3;
+
+bool hasFlag(particleinfo info, int mask)
+{
+    return (info.flag & mask) != 0;
+}
+
+bool getDynamic(particleinfo info)
+{
+    return hasFlag(info, DynamicMask);
+}
+
+vec3 fv3(float3 value)
+{
+    return vec3(value.x, value.y, value.z);
+}
+
+float3 fv3(vec3 value)
+{
+    return float3(value.x, value.y, value.z);
+}
+
+// ------------------------------------------------------------
+// Uniforms
+// ------------------------------------------------------------
+
+uniform float deltaTime;
+uniform int subSteps;
+
+uniform int bodyParticleStart;
+uniform int bodyParticleEnd;
+
+uniform vec3 boundsMin;
+uniform vec3 boundsMax;
+
+// 0.0 = no bounce, 1.0 = elastic bounce
+uniform float restitution;
+
+// 0.0 = no tangential friction, 1.0 = remove all tangent velocity on wall hit
+uniform float friction;
+
+uniform float eps;
+
+// ------------------------------------------------------------
+// Buffers
+// ------------------------------------------------------------
+
+layout(std430, binding = 0) buffer PositionBuffer
+{
+    float3 positions[];
+};
+
+layout(std430, binding = 1) buffer VelocityBuffer
+{
+    float3 velocities[];
+};
+
+layout(std430, binding = 2) buffer ParticleInfos
+{
+    particleinfo particleInfos[];
+};
+
+// ------------------------------------------------------------
+// Helpers
+// ------------------------------------------------------------
+
+bool getParticleIndex(out int particleIndex)
+{
+    uint threadIndex = gl_GlobalInvocationID.x;
+    uint bodyStart = uint(bodyParticleStart);
+    uint bodyEnd   = uint(bodyParticleEnd);
+
+    uint bodyParticleCount = bodyEnd - bodyStart;
+
+    if (threadIndex >= bodyParticleCount)
+    {
+        return false;
+    }
+
+    particleIndex = int(bodyStart + threadIndex);
+    return true;
+}
+
+void projectVelocityAgainstPlane(
+    inout vec3 velocity,
+    vec3 position,
+    vec3 normal,
+    float planeLimit,
+    float radius,
+    float dt
+)
+{
+    float allowedCenterPlane = planeLimit + radius;
+    float currentDistance = dot(position, normal) - allowedCenterPlane;
+    float predictedDistance = currentDistance + dot(velocity, normal) * dt;
+
+    // predictedDistance >= 0 means the predicted center is still inside.
+    if (predictedDistance >= 0.0)
+    {
+        return;
+    }
+
+    float normalVelocity = dot(velocity, normal);
+
+    // Minimum normal velocity needed so predictedDistance becomes 0.
+    float requiredNormalVelocity = -currentDistance / max(dt, eps);
+
+    // Only correct if velocity is too far into the wall.
+    if (normalVelocity >= requiredNormalVelocity)
+    {
+        return;
+    }
+
+    vec3 vn = normal * normalVelocity;
+    vec3 vt = velocity - vn;
+
+    // Project normal velocity so the integrated position lands on the wall.
+    vec3 projectedNormalVelocity = normal * requiredNormalVelocity;
+
+    // Add bounce only when moving into the wall.
+    if (normalVelocity < 0.0)
+    {
+        projectedNormalVelocity += normal * (-normalVelocity * restitution);
+    }
+
+    // Friction removes tangent velocity on contact.
+    vt *= max(0.0, 1.0 - friction);
+
+    velocity = projectedNormalVelocity + vt;
+}
+
+// ------------------------------------------------------------
+// Main
+// ------------------------------------------------------------
+
+void main()
+{
+    int particleIndex;
+
+    if (!getParticleIndex(particleIndex))
+    {
+        return;
+    }
+
+    particleinfo info = particleInfos[particleIndex];
+
+    if (!getDynamic(info))
+    {
+        return;
+    }
+
+    vec3 position = fv3(positions[particleIndex]);
+    vec3 velocity = fv3(velocities[particleIndex]);
+
+    float dt = deltaTime / float(subSteps);
+    float radius = info.radius;
+
+    // For min planes, inside means dot(position, normal) >= dot(boundsMin, normal) + radius.
+    projectVelocityAgainstPlane(
+        velocity,
+        position,
+        vec3(1.0, 0.0, 0.0),
+        boundsMin.x,
+        radius,
+        dt
+    );
+
+    projectVelocityAgainstPlane(
+        velocity,
+        position,
+        vec3(0.0, 1.0, 0.0),
+        boundsMin.y,
+        radius,
+        dt
+    );
+
+    projectVelocityAgainstPlane(
+        velocity,
+        position,
+        vec3(0.0, 0.0, 1.0),
+        boundsMin.z,
+        radius,
+        dt
+    );
+
+    // For max planes, flip the normal and plane value.
+    // dot(position, -X) >= -boundsMax.x + radius means position.x <= boundsMax.x - radius.
+    projectVelocityAgainstPlane(
+        velocity,
+        position,
+        vec3(-1.0, 0.0, 0.0),
+        -boundsMax.x,
+        radius,
+        dt
+    );
+
+    projectVelocityAgainstPlane(
+        velocity,
+        position,
+        vec3(0.0, -1.0, 0.0),
+        -boundsMax.y,
+        radius,
+        dt
+    );
+
+    projectVelocityAgainstPlane(
+        velocity,
+        position,
+        vec3(0.0, 0.0, -1.0),
+        -boundsMax.z,
+        radius,
+        dt
+    );
+
+    velocities[particleIndex] = fv3(velocity);
+}

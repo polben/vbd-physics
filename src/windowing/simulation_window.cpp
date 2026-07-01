@@ -1,37 +1,89 @@
 #include "simulation_window.h"
 #include "color_utils.h"
 #include "interface_renderer.h"
+#include "scalars_math.h"
 
 #include <vector>
+
+SimulationWindow::SimulationWindow(        
+    int width,
+    int height,
+    const std::string& title
+    ) : Window(width, height, title), gridRenderer(this), lineRenderer(this), circleRenderer(this)
+{
+    camera.resize(width, height);
+
+    physicsSimulation.addBody();
+}
+
+static void drawAabb(
+    LineRenderer& lineRenderer,
+    const aabb& bounds,
+    const float3& color
+);
 
 int SimulationWindow::onUpdate(float deltaTime)
 {
     lineRenderer.clear();
     circleRenderer.clear();
 
+    float simDelta = 0.01f;
+    int subSteps = 5;
    
+    aabb bounds = aabb(float3(-10, 0, -10), float3(10, 20, 10));
+    physicsSimulation.progress(simDelta, subSteps, bounds);
 
-    computeBackend.update();
 
-
-    const std::vector<float3>& positions = computeBackend.getPositions();
-    const std::vector<float>& radii = computeBackend.getRadii();
+    const std::vector<float3>& positions = physicsSimulation.getPositions();
+    const std::vector<particleinfo> pinfos = physicsSimulation.getPInfos();
 
     for (size_t i = 0; i < positions.size(); i++)
     {
         circleRenderer.addCircle(
             positions[i],
-            radii[i],
+            pinfos[i].radius,
             Colors::Pink
         );
     }
 
-    lineRenderer.addLine(float3(-5.0f, -3.0f, 0.0f), float3( 5.0f, -3.0f, 0.0f), Colors::Yellow);
-    lineRenderer.addLine(float3( 5.0f, -3.0f, 0.0f), float3( 5.0f,  3.0f, 0.0f), Colors::Yellow);
-    lineRenderer.addLine(float3( 5.0f,  3.0f, 0.0f), float3(-5.0f,  3.0f, 0.0f), Colors::Yellow);
-    lineRenderer.addLine(float3(-5.0f,  3.0f, 0.0f), float3(-5.0f, -3.0f, 0.0f), Colors::Yellow);
+    drawAabb(lineRenderer, bounds, Colors::White);
 
     return 0;
+}
+
+static void drawAabb(
+    LineRenderer& lineRenderer,
+    const aabb& bounds,
+    const float3& color
+)
+{
+    const float3 p000(bounds.min.x, bounds.min.y, bounds.min.z);
+    const float3 p100(bounds.max.x, bounds.min.y, bounds.min.z);
+    const float3 p010(bounds.min.x, bounds.max.y, bounds.min.z);
+    const float3 p110(bounds.max.x, bounds.max.y, bounds.min.z);
+
+    const float3 p001(bounds.min.x, bounds.min.y, bounds.max.z);
+    const float3 p101(bounds.max.x, bounds.min.y, bounds.max.z);
+    const float3 p011(bounds.min.x, bounds.max.y, bounds.max.z);
+    const float3 p111(bounds.max.x, bounds.max.y, bounds.max.z);
+
+    // Bottom face
+    lineRenderer.addLine(p000, p100, color);
+    lineRenderer.addLine(p100, p101, color);
+    lineRenderer.addLine(p101, p001, color);
+    lineRenderer.addLine(p001, p000, color);
+
+    // Top face
+    lineRenderer.addLine(p010, p110, color);
+    lineRenderer.addLine(p110, p111, color);
+    lineRenderer.addLine(p111, p011, color);
+    lineRenderer.addLine(p011, p010, color);
+
+    // Vertical edges
+    lineRenderer.addLine(p000, p010, color);
+    lineRenderer.addLine(p100, p110, color);
+    lineRenderer.addLine(p101, p111, color);
+    lineRenderer.addLine(p001, p011, color);
 }
 
 std::vector<InterfaceRenderer*> SimulationWindow::get3DRenderers()

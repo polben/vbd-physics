@@ -1,0 +1,214 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+// ------------------------------------------------------------
+// Shared structs / helpers
+// ------------------------------------------------------------
+
+struct float3
+{
+    float x;
+    float y;
+    float z;
+};
+
+struct particleinfo
+{
+    float radius;
+    int flag;
+    int bodyIndex;
+    float mass;
+
+    // layouts! dont use vec3
+    float3 locality;
+};
+
+const int DynamicMask  = 1 << 0;
+const int SurfaceMask  = 1 << 1;
+const int VisibleMask  = 1 << 2;
+const int SelectedMask = 1 << 3;
+
+bool hasFlag(particleinfo info, int mask)
+{
+    return (info.flag & mask) != 0;
+}
+
+bool getDynamic(particleinfo info)
+{
+    return hasFlag(info, DynamicMask);
+}
+
+vec3 fv3(float3 value)
+{
+    return vec3(value.x, value.y, value.z);
+}
+
+float3 fv3(vec3 value)
+{
+    return float3(value.x, value.y, value.z);
+}
+
+// ------------------------------------------------------------
+// Uniforms
+// ------------------------------------------------------------
+
+uniform int particleCount;
+
+uniform float deltaTime;
+uniform int subSteps;
+
+// 0.0 = no bounce, 1.0 = full elastic-ish response
+uniform float restitution;
+
+// Tangential velocity multiplier.
+// 1.0 = keep tangent velocity, 0.0 = remove tangent velocity.
+uniform float friction;
+
+uniform float eps;
+
+// ------------------------------------------------------------
+// Buffers
+// ------------------------------------------------------------
+
+layout(std430, binding = 0) buffer PositionBuffer
+{
+    float3 positions[];
+};
+
+layout(std430, binding = 1) buffer VelocityBuffer
+{
+    float3 velocities[];
+};
+
+layout(std430, binding = 2) buffer ParticleInfos
+{
+    particleinfo particleInfos[];
+};
+
+// ------------------------------------------------------------
+// Main
+// ------------------------------------------------------------
+
+void main()
+{
+    int particleIndex = int(gl_GlobalInvocationID.x);
+
+    if (particleIndex >= particleCount)
+    {
+        return;
+    }
+
+    particleinfo selfInfo = particleInfos[particleIndex];
+
+    if (!getDynamic(selfInfo))
+    {
+        return;
+    }
+
+    vec3 selfPosition = fv3(positions[particleIndex]);
+    vec3 selfVelocity = fv3(velocities[particleIndex]);
+
+    float dt = deltaTime / float(subSteps);
+
+    vec3 updatedVelocity = selfVelocity;
+
+    float selfRadius = selfInfo.radius;
+    float selfInvMass = selfInfo.mass > eps ? 1.0 / selfInfo.mass : 0.0;
+
+    if (selfInvMass <= eps)
+    {
+        return;
+    }
+
+    for (int otherIndex = 0; otherIndex < particleCount; ++otherIndex)
+    {
+        if (otherIndex == particleIndex)
+        {
+            continue;
+        }
+
+        particleinfo otherInfo = particleInfos[otherIndex];
+
+        vec3 otherPosition = fv3(positions[otherIndex]);
+        vec3 otherVelocity = fv3(velocities[otherIndex]);
+
+        float otherRadius = otherInfo.radius;
+
+        float minDistance = selfRadius + otherRadius;
+
+        vec3 predictedSelf  = selfPosition  + updatedVelocity * dt;
+        vec3 predictedOther = otherPosition + otherVelocity * dt;
+
+        vec3 delta = predictedSelf - predictedOther;
+        float distanceSquared = dot(delta, delta);
+
+        if (distanceSquared <= eps)
+        {
+            // Deterministic fallback direction if predicted positions are identical.
+            float seed = float((particleIndex * 928371 + otherIndex * 1237) & 1023) / 1023.0;
+            float angle = seed * 6.28318530718;
+            delta = vec3(cos(angle), sin(angle), 0.0);
+            distanceSquared = dot(delta, delta);
+        }
+
+        float distance = sqrt(distanceSquared);
+
+        if (distance >= minDistance)
+        {
+            continue;
+        }
+
+        vec3 normal = delta / distance;
+
+        // Relative velocity using current updated self velocity and sampled other velocity.
+        vec3 relativeVelocity = updatedVelocity - otherVelocity;
+
+        float normalSpeed = dot(relativeVelocity, normal);
+
+        // If normalSpeed >= 0, the particles are separating along the collision normal.
+        // But because the predicted positions overlap, still remove enough inward velocity
+        // to prevent the next predicted position from remaining inside.
+        float penetration = minDistance - distance;
+
+        bool otherDynamic = getDynamic(otherInfo);
+        float otherInvMass = otherInfo.mass > eps ? 1.0 / otherInfo.mass : 0.0;
+
+        if (!otherDynamic)
+        {
+            otherInvMass = 0.0;
+        }
+
+        float invMassSum = selfInvMass + otherInvMass;
+
+        if (invMassSum <= eps)
+        {
+            continue;
+        }
+
+        float selfShare = selfInvMass / invMassSum;
+
+        // Velocity correction required to move self out of predicted overlap over dt.
+        vec3 separationVelocity = normal * (penetration / max(dt, eps)) * selfShare;
+
+        // Bounce response if moving into the other particle.
+        if (normalSpeed < 0.0)
+        {
+            vec3 normalVelocity = normal * normalSpeed;
+            vec3 tangentVelocity = relativeVelocity - normalVelocity;
+
+            vec3 desiredRelativeVelocity =
+                tangentVelocity * friction
+                - normalVelocity * restitution;
+
+            vec3 deltaRelativeVelocity = desiredRelativeVelocity - relativeVelocity;
+
+            updatedVelocity += deltaRelativeVelocity * selfShare;
+        }
+
+        // Positional-overlap prevention converted into velocity.
+        updatedVelocity += separationVelocity;
+    }
+
+    velocities[particleIndex] = fv3(updatedVelocity);
+}

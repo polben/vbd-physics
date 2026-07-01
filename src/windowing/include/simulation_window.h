@@ -6,6 +6,7 @@
 #include "grid_renderer.h"
 #include "interface_renderer.h"
 #include "line_renderer.h"
+#include "simulation.h"
 #include "window.h"
 
 #include "input.h"
@@ -17,13 +18,11 @@ class SimulationWindow : public Window {
 
 public:
     SimulationWindow(
-    int width = 1200,
-    int height = 980,
-    const std::string& title = "SimulationWindow"
-    ) : Window(width, height, title), gridRenderer(this), lineRenderer(this), circleRenderer(this) {
-        camera.resize(width, height);
-    }
-
+        int width = 1200,
+        int height = 980,
+        const std::string& title = "SimulationWindow"
+    );
+    
     int onUpdate(float deltaTime) override;
 
     /*~SimulationWindow(){
@@ -37,7 +36,7 @@ private:
     Input& updateInput(float deltaTime);
 
 private:
-    ComputeBackend computeBackend;
+    Simulation physicsSimulation;
 
     Camera camera;
     GridRenderer gridRenderer;
