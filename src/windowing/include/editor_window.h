@@ -19,21 +19,18 @@ public:
     int width = 1200,
     int height = 980,
     const std::string& title = "EditorWindow"
-    ) : Window(
-        width,
-        height,
-        title
-    ) {
+    ) : Window(width, height, title), lineRenderer(this), gridRenderer(this), circleRenderer(this)
+    {
         camera.resize(width, height);
-
-        // set keys to query
-        Input& input = getInput();
-        input.addKey("w");
-        input.addKey("a");
-        input.addKey("s");
-        input.addKey("d");
     }
 
+    
+    /*~EditorWindow(){
+        // destructors of renderes ran, but context was not current.
+        // adding this:
+            useCurrentContext();
+        // resolved the problem, but now renderes take a context in their constructors, and now are guarded during destruction.
+    }*/
 
 protected:
     int onUpdate(float deltaTime) final override;

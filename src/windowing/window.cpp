@@ -68,14 +68,11 @@ Window::Window(
     return;
 }
 
-Window::~Window()
-{
-    
-}
-
-int Window::contextUpdate(float deltaTime){
+// final override, context is opengl context
+int Window::contextUpdate(float deltaTime) {
     if(glfwWindowShouldClose(getContext())){
         setTerminate();
+        return 0;
     }
 
     input.update(getContext(), deltaTime);

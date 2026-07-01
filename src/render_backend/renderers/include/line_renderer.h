@@ -9,7 +9,7 @@
 class LineRenderer : public Renderer<float3, float3>
 {
 public:
-    LineRenderer() = default;
+    using Renderer<float3, float3>::Renderer;
 
     void clear();
 

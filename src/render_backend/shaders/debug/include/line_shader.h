@@ -7,13 +7,13 @@
 class LineShader : public Shader
 {
 public:
-    std::filesystem::path getVertexShaderPath() const override
+    std::filesystem::path getVertexShader() const override
     {
-        return std::filesystem::path("debug") / "line" / "line.vert";
+        return "line.vert";
     }
 
-    std::filesystem::path getFragmentShaderPath() const override
+    std::filesystem::path getFragmentShader() const override
     {
-        return std::filesystem::path("debug") / "line" / "line.frag";
+        return "line.frag";
     }
 };

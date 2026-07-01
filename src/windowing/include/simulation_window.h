@@ -10,6 +10,7 @@
 
 #include "input.h"
 
+#include <GLFW/glfw3.h>
 #include <vector>
 
 class SimulationWindow : public Window {
@@ -19,16 +20,16 @@ public:
     int width = 1200,
     int height = 980,
     const std::string& title = "SimulationWindow"
-    ) : Window(
-        width,
-        height,
-        title
-    ) {
+    ) : Window(width, height, title), gridRenderer(this), lineRenderer(this), circleRenderer(this) {
         camera.resize(width, height);
     }
 
-    void onTerminate() override;
     int onUpdate(float deltaTime) override;
+
+    /*~SimulationWindow(){
+        std::cout << "sim window destructor" << std::endl;
+    }*/
+
 
 private:
     std::vector<InterfaceRenderer*> get3DRenderers() override;

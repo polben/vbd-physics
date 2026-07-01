@@ -1,9 +1,7 @@
 #include "simulation_window.h"
 #include "color_utils.h"
 #include "interface_renderer.h"
-#include "line_utils.h"
 
-#include <cmath>
 #include <vector>
 
 int SimulationWindow::onUpdate(float deltaTime)
@@ -11,7 +9,10 @@ int SimulationWindow::onUpdate(float deltaTime)
     lineRenderer.clear();
     circleRenderer.clear();
 
+   
+
     computeBackend.update();
+
 
     const std::vector<float3>& positions = computeBackend.getPositions();
     const std::vector<float>& radii = computeBackend.getRadii();
@@ -45,9 +46,4 @@ std::vector<InterfaceRenderer*> SimulationWindow::get3DRenderers()
 
 Camera* SimulationWindow::getCamera(){
     return &camera;
-}
-
-void SimulationWindow::onTerminate()
-{
-
 }

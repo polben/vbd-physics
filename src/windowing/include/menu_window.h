@@ -5,11 +5,10 @@
 class MenuWindow : public Window{
 
 public:
-    MenuWindow();
-
-    void onTerminate() override {
-
+    MenuWindow(){
+        
     }
+
     int onUpdate(float deltaTime) override{
         return 0;
     };

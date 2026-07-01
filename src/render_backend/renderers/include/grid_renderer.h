@@ -9,7 +9,9 @@
 class GridRenderer : public Renderer<float3, float3>
 {
 public:
-    GridRenderer() = default;
+
+    // inheriting constructor
+    using Renderer<float3, float3>::Renderer;
 
 protected:
     const Shader& getShader() const override;

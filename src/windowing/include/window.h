@@ -16,8 +16,6 @@ public:
         int height = 480,
         const std::string& title = "GLFW Window"
     );
-    virtual ~Window();
-
     
 
 protected:

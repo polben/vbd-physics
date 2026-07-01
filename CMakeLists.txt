@@ -12,7 +12,7 @@ find_package(glfw3 REQUIRED)
 add_library(corelibs
     external/glad/src/gl.c
 
-    src/render_backend/base_renderer/shader_reader.cpp
+    src/render_backend/base_renderer/text_reader.cpp
     src/render_backend/camera/camera.cpp
     
     src/render_backend/test_renderers/line_renderer/test_line_renderer.cpp
@@ -22,6 +22,9 @@ add_library(corelibs
     src/render_backend/renderers/grid_renderer.cpp
     src/render_backend/renderers/line_renderer.cpp
     src/render_backend/renderers/circle_renderer.cpp
+
+    src/compute_backend/activate_context.cpp
+
 
     src/editor_backend/editor.cpp 
     src/editor_backend/transform.cpp

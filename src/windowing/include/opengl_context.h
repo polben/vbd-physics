@@ -4,12 +4,15 @@
 #include <GLFW/glfw3.h>
 #include <iostream>
 
+
+#include "activate_context.h"
+
+
 class OpenglContext {
 
 public:
     OpenglContext()
-        : initialized(false),
-          context(nullptr),
+        : context(nullptr),
           lastFrameTime(0.0),
           terminateFlag(false)
     {
@@ -18,87 +21,59 @@ public:
         context = glfwCreateWindow(1, 1, "", nullptr, nullptr);
         if (context == nullptr) {
             std::cout << "Failed to create a context" << std::endl;
-        }else{
-            useCurrentContext();
+            return;
         }
+
+        useCurrentContext();
 
 
     }
 
-    ~OpenglContext() {
-        if (context) {
-            glfwDestroyWindow(context);
-            context = nullptr;
+    virtual ~OpenglContext()
+    {
+        if (!context)
+        {
+            return;
         }
+
+        GLFWwindow* windowToDestroy = context;
+
+        if (glfwGetCurrentContext() == windowToDestroy)
+        {
+            glfwMakeContextCurrent(nullptr);
+        }
+
+        glfwDestroyWindow(windowToDestroy);
+        context = nullptr;
     }
+
+    GLFWwindow* getContext() {
+        return context;
+    }
+
 
 protected:
     virtual int contextUpdate(float deltaTime) = 0;
     
-    virtual int onInit() {
-        return 0;
-    };
-    virtual void onTerminate() {
-    };
-
 public:
     int update() {
-        if (context == nullptr || shouldTerminate()) {
-            std::cout << "Update: Context is terminating" << std::endl;
-            return 1;
-        }
+        ActivateContext active(this);
 
-        GLFWwindow* previousContext = glfwGetCurrentContext();
-
-        useCurrentContext();
-
-        if(!isInitialized()){
-            int initResult = onInit();
-            if(initResult != 0){
-                std::cout << "Update: Failed to initialize context" << std::endl;
-                setTerminate();
-                glfwMakeContextCurrent(previousContext);
-                return 2;
-            }
-
-            initialized = true;
-            lastFrameTime = glfwGetTime();
-        }
 
         double currentTime = glfwGetTime();
         float deltaTime = static_cast<float>(currentTime - lastFrameTime);
         lastFrameTime = currentTime;
 
         
-        int onUpdateResult = contextUpdate(deltaTime);
-        if(onUpdateResult != 0){
+        int updateResult = contextUpdate(deltaTime);
+        if(updateResult != 0){
             std::cout << "Update failed" << std::endl;
-            glfwMakeContextCurrent(previousContext);
             return 4;
         }
 
         
-        glfwMakeContextCurrent(previousContext);
 
         return 0;
-    }
-
-    void terminate() {
-        
-        GLFWwindow* previousContext = glfwGetCurrentContext();
-        
-        if (context) {
-            useCurrentContext();
-
-            onTerminate();
-
-            glfwDestroyWindow(context);
-            context = nullptr;
-        }
-
-        glfwMakeContextCurrent(previousContext);
-
-        initialized = false;
     }
 
     bool shouldTerminate(){
@@ -109,12 +84,6 @@ public:
         terminateFlag = true;
     }
 
-    bool isInitialized() {
-        return initialized;
-    }
-
-
-
 protected:
     
 
@@ -122,13 +91,10 @@ protected:
         glfwMakeContextCurrent(getContext());
     }
 
-    GLFWwindow* getContext() {
-        return context;
-    }
+    
 
 private:
     GLFWwindow* context;
-    bool initialized;
     double lastFrameTime;
     bool terminateFlag;
 };

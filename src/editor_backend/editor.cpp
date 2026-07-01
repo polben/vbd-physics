@@ -40,7 +40,6 @@ LineUtils::LineData Editor::getDrawData(Input& input){
 }
 
 void Editor::update(Input& input, Camera* camera) {
-    std::cout << "Editor updating" << std::endl;
 
     if(camera != nullptr){
         input.mouseRay = camera->screenPointToRay(input.mousePosition.x, input.mousePosition.y);

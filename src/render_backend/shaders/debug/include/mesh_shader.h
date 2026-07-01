@@ -7,13 +7,13 @@
 class MeshShader : public Shader
 {
 public:
-    std::filesystem::path getVertexShaderPath() const override
+    std::filesystem::path getVertexShader() const override
     {
-        return std::filesystem::path("debug") / "mesh" / "mesh.vert";
+        return "mesh.vert";
     }
 
-    std::filesystem::path getFragmentShaderPath() const override
+    std::filesystem::path getFragmentShader() const override
     {
-        return std::filesystem::path("debug") / "mesh" / "mesh.frag";
+        return "mesh.frag";
     }
 };

@@ -9,7 +9,7 @@
 class CircleRenderer : public Renderer<float3, float4>
 {
 public:
-    CircleRenderer() = default;
+    using Renderer<float3, float4>::Renderer;
 
     void clear();
 

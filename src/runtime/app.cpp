@@ -32,14 +32,6 @@ Application::Application() {
 
 Application::~Application()
 {
-    for (auto& context : contexts)
-    {
-        if (context)
-        {
-            context->terminate();
-        }
-    }
-
     contexts.clear();
 
     if (startup)
@@ -80,17 +72,27 @@ void Application::run()
         {
             OpenglContext& context = **it;
 
+            
             context.update();
 
+            
             if (context.shouldTerminate())
             {
-                context.terminate();
                 it = contexts.erase(it);
                 continue;
             }
 
+            GLenum err;
+            while ((err = glGetError()) != GL_NO_ERROR)
+            {
+                std::cerr << "OpenGL error after glDispatchCompute: 0x"
+                        << std::hex << err << std::dec << '\n';
+            }
+
             ++it;
         }
+
+        
 
         const double workEnd = glfwGetTime();
         const double workDuration = workEnd - frameStart;

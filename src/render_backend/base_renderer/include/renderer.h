@@ -9,9 +9,13 @@
 #include <string>
 
 #include "camera.h"
+#include "activate_context.h"
 #include "interface_renderer.h"
+#include "opengl_context.h"
 #include "shader.h"
-#include "shader_reader.h"
+#include "text_reader.h"
+
+#include <GLFW/glfw3.h>
 
 struct SSBO
 {
@@ -33,16 +37,22 @@ template <typename... SSBOTypes>
 class Renderer : public InterfaceRenderer
 {
 public:
-    Renderer() = default;
+    Renderer(OpenglContext* openglContext){
+        this->renderContext = openglContext;
+    }
 
     ~Renderer() override
     {
+        ActivateContext active(renderContext);
+        
+        
         /*
             Do not call release() here because release() calls onRelease(),
             which is virtual.
         */
         deleteShaderProgram();
         deleteBuffer();
+
     }
 
     bool isInited() final
@@ -52,6 +62,8 @@ public:
 
     bool init() final
     {
+        ActivateContext active(renderContext);
+
         release();
 
         const Shader& shader = getShader();
@@ -83,6 +95,8 @@ public:
 
     void release() final
     {
+        ActivateContext active(renderContext);
+        
         const bool wasInitialized = initialized;
 
         initialized = false;
@@ -98,6 +112,8 @@ public:
 
     bool render(Camera& camera) final
     {
+        ActivateContext active(renderContext);
+        
         if (!initialized)
         {
             std::cout << "Cannot render, renderer not initialized\n";
@@ -251,8 +267,8 @@ private:
         std::string vertexShaderText;
         std::string fragmentShaderText;
 
-        if (!ShaderReader::readShader(
-                shader.getVertexShaderPath(),
+        if (!TextReader::readTextFile(
+                shader.getVertexShader(),
                 vertexShaderText
             ))
         {
@@ -260,8 +276,8 @@ private:
             return false;
         }
 
-        if (!ShaderReader::readShader(
-                shader.getFragmentShaderPath(),
+        if (!TextReader::readTextFile(
+                shader.getFragmentShader(),
                 fragmentShaderText
             ))
         {
@@ -642,4 +658,5 @@ private:
     RendererBuffer buffer;
     GLuint shaderProgram = 0;
     bool initialized = false;
+    OpenglContext* renderContext;
 };

@@ -22,6 +22,7 @@ int EditorWindow::onUpdate(float deltaTime)
         lineRenderer.addLine(lines[i], lines[i + 1], colors[i], colors[i + 1]);
     }
 
+    //std::cout << lineRenderer.getLineCount() << std::endl;
     return 0;
 }
 

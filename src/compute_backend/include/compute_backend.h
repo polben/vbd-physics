@@ -1,29 +1,56 @@
 #pragma once
 
+#include <memory>
 #include <vector>
+#include <iostream>
 
+#include <glad/gl.h>
+
+#include "activate_context.h"
+#include "compute_buffer_manager.h"
+#include "compute_shader.h"
 #include "scalars_math.h"
 #include "opengl_context.h"
-#include "opengl_shader.h"
 
 class ComputeBackend : public OpenglContext
 {
 public:
-    ComputeBackend() : OpenglContext()
+    ComputeBufferManager bufferManager;
+
+    std::unique_ptr<ComputeShader> positionShader;
+
+
+    ComputeBackend()
+        :
+        OpenglContext(),
+        bufferManager(this)
     {
-        
         resetTestScene();
 
-        
-        m_computeShader.loadFromFile("src/compute_backend/shaders/particle_update.comp");
+        bufferManager.addBuffer("positions");
+        bufferManager.addBuffer("velocities");
+        bufferManager.addBuffer("radii");
 
-        createBuffers();
-        uploadBuffers();
-    }
+        positionShader = std::make_unique<ComputeShader>(
+            "particle_update.comp",
+            this,
+            bufferManager,
+            std::vector<std::string>{
+                "positions",
+                "velocities",
+                "radii"
+            },
+            std::vector<std::string>{
+                "u_deltaTime",
+                "u_particleCount",
+                "u_minBounds",
+                "u_maxBounds",
+                "u_gravity",
+                "u_bounciness"
+            }
+        );
 
-    ~ComputeBackend()
-    {
-        releaseBuffers();
+        uploadParticleBuffers();
     }
 
     ComputeBackend(const ComputeBackend&) = delete;
@@ -35,11 +62,35 @@ public:
         m_velocities.clear();
         m_radii.clear();
 
-        addParticle(float3(-2.0f, 0.0f, 0.0f), float3( 1.2f,  0.7f, 0.0f), 0.15f);
-        addParticle(float3( 0.0f, 0.0f, 0.0f), float3(-0.8f,  1.1f, 0.0f), 0.20f);
-        addParticle(float3( 2.0f, 0.0f, 0.0f), float3( 0.6f, -1.0f, 0.0f), 0.25f);
-        addParticle(float3(-1.0f, 1.0f, 0.0f), float3( 1.6f,  0.2f, 0.0f), 0.18f);
-        addParticle(float3( 1.0f, 1.0f, 0.0f), float3(-1.3f,  0.4f, 0.0f), 0.18f);
+        const int columns = 3;
+        const int rows = 3;
+
+        const float spacing = 0.55f;
+        const float startX = -2.0f;
+        const float startY = -1.0f;
+
+        for (int y = 0; y < rows; ++y)
+        {
+            for (int x = 0; x < columns; ++x)
+            {
+                float px = startX + static_cast<float>(x) * spacing;
+                float py = startY + static_cast<float>(y) * spacing;
+
+                float vx = (x % 2 == 0) ? 1.2f : -1.2f;
+                float vy = (y % 2 == 0) ? 0.8f : -0.8f;
+
+                addParticle(
+                    float3(px, py, 0.0f),
+                    float3(vx, vy, 0.0f),
+                    0.18f
+                );
+            }
+        }
+
+        // A few larger particles to make collisions easier to see.
+        addParticle(float3(-3.0f,  1.5f, 0.0f), float3( 1.8f, -0.3f, 0.0f), 0.35f);
+        addParticle(float3( 3.0f,  1.2f, 0.0f), float3(-1.8f, -0.2f, 0.0f), 0.35f);
+        addParticle(float3( 0.0f, -2.0f, 0.0f), float3( 0.0f,  1.5f, 0.0f), 0.30f);
     }
 
     void addParticle(const float3& position, const float3& velocity, float radius)
@@ -56,9 +107,10 @@ public:
             return 1;
         }
 
-        std::cout << deltaTime << std::endl;
         runComputeShader(deltaTime);
-        downloadPositions();
+
+        bufferManager.getData("positions", m_positions);
+        bufferManager.getData("velocities", m_velocities);
 
         return 0;
     }
@@ -83,99 +135,44 @@ private:
     std::vector<float3> m_velocities;
     std::vector<float> m_radii;
 
-    GLuint m_positionBuffer = 0;
-    GLuint m_velocityBuffer = 0;
-
-    OpenGLComputeShader m_computeShader;
-
     float3 m_minBounds = float3(-5.0f, -3.0f, -5.0f);
     float3 m_maxBounds = float3( 5.0f,  3.0f,  5.0f);
     float3 m_gravity   = float3( 0.0f, -2.0f,  0.0f);
 
-    float m_bounciness = 0.85f;
+    float m_bounciness = 1.0f;
 
-    void createBuffers()
+private:
+    void uploadParticleBuffers()
     {
-        glGenBuffers(1, &m_positionBuffer);
-        glGenBuffers(1, &m_velocityBuffer);
-    }
-
-    void uploadBuffers()
-    {
-        glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_positionBuffer);
-        glBufferData(
-            GL_SHADER_STORAGE_BUFFER,
-            static_cast<GLsizeiptr>(m_positions.size() * sizeof(float3)),
-            m_positions.data(),
-            GL_DYNAMIC_COPY
-        );
-
-        glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_velocityBuffer);
-        glBufferData(
-            GL_SHADER_STORAGE_BUFFER,
-            static_cast<GLsizeiptr>(m_velocities.size() * sizeof(float3)),
-            m_velocities.data(),
-            GL_DYNAMIC_COPY
-        );
-
-        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+        bufferManager.setData("positions", m_positions);
+        bufferManager.setData("velocities", m_velocities);
+        bufferManager.setData("radii", m_radii);
     }
 
     void runComputeShader(float deltaTime)
     {
-        constexpr unsigned int localSize = 256;
+        if (!positionShader)
+        {
+            std::cerr << "positionShader is null." << std::endl;
+            return;
+        }
 
         const unsigned int particleCount =
             static_cast<unsigned int>(m_positions.size());
 
-        const unsigned int groupCount =
-            (particleCount + localSize - 1) / localSize;
+        
 
-        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, m_positionBuffer);
-        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, m_velocityBuffer);
-
-        m_computeShader.use();
-
-        m_computeShader.setFloat("u_deltaTime", deltaTime);
-        m_computeShader.setUInt("u_particleCount", particleCount);
-
-        m_computeShader.setVec3("u_minBounds", m_minBounds);
-        m_computeShader.setVec3("u_maxBounds", m_maxBounds);
-        m_computeShader.setVec3("u_gravity", m_gravity);
-
-        m_computeShader.setFloat("u_bounciness", m_bounciness);
-
-        m_computeShader.dispatch(groupCount);
-
-        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_BUFFER_UPDATE_BARRIER_BIT);
-    }
-
-    void downloadPositions()
-    {
-        glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_positionBuffer);
-
-        glGetBufferSubData(
-            GL_SHADER_STORAGE_BUFFER,
-            0,
-            static_cast<GLsizeiptr>(m_positions.size() * sizeof(float3)),
-            m_positions.data()
+        positionShader->dispatch(
+            static_cast<int>(particleCount),
+            {
+                {"u_deltaTime", deltaTime},
+                {"u_particleCount", particleCount},
+                {"u_minBounds", m_minBounds},
+                {"u_maxBounds", m_maxBounds},
+                {"u_gravity", m_gravity},
+                {"u_bounciness", m_bounciness}
+            }
         );
 
-        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
-    }
-
-    void releaseBuffers()
-    {
-        if (m_positionBuffer != 0)
-        {
-            glDeleteBuffers(1, &m_positionBuffer);
-            m_positionBuffer = 0;
-        }
-
-        if (m_velocityBuffer != 0)
-        {
-            glDeleteBuffers(1, &m_velocityBuffer);
-            m_velocityBuffer = 0;
-        }
     }
 };

@@ -5,13 +5,13 @@
 class CircleShader : public Shader
 {
 public:
-    std::filesystem::path getVertexShaderPath() const override
+    std::filesystem::path getVertexShader() const override
     {
-        return std::filesystem::path("debug") / "circle" / "circle.vert";
+        return "circle.vert";
     }
 
-    std::filesystem::path getFragmentShaderPath() const override
+    std::filesystem::path getFragmentShader() const override
     {
-        return std::filesystem::path("debug") / "circle" / "circle.frag";
+        return "circle.frag";
     }
 };

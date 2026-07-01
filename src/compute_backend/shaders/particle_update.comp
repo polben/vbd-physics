@@ -1,5 +1,6 @@
-// particle_update.comp
 #version 430
+
+
 
 layout(local_size_x = 256) in;
 
@@ -20,6 +21,11 @@ layout(std430, binding = 1) buffer VelocityBuffer
     Float3 velocities[];
 };
 
+layout(std430, binding = 2) buffer RadiusBuffer
+{
+    float radii[];
+};
+
 uniform float u_deltaTime;
 uniform uint u_particleCount;
 
@@ -29,42 +35,129 @@ uniform vec3 u_gravity;
 
 uniform float u_bounciness;
 
-void collideWithBounds(uint i)
+vec3 loadFloat3(Float3 value)
 {
-    if (positions[i].x < u_minBounds.x)
+    return vec3(value.x, value.y, value.z);
+}
+
+void storeFloat3(inout Float3 target, vec3 value)
+{
+    target.x = value.x;
+    target.y = value.y;
+    target.z = value.z;
+}
+
+vec3 clampVelocity(vec3 velocity)
+{
+    float maxSpeed = 8.0;
+    float speed = length(velocity);
+
+    if (speed > maxSpeed)
     {
-        positions[i].x = u_minBounds.x;
-        velocities[i].x = -velocities[i].x * u_bounciness;
+        velocity = normalize(velocity) * maxSpeed;
     }
 
-    if (positions[i].x > u_maxBounds.x)
+    return velocity;
+}
+
+void collideWithBounds(inout vec3 position, inout vec3 velocity, float radius)
+{
+    if (position.x - radius < u_minBounds.x)
     {
-        positions[i].x = u_maxBounds.x;
-        velocities[i].x = -velocities[i].x * u_bounciness;
+        position.x = u_minBounds.x + radius;
+        velocity.x = -velocity.x * u_bounciness;
     }
 
-    if (positions[i].y < u_minBounds.y)
+    if (position.x + radius > u_maxBounds.x)
     {
-        positions[i].y = u_minBounds.y;
-        velocities[i].y = -velocities[i].y * u_bounciness;
+        position.x = u_maxBounds.x - radius;
+        velocity.x = -velocity.x * u_bounciness;
     }
 
-    if (positions[i].y > u_maxBounds.y)
+    if (position.y - radius < u_minBounds.y)
     {
-        positions[i].y = u_maxBounds.y;
-        velocities[i].y = -velocities[i].y * u_bounciness;
+        position.y = u_minBounds.y + radius;
+        velocity.y = -velocity.y * u_bounciness;
     }
 
-    if (positions[i].z < u_minBounds.z)
+    if (position.y + radius > u_maxBounds.y)
     {
-        positions[i].z = u_minBounds.z;
-        velocities[i].z = -velocities[i].z * u_bounciness;
+        position.y = u_maxBounds.y - radius;
+        velocity.y = -velocity.y * u_bounciness;
     }
 
-    if (positions[i].z > u_maxBounds.z)
+    if (position.z - radius < u_minBounds.z)
     {
-        positions[i].z = u_maxBounds.z;
-        velocities[i].z = -velocities[i].z * u_bounciness;
+        position.z = u_minBounds.z + radius;
+        velocity.z = -velocity.z * u_bounciness;
+    }
+
+    if (position.z + radius > u_maxBounds.z)
+    {
+        position.z = u_maxBounds.z - radius;
+        velocity.z = -velocity.z * u_bounciness;
+    }
+}
+
+void collideWithParticles(uint i, inout vec3 position, inout vec3 velocity, float radius)
+{
+    float particleBounciness = 0.35;
+    float positionCorrectionStrength = 0.35;
+
+    for (uint j = 0; j < u_particleCount; ++j)
+    {
+        if (i == j)
+        {
+            continue;
+        }
+
+        vec3 otherPosition = loadFloat3(positions[j]);
+        vec3 otherVelocity = loadFloat3(velocities[j]);
+        float otherRadius = radii[j];
+
+        vec3 delta = position - otherPosition;
+
+        float minDistance = radius + otherRadius;
+        float minDistanceSq = minDistance * minDistance;
+
+        float distanceSq = dot(delta, delta);
+
+        if (distanceSq >= minDistanceSq)
+        {
+            continue;
+        }
+
+        vec3 normal;
+
+        if (distanceSq < 0.000001)
+        {
+            normal = vec3(1.0, 0.0, 0.0);
+            distanceSq = 1.0;
+        }
+        else
+        {
+            normal = normalize(delta);
+        }
+
+        float distance = sqrt(distanceSq);
+        float penetration = minDistance - distance;
+
+        // Move this particle out gently instead of fully correcting in one frame.
+        position += normal * penetration * positionCorrectionStrength;
+
+        vec3 relativeVelocity = velocity - otherVelocity;
+        float velocityAlongNormal = dot(relativeVelocity, normal);
+
+        // Only apply collision response if moving toward the other particle.
+        if (velocityAlongNormal < 0.0)
+        {
+            float impulse = -(1.0 + particleBounciness) * velocityAlongNormal;
+
+            // Since this thread only updates particle i, reduce impulse by half.
+            impulse *= 0.5;
+
+            velocity += impulse * normal;
+        }
     }
 }
 
@@ -77,13 +170,22 @@ void main()
         return;
     }
 
-    velocities[i].x += u_gravity.x * u_deltaTime;
-    velocities[i].y += u_gravity.y * u_deltaTime;
-    velocities[i].z += u_gravity.z * u_deltaTime;
+    vec3 position = loadFloat3(positions[i]);
+    vec3 velocity = loadFloat3(velocities[i]);
+    float radius = radii[i];
 
-    positions[i].x += velocities[i].x * u_deltaTime;
-    positions[i].y += velocities[i].y * u_deltaTime;
-    positions[i].z += velocities[i].z * u_deltaTime;
+    velocity += u_gravity * u_deltaTime;
+    position += velocity * u_deltaTime;
 
-    collideWithBounds(i);
+    collideWithParticles(i, position, velocity, radius);
+    collideWithBounds(position, velocity, radius);
+
+    // Global energy loss / drag.
+    float damping = 0.99999;
+    velocity *= damping;
+
+    velocity = clampVelocity(velocity);
+
+    storeFloat3(positions[i], position);
+    storeFloat3(velocities[i], velocity);
 }
