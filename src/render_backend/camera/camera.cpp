@@ -1,4 +1,6 @@
 #include "camera.h"
+#include "fps_camera_updater.h"
+#include "mouse_camera_updater.h"
 #include "scalars_math.h"
 #include <array>
 #include "input.h"
@@ -21,65 +23,57 @@ Camera::Camera()
             100.0f
         })
 {
+    cameraUpdater = std::make_unique<MouseCameraUpdater>(this);
 }
 
 void Camera::updateFromInput(const Input& input)
 {
-    const int framebufferWidth =
-        static_cast<int>(input.windowSize.x);
+    cameraUpdater->updateCamera(input);
 
-    const int framebufferHeight =
-        static_cast<int>(input.windowSize.y);
+    
+}
 
-    resize(framebufferWidth, framebufferHeight);
+void Camera::orbitAroundFocusPoint(float focusDistance, float xDelta, float yDelta)
+{
+    const float sensitivity = 0.005f;
 
-    if (!input.rightMouseDown)
-    {
-        return;
-    }
+    const float yaw =
+        -xDelta * sensitivity;
 
-    if (input.rightMousePressed)
-    {
-        return;
-    }
+    const float pitch =
+        yDelta * sensitivity;
 
-    float forwardDelta = 0.0f;
-    float sidewaysDelta = 0.0f;
+    const float3 cameraForward =
+        float3::normalizeSafe(-this->forward());
 
-    const float moveSpeed = 5.0f;
-    const float moveAmount = moveSpeed * input.deltaTime;
+    const float3 focusPoint =
+        position + cameraForward * focusDistance;
 
-    if (input.isDown("w"))
-    {
-        forwardDelta += moveAmount;
-    }
+    const float3 worldUp =
+        float3::Y;
 
-    if (input.isDown("s"))
-    {
-        forwardDelta -= moveAmount;
-    }
+    const float3 cameraRight =
+        float3::normalizeSafe(
+            float3::cross(cameraForward, worldUp)
+        );
 
-    if (input.isDown("d"))
-    {
-        sidewaysDelta += moveAmount;
-    }
+    const quaternion yawRotation =
+        quaternion::fromAxisAngle(worldUp, yaw);
 
-    if (input.isDown("a"))
-    {
-        sidewaysDelta -= moveAmount;
-    }
+    const quaternion pitchRotation =
+        quaternion::fromAxisAngle(cameraRight, -pitch);
 
-    updatePosition(-forwardDelta, sidewaysDelta);
+    const quaternion orbitRotation =
+        yawRotation * pitchRotation;
 
-    const float mouseSensitivity = 0.35f;
+    const float3 offsetFromFocus =
+        position - focusPoint;
 
-    const float xDelta =
-        input.mouseDelta.x * mouseSensitivity;
+    position =
+        focusPoint + orbitRotation * offsetFromFocus;
 
-    const float yDelta =
-        input.mouseDelta.y * mouseSensitivity;
-
-    updateView(-xDelta, -yDelta);
+    rotation =
+        orbitRotation * rotation;
 }
 
 ray Camera::screenPointToRay(float screenX, float screenY) {
@@ -127,6 +121,12 @@ void Camera::updatePosition(float forwardDelta, float sidewaysDelta)
     float3 sidewaysDelta3 = float3::cross(directionForward, this->up()) * -sidewaysDelta;
 
     position = position + forwardDelta3 + sidewaysDelta3;
+}
+
+void Camera::updatePosition(float3 positionDelta)
+{
+
+    position = position + positionDelta;
 }
 
 void Camera::updateView(float xDelta, float yDelta)

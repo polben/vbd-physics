@@ -103,8 +103,6 @@ public:
                 "particleCount",
                 "deltaTime",
                 "subSteps",
-                "restitution",
-                "friction",
                 "eps"
             }
         );
@@ -135,6 +133,7 @@ public:
     }
 
     for(int i = 0; i < subSteps; i++){
+
         // 1. Gravity updates velocity.
         for (bodyid& body : managedBodies)
         {
@@ -191,8 +190,6 @@ public:
                 {"particleCount", totalParticleCount},
                 {"deltaTime", progressDelta},
                 {"subSteps", subSteps},
-                {"restitution", 0.0f},
-                {"friction", 1.0f},
                 {"eps", 0.000001f}
             }
         );
@@ -257,7 +254,7 @@ bool addBody(
     float mass = 1.0f,
     const float3& origin = float3(0.0f, 2.0f, 0.0f),
     const float3& rotationDegrees = float3(30.0f, -100, -34.3f),
-    const float3& initialVelocity = float3(1.0f, 1.0f, 1.0f) * 2.0f
+    const float3& initialVelocity = float3(-1.0f, 3.0f, -1.0f) * 2.0f
 )
 {
     if (gridX <= 0 || gridY <= 0 || gridZ <= 0)

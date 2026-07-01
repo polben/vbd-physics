@@ -14,6 +14,9 @@ add_library(corelibs
 
     src/render_backend/base_renderer/text_reader.cpp
     src/render_backend/camera/camera.cpp
+    src/render_backend/camera/camera_updater.cpp
+    src/render_backend/camera/fps_camera_updater.cpp
+    src/render_backend/camera/mouse_camera_updater.cpp
     
     src/render_backend/test_renderers/line_renderer/test_line_renderer.cpp
     src/render_backend/test_renderers/circle_renderer/test_circle_renderer.cpp

@@ -35,10 +35,14 @@ Window::Window(
 
     glfwSetWindowUserPointer(context, this);
 
+
     glfwSetFramebufferSizeCallback(
         context,
         Window::windowSizeChange
     );
+
+    glfwSetScrollCallback(context, scrollCallback);
+
 
     int framebufferWidth = 0;
     int framebufferHeight = 0;
@@ -168,4 +172,18 @@ void Window::onWindowSizeChange()
 
         getCamera()->resize(framebufferWidth, framebufferHeight);
     }
+}
+
+void Window::scrollCallback(GLFWwindow* window, double xOffset, double yOffset)
+{
+    Window* win =
+        static_cast<Window*>(glfwGetWindowUserPointer(window));
+
+    if (win == nullptr)
+    {
+        return;
+    }
+
+    win->getInput().scrollDeltaX += static_cast<float>(xOffset);
+    win->getInput().scrollDeltaY += static_cast<float>(yOffset);
 }

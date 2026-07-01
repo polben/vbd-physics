@@ -1,11 +1,11 @@
 #pragma once
 
-#include "camera.h"
 
 #include "circle_renderer.h"
 #include "grid_renderer.h"
 #include "interface_renderer.h"
 #include "line_renderer.h"
+#include "camera.h"
 
 #include "editor.h"
 #include "window.h"

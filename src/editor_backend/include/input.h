@@ -31,6 +31,10 @@ public:
     {
         previousLeftMouseDown = leftMouseDown;
         previousRightMouseDown = rightMouseDown;
+        previousMiddleMouseDown = middleMouseDown;
+
+        previousLeftMouseDown = leftMouseDown;
+        previousRightMouseDown = rightMouseDown;
 
         for (int key : trackedKeys)
         {
@@ -38,6 +42,12 @@ public:
         }
 
         this->deltaTime = deltaTime;
+
+        scrollingX = scrollDeltaX - previousScrollDeltaX;
+        scrollingY = scrollDeltaY - previousScrollDeltaY;
+
+        previousScrollDeltaX = scrollDeltaX;
+        previousScrollDeltaY = scrollDeltaY;
 
         double cursorX = 0.0;
         double cursorY = 0.0;
@@ -85,6 +95,9 @@ public:
         rightMouseDown =
             glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
 
+        middleMouseDown =
+            glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_MIDDLE) == GLFW_PRESS;
+
         leftMousePressed =
             leftMouseDown && !previousLeftMouseDown;
 
@@ -96,6 +109,12 @@ public:
 
         rightMouseReleased =
             !rightMouseDown && previousRightMouseDown;
+
+        middleMousePressed =
+            middleMouseDown && !previousMiddleMouseDown;
+
+        middleMouseReleased =
+            !middleMouseDown && previousMiddleMouseDown;
 
         mouseDelta = rawMousePosition - previousRawMousePosition;
         previousRawMousePosition = rawMousePosition;
@@ -151,11 +170,25 @@ public:
     float3 mouseDelta = float3(0);
     float3 windowSize = float3(0);
 
+    float scrollDeltaY = 0.0f;
+    float scrollDeltaX = 0.0f;
+
+    bool middleMouseDown = false;
+    bool middleMousePressed = false;
+    bool middleMouseReleased = false;
+
+    float scrollingY = 0.0f;
+    float scrollingX = 0.0f;
+
     ray mouseRay = ray::NullRay();
 
     float deltaTime = 0.0f;
 
 private:
+    bool previousMiddleMouseDown = false;
+    float previousScrollDeltaY = 0.0f;
+    float previousScrollDeltaX = 0.0f;
+
     bool previousLeftMouseDown = false;
     bool previousRightMouseDown = false;
 

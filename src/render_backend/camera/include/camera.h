@@ -1,7 +1,9 @@
 #pragma once
 #include "scalars_math.h"
+#include "camera_updater.h"
 
 #include <array>
+#include <memory>
 
 class Input;
 
@@ -32,13 +34,16 @@ public:
     ray screenPointToRay(float screenX, float screenY);
     
     void updatePosition(float forwardDelta, float sidewaysDelta);
+    void updatePosition(float3 deltaPosition);
     void updateView(float xDelta, float yDelta);
     float3 forward();
     float3 up();
     std::array<float, 16> getGLMatrix();
     void updateCameraProperties(CameraConfig& cameraConfig);
-
+    void orbitAroundFocusPoint(float focusDistance, float xDelta, float yDelta);
+    
 private:
     CameraConfig currentConfig;
+    std::unique_ptr<CameraUpdater> cameraUpdater;
 
 };

@@ -47,6 +47,8 @@ private:
         int height
     );
 
+    static void scrollCallback(GLFWwindow* window, double xOffset, double yOffset);
+
 private:
     int width;
     int height;

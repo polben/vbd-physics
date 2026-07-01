@@ -1,6 +1,5 @@
 #pragma once
 
-#include "camera.h"
 #include "circle_renderer.h"
 #include "compute_backend.h"
 #include "grid_renderer.h"
@@ -8,6 +7,7 @@
 #include "line_renderer.h"
 #include "simulation.h"
 #include "window.h"
+#include "camera.h"
 
 #include "input.h"
 
