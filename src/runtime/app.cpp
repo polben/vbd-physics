@@ -12,6 +12,7 @@
 #include "editor_window.h"
 #include "opengl_context.h"
 #include "simulation_window.h"
+#include "spring_mass_window.h"
 
 Application::Application() {
     glfwSetErrorCallback(Application::glfwErrorCallback);
@@ -48,7 +49,7 @@ void Application::run()
         return;
     }
 
-    contexts.push_back(std::make_unique<EditorWindow>());
+    contexts.push_back(std::make_unique<SpringMassWindow>());
     // contexts.push_back(std::make_unique<SimulationWindow>());
 
     constexpr double targetFPS = 60.0;

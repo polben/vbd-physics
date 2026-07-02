@@ -41,7 +41,9 @@ public:
     std::array<float, 16> getGLMatrix();
     void updateCameraProperties(CameraConfig& cameraConfig);
     void orbitAroundFocusPoint(float focusDistance, float xDelta, float yDelta);
-    
+    void setPosition(const float3& newPosition);
+    void lookAt(const float3& target);
+
 private:
     CameraConfig currentConfig;
     std::unique_ptr<CameraUpdater> cameraUpdater;

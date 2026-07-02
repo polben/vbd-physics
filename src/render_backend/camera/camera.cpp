@@ -23,7 +23,7 @@ Camera::Camera()
             100.0f
         })
 {
-    cameraUpdater = std::make_unique<MouseCameraUpdater>(this);
+    cameraUpdater = std::make_unique<FpsCameraUpdater>(this);
 }
 
 void Camera::updateFromInput(const Input& input)
@@ -74,6 +74,43 @@ void Camera::orbitAroundFocusPoint(float focusDistance, float xDelta, float yDel
 
     rotation =
         orbitRotation * rotation;
+}
+
+void Camera::setPosition(const float3& newPosition)
+{
+    position = newPosition;
+}
+
+void Camera::lookAt(const float3& target)
+{
+    float3 forwardDir = target - position;
+
+    if (float3::length(forwardDir) <= 0.00001f) {
+        return;
+    }
+
+    forwardDir = float3::normalizeSafe(forwardDir);
+
+    const float3 worldUp(0.0f, 1.0f, 0.0f);
+
+    float3 rightDir = float3::cross(forwardDir, worldUp);
+
+    if (float3::length(rightDir) <= 0.00001f) {
+        rightDir = float3(1.0f, 0.0f, 0.0f);
+    } else {
+        rightDir = float3::normalizeSafe(rightDir);
+    }
+
+    float3 upDir = float3::cross(rightDir, forwardDir);
+    upDir = float3::normalizeSafe(upDir);
+
+    mat3 rotationMatrix(
+        rightDir,
+        upDir,
+        -forwardDir
+    );
+
+    rotation = quaternion::fromMatrix(rotationMatrix);
 }
 
 ray Camera::screenPointToRay(float screenX, float screenY) {

@@ -18,7 +18,7 @@ public:
         return parentedTransform != nullptr;
     }
 
-    Transform* getParent() {
+    Transform* getParent()  const{
         return parentedTransform;
     }
 

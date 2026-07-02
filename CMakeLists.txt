@@ -35,6 +35,7 @@ add_library(corelibs
     src/windowing/window.cpp
     src/windowing/editor_window.cpp
     src/windowing/simulation_window.cpp
+    src/windowing/spring_mass_window.cpp
     
     src/runtime/app.cpp
 
