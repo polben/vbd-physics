@@ -336,9 +336,9 @@ void SpringMassWindow::initializeSystem()
 
     // Horizontal table-cloth sheet.
     // X/Z form the cloth plane, Y is height.
-    const int nx = 15;
+    const int nx = 20;
     const int ny = 1;
-    const int nz = 15;
+    const int nz = 20;
 
     const float spacing = 0.45f;
 
