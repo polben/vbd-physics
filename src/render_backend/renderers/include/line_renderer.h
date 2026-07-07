@@ -1,5 +1,7 @@
 #pragma once
 
+#include "graphics_data.h"
+#include "graphics_primitives.h"
 #include "renderer.h"
 #include "line_shader.h"
 #include "scalars_math.h"
@@ -34,6 +36,12 @@ public:
     int getLineCount() const;
     int getVertexCount() const;
     bool empty() const;
+
+    void loadGraphicsData(const GraphicsData& data){
+        for(const LineData& line : data.lines){
+            addLine(line.a, line.b, line.color);
+        }
+    }
 
 protected:
     const Shader& getShader() const override;

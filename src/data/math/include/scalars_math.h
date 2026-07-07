@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
 #include <array>
 #include <utility>
 #include <vector>
+#include <ostream>
 
 
     struct uint2
@@ -111,8 +113,24 @@
                 a.x * b.y - a.y * b.x
             );
         }
+
+        [[nodiscard]] static constexpr float3 abs(const float3& a)
+        {
+            return float3(
+                std::abs(a.x),
+                std::abs(a.y),
+                std::abs(a.z)
+            );
+        }
+
+        
     };
 
+    inline std::ostream& operator<<(std::ostream& os, const float3& v)
+    {
+        return os << "float3(" << v.x << ", " << v.y << ", " << v.z << ")";
+    }
+    
     [[nodiscard]] constexpr float3 operator+(const float3& a, const float3& b)
     {
         return float3(a.x + b.x, a.y + b.y, a.z + b.z);
@@ -270,6 +288,13 @@
         explicit constexpr int3(int v) : x(v), y(v), z(v) {}
         explicit constexpr int3(const float3& v) : x(static_cast<int>(v.x)), y(static_cast<int>(v.y)), z(static_cast<int>(v.z)) {}
 
+        
+
+        bool operator<(const int3& other) const noexcept
+        {
+            return std::tie(x, y, z) < std::tie(other.x, other.y, other.z);
+        }
+
         [[nodiscard]] static constexpr int3 min(const int3& a, const int3& b)
         {
             return int3(a.x < b.x ? a.x : b.x, a.y < b.y ? a.y : b.y, a.z < b.z ? a.z : b.z);
@@ -280,6 +305,14 @@
             return int3(a.x > b.x ? a.x : b.x, a.y > b.y ? a.y : b.y, a.z > b.z ? a.z : b.z);
         }
     };
+
+    constexpr int3& operator+=(int3& a, const int3& b)
+        {
+            a.x += b.x;
+            a.y += b.y;
+            a.z += b.z;
+            return a;
+        }
 
     [[nodiscard]] constexpr int3 operator+(const int3& a, const int3& b)
     {

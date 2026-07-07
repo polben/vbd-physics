@@ -2,7 +2,7 @@
 
 #include "base_widget.h"
 #include "color_utils.h"
-#include "line_utils.h"
+#include "graphics_data.h"
 #include "scalars_math.h"
 #include "transform.h"
 #include "input.h"
@@ -10,8 +10,6 @@
 #include <vector>
 #include <cmath>
 #include <algorithm>
-#include <limits>
-#include <iostream>
 
 class AxisWidget : public BaseWidget {
 public:
@@ -95,18 +93,18 @@ public:
         };
     }
 
-    LineUtils::LineData onGetRenderData(bool showBoundingBoxes) override {
-        LineUtils::LineData data;
+    GraphicsData onGetRenderData(bool showBoundingBoxes) override {
+        GraphicsData data;
 
         if (showBoundingBoxes) {
             std::vector<aabb> bounds = onGetBoundingBoxes();
 
             for (aabb& bound : bounds) {
-                data += LineUtils::boundingBox(
-                    bound.min,
-                    bound.max,
-                    Colors::White
-                );
+                data.Add(
+                    Graphics::Box(
+                        bound.min,
+                        bound.max,
+                        Colors::White));
             }
         }
 
@@ -118,32 +116,32 @@ public:
         const float3 axisDirection = getAxisDirection();
 
         if (axisNumber == 0) {
-            data += LineUtils::Arrow(
+            data.Add(Graphics::Arrow(
                 axisDirection,
                 parentPosition,
                 Colors::Red,
                 arrowLength,
                 arrowHeadWidth,
                 coneResolution
-            );
+            ));
         } else if (axisNumber == 1) {
-            data += LineUtils::Arrow(
+            data.Add(Graphics::Arrow(
                 axisDirection,
                 parentPosition,
                 Colors::Green,
                 arrowLength,
                 arrowHeadWidth,
                 coneResolution
-            );
+            ));
         } else if (axisNumber == 2) {
-            data += LineUtils::Arrow(
+            data.Add(Graphics::Arrow(
                 axisDirection,
                 parentPosition,
                 Colors::Blue,
                 arrowLength,
                 arrowHeadWidth,
                 coneResolution
-            );
+            ));
         }
 
         return data;

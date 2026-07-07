@@ -290,7 +290,9 @@ private:
         return hitAnything;
     }
 
+
 public:
+    
     static bool rayIntersectsAABB(
         const ray& r,
         const aabb& box,

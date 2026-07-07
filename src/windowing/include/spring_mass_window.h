@@ -896,6 +896,24 @@ public:
         );
     }
 
+    SpringMassState futureForcesStep(
+        const SpringMassState& c0,
+        float dt,
+        int testIterations
+    ) const
+    {
+
+        SpringMassState estimate = c0;
+
+        for (int i = 0; i < testIterations; ++i) {
+            auto forces = computeForces(estimate);
+            estimate = predictWithForces(c0, forces, dt);
+        }
+
+        return estimate;
+
+    }
+
     SpringMassState updateTestState(
         const SpringMassState& c0,
         float dt

@@ -2,6 +2,7 @@
 
 #include "base_widget.h"
 #include "color_utils.h"
+#include "graphics_data.h"
 #include "line_utils.h"
 #include "scalars_math.h"
 #include "transform.h"
@@ -105,18 +106,18 @@ public:
         return bounds;
     }
 
-    LineUtils::LineData onGetRenderData(bool showBoundingBoxes) override {
-        LineUtils::LineData data;
+    GraphicsData onGetRenderData(bool showBoundingBoxes) override {
+        GraphicsData data;
 
         if (showBoundingBoxes) {
             std::vector<aabb> bounds = onGetBoundingBoxes();
 
             for (aabb& bound : bounds) {
-                data += LineUtils::boundingBox(
+                data.Add(Graphics::Box(
                     bound.min,
                     bound.max,
                     Colors::White
-                );
+                ));
             }
         }
 
@@ -127,13 +128,13 @@ public:
         const float3 center = getParent()->getPosition();
         const float3 axis = getAxisDirection();
 
-        data += makeRotationRing(
+        data.Add(makeRotationRing(
             center,
             axis,
             getAxisColor(),
             ringRadius,
             ringSegments
-        );
+        ));
 
         return data;
     }
@@ -441,14 +442,14 @@ private:
         return unsignedAngle * sign;
     }
 
-    static LineUtils::LineData makeRotationRing(
+    static GraphicsData makeRotationRing(
         const float3& center,
         const float3& normal,
         const float3& color,
         float radius,
         int segments
     ) {
-        LineUtils::LineData data;
+        GraphicsData data;
 
         const RingBasis basis = makeRingBasis(normal);
 
@@ -476,7 +477,8 @@ private:
                 angle1
             );
 
-            LineUtils::addLine(data, p0, p1, color);
+            
+            data.addLine(p0, p1, color);
         }
 
         return data;

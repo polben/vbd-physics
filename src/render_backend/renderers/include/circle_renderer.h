@@ -1,5 +1,7 @@
 #pragma once
 
+#include "graphics_data.h"
+#include "graphics_primitives.h"
 #include "renderer.h"
 #include "circle_shader.h"
 #include "scalars_math.h"
@@ -27,6 +29,12 @@ public:
     int getCircleCount() const;
     bool empty() const;
 
+    void loadGraphicsData(const GraphicsData& data){
+        for(const CircleData& circle : data.circles){
+            addCircle(circle.position, circle.radius, circle.color);
+        }
+    }
+    
 protected:
     const Shader& getShader() const override;
 

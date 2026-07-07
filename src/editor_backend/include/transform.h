@@ -1,5 +1,6 @@
 #pragma once
 
+#include "graphics_data.h"
 #include "line_utils.h"
 #include "scalars_math.h"
 #include <memory>
@@ -50,12 +51,12 @@ public:
         return widgets;
     }
 
-    LineUtils::LineData drawWidgets( Input& input, bool showBoundingBoxes = true){
+    GraphicsData drawWidgets( Input& input, bool showBoundingBoxes = true){
 
-        LineUtils::LineData drawData;
+        GraphicsData drawData;
 
         for(std::unique_ptr<BaseWidget>& childWidget : widgets){
-            drawData += childWidget->getRenderData(showBoundingBoxes, input.deltaTime);
+            drawData.Add(childWidget->getRenderData(showBoundingBoxes, input.deltaTime));
         }
 
         return drawData;

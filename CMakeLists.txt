@@ -31,6 +31,9 @@ add_library(corelibs
 
     src/editor_backend/editor.cpp 
     src/editor_backend/transform.cpp
+    src/editor_backend/base_widget.cpp
+    src/editor_backend/widget_interaction/base_interaction.cpp
+    src/editor_backend/widget_interaction/grid_interaction.cpp
 
     src/windowing/window.cpp
     src/windowing/editor_window.cpp

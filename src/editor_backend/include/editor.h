@@ -16,7 +16,7 @@ class Editor {
 public:
     Editor();
 
-    LineUtils::LineData getDrawData(Input& input);
+    GraphicsData getDrawData(Input& input);
     void update(Input& input, Camera* camera);
 
     void castRay(ray r);

@@ -23,7 +23,7 @@ Camera::Camera()
             100.0f
         })
 {
-    cameraUpdater = std::make_unique<FpsCameraUpdater>(this);
+    cameraUpdater = std::make_unique<MouseCameraUpdater>(this);
 }
 
 void Camera::updateFromInput(const Input& input)
