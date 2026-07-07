@@ -1,10 +1,9 @@
-#include "widget_interaction/grid_interaction.h"
-#include "graphics_data.h"
-#include "widget_interaction/base_interaction.h"
+#include "widget/widget_interaction/grid_interaction.h"
+#include "widget/widget_interaction/base_interaction.h"
 
-#include "grid_widget.h"
-#include "widget_selector.h"
-#include "widget_utils.h"
+#include "widget/widgets/grid_widget.h"
+#include "widget/widget_utils/widget_utils.h"
+
 #include <vector>
 
 GridInteraction::GridInteraction(GridWidget* widget) : BaseInteraction(){

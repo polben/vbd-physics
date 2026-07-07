@@ -2,7 +2,7 @@
 
 #include "graphics_data.h"
 #include "graphics_primitives.h"
-#include "input.h"
+#include "editor/input.h"
 
 #include <memory>
 #include <vector>

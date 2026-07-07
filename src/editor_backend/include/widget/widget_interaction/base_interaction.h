@@ -1,6 +1,6 @@
 #pragma once
 
-#include "input.h"
+#include "editor/input.h"
 
 class BaseWidget;
 

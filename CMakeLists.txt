@@ -29,11 +29,11 @@ add_library(corelibs
     src/compute_backend/activate_context.cpp
 
 
-    src/editor_backend/editor.cpp 
-    src/editor_backend/transform.cpp
-    src/editor_backend/base_widget.cpp
-    src/editor_backend/widget_interaction/base_interaction.cpp
-    src/editor_backend/widget_interaction/grid_interaction.cpp
+    src/editor_backend/src/editor/editor.cpp 
+    src/editor_backend/src/editor/transform.cpp
+    src/editor_backend/src/widget/widgets/base_widget.cpp
+    src/editor_backend/src/widget/widget_interaction/base_interaction.cpp
+    src/editor_backend/src/widget/widget_interaction/grid_interaction.cpp
 
     src/windowing/window.cpp
     src/windowing/editor_window.cpp

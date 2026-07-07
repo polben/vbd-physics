@@ -1,17 +1,17 @@
-#include "editor.h"
+#include "editor/editor.h"
 
 #include <iostream>
 #include <memory>
 
-#include "axis_widget.h"
-#include "base_widget.h"
+#include "widget/widgets/axis_widget.h"
+#include "widget/widgets/base_widget.h"
 #include "camera.h"
 #include "graphics_data.h"
-#include "grid_widget.h"
+#include "widget/widgets/grid_widget.h"
 #include "line_utils.h"
 #include "scalars_math.h"
-#include "transform.h"
-#include "input.h"
+#include "editor/transform.h"
+#include "editor/input.h"
 
 Editor::Editor() {
     std::cout << "Editor created" << std::endl;

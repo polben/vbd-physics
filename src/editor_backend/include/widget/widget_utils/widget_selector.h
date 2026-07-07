@@ -1,8 +1,9 @@
 #pragma once
 
-#include "base_widget.h"
-#include "input.h"
-#include "transform.h"
+#include "widget/widgets/base_widget.h"
+#include "editor/input.h"
+
+#include "editor/transform.h"
 
 #include <memory>
 #include <vector>

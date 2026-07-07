@@ -2,11 +2,11 @@
 
 
 
-#include "base_widget.h"
+#include "widget/widgets/base_widget.h"
 #include "color_utils.h"
 #include "graphics_data.h"
-#include "widget_interaction/base_interaction.h"
-#include "input.h"
+#include "widget/widget_interaction/base_interaction.h"
+#include "editor/input.h"
 #include <iostream>
 
 class DirectionalDrag{

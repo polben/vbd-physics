@@ -1,7 +1,7 @@
-#include "transform.h"
+#include "editor/transform.h"
 
-#include "axis_widget.h"
-#include "rotate_widget.h"
+#include "widget/widgets/axis_widget.h"
+#include "widget/widgets/rotate_widget.h"
 
 Transform::Transform(Transform* parent)
         : parent(parent),

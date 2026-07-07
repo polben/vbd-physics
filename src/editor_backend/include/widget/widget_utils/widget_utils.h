@@ -1,7 +1,7 @@
 #pragma once
 
-#include "base_widget.h"
-#include "input.h"
+
+#include "editor/input.h"
 #include "widget_selector.h"
 
 namespace WidgetUtils{

@@ -9,7 +9,7 @@
 #include <memory>
 #include "input.h"
 
-#include "widget_selector.h"
+#include "widget/widget_utils/widget_selector.h"
 
 class Editor {
 

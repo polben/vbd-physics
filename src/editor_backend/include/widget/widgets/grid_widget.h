@@ -2,15 +2,14 @@
 
 
 #include "base_widget.h"
-#include "color_utils.h"
 #include "graphics_data.h"
 #include <memory>
 #include <vector>
 #include "scalars_math.h"
-#include "transform.h"
-#include "widget_data/grid/grid_cell.h"
-#include "widget_data/grid/grid_data.h"
-#include "widget_interaction/grid_interaction.h"
+#include "editor/transform.h"
+#include "widget/widget_interaction/grid_interaction.h"
+#include <map>
+#include "widget/widget_data/grid_data.h"
 
 class GridWidget : public BaseWidget{
 

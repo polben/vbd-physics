@@ -9,7 +9,7 @@
 #include "window.h"
 #include "camera.h"
 
-#include "input.h"
+#include "editor/input.h"
 
 #include <GLFW/glfw3.h>
 #include <vector>

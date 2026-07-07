@@ -6,7 +6,7 @@
 #include <vector>
 #include "interface_renderer.h"
 #include "opengl_context.h"
-#include "input.h"
+#include "editor/input.h"
 
 class Window : public OpenglContext{
 

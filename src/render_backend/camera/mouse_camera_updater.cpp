@@ -1,7 +1,8 @@
 #include "mouse_camera_updater.h"
 
 #include "camera.h"
-#include "input.h"
+#include "editor/input.h"
+
 
 #include <algorithm>
 #include <cmath>

@@ -5,8 +5,8 @@
 #include "graphics_data.h"
 #include "line_utils.h"
 #include "scalars_math.h"
-#include "transform.h"
-#include "input.h"
+#include "editor/transform.h"
+#include "editor/input.h"
 
 #include <vector>
 #include <cmath>

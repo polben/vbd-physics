@@ -7,7 +7,7 @@
 #include "line_renderer.h"
 #include "camera.h"
 
-#include "editor.h"
+#include "editor/editor.h"
 #include "window.h"
 
 #include <vector>

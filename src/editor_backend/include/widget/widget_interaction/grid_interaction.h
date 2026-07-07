@@ -1,7 +1,7 @@
 #pragma once
 
-#include "widget_interaction/base_interaction.h"
-#include "widget_interaction/directional_drag.h"
+#include "widget/widget_interaction/base_interaction.h"
+#include "widget/widget_interaction/directional_drag.h"
 
 class GridWidget;
 

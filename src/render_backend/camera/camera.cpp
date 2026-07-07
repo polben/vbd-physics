@@ -3,7 +3,8 @@
 #include "mouse_camera_updater.h"
 #include "scalars_math.h"
 #include <array>
-#include "input.h"
+#include "editor/input.h"
+
 
 Camera::Camera(const CameraConfig& config)
     : rotation(quaternion::Identity),

@@ -1,4 +1,4 @@
-#include "base_widget.h"
+#include "widget/widgets/base_widget.h"
 
 #include "color_utils.h"
 

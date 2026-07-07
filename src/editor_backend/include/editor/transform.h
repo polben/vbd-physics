@@ -8,7 +8,8 @@
 #include "input.h"
 
 #include <iostream>
-#include "base_widget.h"
+#include "widget/widgets/base_widget.h"
+
 #include <algorithm>
 
 class Transform {

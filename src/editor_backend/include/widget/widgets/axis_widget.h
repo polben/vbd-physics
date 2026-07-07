@@ -4,8 +4,9 @@
 #include "color_utils.h"
 #include "graphics_data.h"
 #include "scalars_math.h"
-#include "transform.h"
-#include "input.h"
+#include "editor/transform.h"
+#include "editor/input.h"
+
 
 #include <vector>
 #include <cmath>
