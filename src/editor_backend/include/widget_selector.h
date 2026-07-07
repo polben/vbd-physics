@@ -292,6 +292,7 @@ private:
 
 
 public:
+
     
     static bool rayIntersectsAABB(
         const ray& r,
