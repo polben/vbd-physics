@@ -67,6 +67,8 @@ public:
     // ---------------------------------------------------------------------
 
     float3 gravity = float3(0.0f, -9.81f, 0.0f);
+    float springStiffness = 1200;
+    float particleRadius = 0.055f;
 
     float simulationDt = 0.01f;
     int maxCatchUpFrames = 8;
@@ -82,9 +84,8 @@ public:
     // 4 = includes snap
     //
     // Higher values become expensive and can become numerically fragile.
-    int testIterations = 3;
+    int testIterations = 4;
 
-    float correctionStrength = 0.01f;
 
     // ---------------------------------------------------------------------
     // Taylor-mode automatic differentiation types
@@ -969,6 +970,9 @@ public:
         }
 
         renderSystem();
+
+        std::cout << "auto taylor springs: " << springs.size() << std::endl;
+
 
         return 0;
     }

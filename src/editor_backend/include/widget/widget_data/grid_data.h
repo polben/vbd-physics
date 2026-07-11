@@ -85,6 +85,8 @@ public:
         recalculateCellSizes();
     }
 
+    
+
     void setResolution(int3 newResolution){
 
         if(newResolution.x <= 0 || newResolution.y <= 0 || newResolution.z <= 0){

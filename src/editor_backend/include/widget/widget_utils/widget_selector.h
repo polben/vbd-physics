@@ -1,5 +1,6 @@
 #pragma once
 
+#include "editor/ray_utils.h"
 #include "widget/widgets/base_widget.h"
 #include "editor/input.h"
 
@@ -274,15 +275,18 @@ private:
         Input& input,
         float& closestDistance
     ) {
-        std::vector<aabb> widgetBounds = widget->onGetBoundingBoxes();
+        std::vector<obb> widgetBounds = widget->onGetBoundingBoxes();
 
         bool hitAnything = false;
         closestDistance = std::numeric_limits<float>::max();
 
-        for (const aabb& box : widgetBounds) {
+        for (const obb& box : widgetBounds) {
             float distance = 0.0f;
 
-            if (rayIntersectsAABB(input.mouseRay, box, distance)) {
+            float3 intersectionPoint;
+            float3 intersectionPointNormal;
+            if (RayUtils::IntersectsOBB(input.mouseRay, box, &intersectionPoint, &intersectionPointNormal)) {
+                distance = float3::length(intersectionPoint - input.mouseRay.origin);
                 hitAnything = true;
                 closestDistance = std::min(closestDistance, distance);
             }
@@ -291,63 +295,4 @@ private:
         return hitAnything;
     }
 
-
-public:
-
-    
-    static bool rayIntersectsAABB(
-        const ray& r,
-        const aabb& box,
-        float& distance
-    ) {
-        if (ray::equal(r, ray::NullRay())) {
-            return false;
-        }
-
-        float tMin = 0.0f;
-        float tMax = 100000.0f;
-
-        const bool hit =
-            axisTest(r.origin.x, r.dir.x, box.min.x, box.max.x, tMin, tMax)
-            && axisTest(r.origin.y, r.dir.y, box.min.y, box.max.y, tMin, tMax)
-            && axisTest(r.origin.z, r.dir.z, box.min.z, box.max.z, tMin, tMax);
-
-        if (!hit) {
-            return false;
-        }
-
-        distance = tMin;
-
-        return true;
-    }
-
-private:
-    static bool axisTest(
-        float rayOrigin,
-        float rayDirection,
-        float boxMin,
-        float boxMax,
-        float& tMin,
-        float& tMax
-    ) {
-        const float epsilon = 0.00001f;
-
-        if (std::abs(rayDirection) < epsilon) {
-            return rayOrigin >= boxMin && rayOrigin <= boxMax;
-        }
-
-        const float invDirection = 1.0f / rayDirection;
-
-        float t1 = (boxMin - rayOrigin) * invDirection;
-        float t2 = (boxMax - rayOrigin) * invDirection;
-
-        if (t1 > t2) {
-            std::swap(t1, t2);
-        }
-
-        tMin = std::max(tMin, t1);
-        tMax = std::min(tMax, t2);
-
-        return tMin <= tMax;
-    }
 };

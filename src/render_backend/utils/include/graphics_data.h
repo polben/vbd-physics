@@ -4,7 +4,7 @@
 #include "color_utils.h"
 #include "graphics_primitives.h"
 #include "scalars_math.h"
-
+#include "widget/widget_data/obb.h"
 
 class GraphicsData{
 public:
@@ -185,6 +185,97 @@ static GraphicsData Box(
     const float3 p101 = float3(max.x, min.y, max.z);
     const float3 p110 = float3(max.x, max.y, min.z);
     const float3 p111 = float3(max.x, max.y, max.z);
+
+    // Bottom face
+    out.addLine(p000, p100, color);
+    out.addLine(p100, p101, color);
+    out.addLine(p101, p001, color);
+    out.addLine(p001, p000, color);
+
+    // Top face
+    out.addLine(p010, p110, color);
+    out.addLine(p110, p111, color);
+    out.addLine(p111, p011, color);
+    out.addLine(p011, p010, color);
+
+    // Vertical edges
+    out.addLine(p000, p010, color);
+    out.addLine(p100, p110, color);
+    out.addLine(p101, p111, color);
+    out.addLine(p001, p011, color);
+
+    return out;
+}
+
+static GraphicsData Box(
+    const aabb& ab,
+    const float3& color = Colors::White)
+{
+    GraphicsData out;
+
+    const float3 p000 = float3(ab.min.x, ab.min.y, ab.min.z);
+    const float3 p001 = float3(ab.min.x, ab.min.y, ab.max.z);
+    const float3 p010 = float3(ab.min.x, ab.max.y, ab.min.z);
+    const float3 p011 = float3(ab.min.x, ab.max.y, ab.max.z);
+
+    const float3 p100 = float3(ab.max.x, ab.min.y, ab.min.z);
+    const float3 p101 = float3(ab.max.x, ab.min.y, ab.max.z);
+    const float3 p110 = float3(ab.max.x, ab.max.y, ab.min.z);
+    const float3 p111 = float3(ab.max.x, ab.max.y, ab.max.z);
+
+    // Bottom face
+    out.addLine(p000, p100, color);
+    out.addLine(p100, p101, color);
+    out.addLine(p101, p001, color);
+    out.addLine(p001, p000, color);
+
+    // Top face
+    out.addLine(p010, p110, color);
+    out.addLine(p110, p111, color);
+    out.addLine(p111, p011, color);
+    out.addLine(p011, p010, color);
+
+    // Vertical edges
+    out.addLine(p000, p010, color);
+    out.addLine(p100, p110, color);
+    out.addLine(p101, p111, color);
+    out.addLine(p001, p011, color);
+
+    return out;
+}
+
+static GraphicsData Box(
+    const obb& box,
+    const float3& color = Colors::White)
+{
+    GraphicsData out;
+
+    const float3 half = box.Size() * 0.5f;
+
+    // Local-space corners, centered around origin
+    const float3 l000 = float3(-half.x, -half.y, -half.z);
+    const float3 l001 = float3(-half.x, -half.y,  half.z);
+    const float3 l010 = float3(-half.x,  half.y, -half.z);
+    const float3 l011 = float3(-half.x,  half.y,  half.z);
+
+    const float3 l100 = float3( half.x, -half.y, -half.z);
+    const float3 l101 = float3( half.x, -half.y,  half.z);
+    const float3 l110 = float3( half.x,  half.y, -half.z);
+    const float3 l111 = float3( half.x,  half.y,  half.z);
+
+    const quaternion r = box.Rotation();
+    const float3 c = box.Position();
+
+    // Convert local corners to world-space corners
+    const float3 p000 = c + r * l000;
+    const float3 p001 = c + r * l001;
+    const float3 p010 = c + r * l010;
+    const float3 p011 = c + r * l011;
+
+    const float3 p100 = c + r * l100;
+    const float3 p101 = c + r * l101;
+    const float3 p110 = c + r * l110;
+    const float3 p111 = c + r * l111;
 
     // Bottom face
     out.addLine(p000, p100, color);

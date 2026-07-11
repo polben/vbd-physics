@@ -349,10 +349,8 @@ void SpringMassWindow::initializeSystem()
     const float dynamicMass = 0.25f;
     const float fixedMass = 1000000.0f;
 
-    const float radius = 0.055f;
 
-    const float stiffness = 120.0f;
-    const float damping = 3.0f;
+    const float damping = 0.0f;
 
     createParticles(
         nx,
@@ -364,14 +362,14 @@ void SpringMassWindow::initializeSystem()
         startZ,
         dynamicMass,
         fixedMass,
-        radius
+        particleRadius
     );
 
     createSprings(
         nx,
         ny,
         nz,
-        stiffness,
+        springStiffness,
         damping
     );
 

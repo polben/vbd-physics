@@ -27,7 +27,7 @@ public:
     );
 
     // widget selector needs to access this
-    virtual std::vector<aabb> onGetBoundingBoxes() = 0;
+    virtual std::vector<obb> onGetBoundingBoxes() = 0;
 
     void addDrawData(GraphicsData additionalData);
     

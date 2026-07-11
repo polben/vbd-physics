@@ -123,6 +123,24 @@
             );
         }
 
+        [[nodiscard]] static constexpr float3 min(const float3& a, const float3& b)
+        {
+            return float3(
+                std::min(a.x, b.x),
+                std::min(a.y, b.y),
+                std::min(a.z, b.z)
+            );
+        }
+
+        [[nodiscard]] static constexpr float3 max(const float3& a, const float3& b)
+        {
+            return float3(
+                std::max(a.x, b.x),
+                std::max(a.y, b.y),
+                std::max(a.z, b.z)
+            );
+        }
+
         
     };
 
@@ -952,6 +970,48 @@ inline const mat4 mat4::Zero = mat4::zero();
         static const aabb Inverted;
         static const aabb Infinite;
         static const aabb Zero;
+
+        float3 NormalAt(float3 point) const
+        {
+            float distMinX = fabs(point.x - min.x);
+            float distMaxX = fabs(point.x - max.x);
+
+            float distMinY = fabs(point.y - min.y);
+            float distMaxY = fabs(point.y - max.y);
+
+            float distMinZ = fabs(point.z - min.z);
+            float distMaxZ = fabs(point.z - max.z);
+
+            float bestDist = distMinX;
+            float3 side = float3(-1, 0, 0);
+
+            if (distMaxX < bestDist) {
+                bestDist = distMaxX;
+                side = float3(1, 0, 0);
+            }
+
+            if (distMinY < bestDist) {
+                bestDist = distMinY;
+                side = float3(0, -1, 0);
+            }
+
+            if (distMaxY < bestDist) {
+                bestDist = distMaxY;
+                side = float3(0, 1, 0);
+            }
+
+            if (distMinZ < bestDist) {
+                bestDist = distMinZ;
+                side = float3(0, 0, -1);
+            }
+
+            if (distMaxZ < bestDist) {
+                bestDist = distMaxZ;
+                side = float3(0, 0, 1);
+            }
+
+            return side;
+        }
     };
 
     inline const aabb aabb::Inverted = aabb(

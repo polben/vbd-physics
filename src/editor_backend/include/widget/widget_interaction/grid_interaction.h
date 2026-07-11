@@ -19,5 +19,6 @@ private:
 
     float3 initialGridSize;
     float3 initialDragNormal;
+    float3 initialLocalNormal;
 };
 

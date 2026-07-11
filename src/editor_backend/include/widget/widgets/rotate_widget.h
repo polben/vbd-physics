@@ -59,8 +59,8 @@ public:
         return 0;
     }
 
-    std::vector<aabb> onGetBoundingBoxes() override {
-        std::vector<aabb> bounds;
+    std::vector<obb> onGetBoundingBoxes() override {
+        std::vector<obb> bounds;
 
         if (!parentOk()) {
             return bounds;
@@ -110,12 +110,11 @@ public:
         GraphicsData data;
 
         if (showBoundingBoxes) {
-            std::vector<aabb> bounds = onGetBoundingBoxes();
+            std::vector<obb> bounds = onGetBoundingBoxes();
 
-            for (aabb& bound : bounds) {
+            for (obb& bound : bounds) {
                 data.Add(Graphics::Box(
-                    bound.min,
-                    bound.max,
+                    bound,
                     Colors::White
                 ));
             }

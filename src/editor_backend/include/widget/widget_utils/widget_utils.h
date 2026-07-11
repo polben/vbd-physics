@@ -2,13 +2,14 @@
 
 
 #include "editor/input.h"
+#include "editor/ray_utils.h"
 #include "widget_selector.h"
 
 namespace WidgetUtils{
 
     
 
-    static bool IntersectAABB(Input& input, aabb ab, float3& outPoint){
+    /*static bool IntersectAABB(const Input& input, const aabb& ab, float3& outPoint){
 
         float distance;
 
@@ -23,51 +24,11 @@ namespace WidgetUtils{
         outPoint = intersection;
 
         return true;
-    }
+    }*/
 
-    static float3 GetAABBIntersectionSide(float3 point, aabb ab)
-    {
-        float distMinX = fabs(point.x - ab.min.x);
-        float distMaxX = fabs(point.x - ab.max.x);
+    /**/
 
-        float distMinY = fabs(point.y - ab.min.y);
-        float distMaxY = fabs(point.y - ab.max.y);
-
-        float distMinZ = fabs(point.z - ab.min.z);
-        float distMaxZ = fabs(point.z - ab.max.z);
-
-        float bestDist = distMinX;
-        float3 side = float3(-1, 0, 0);
-
-        if (distMaxX < bestDist) {
-            bestDist = distMaxX;
-            side = float3(1, 0, 0);
-        }
-
-        if (distMinY < bestDist) {
-            bestDist = distMinY;
-            side = float3(0, -1, 0);
-        }
-
-        if (distMaxY < bestDist) {
-            bestDist = distMaxY;
-            side = float3(0, 1, 0);
-        }
-
-        if (distMinZ < bestDist) {
-            bestDist = distMinZ;
-            side = float3(0, 0, -1);
-        }
-
-        if (distMaxZ < bestDist) {
-            bestDist = distMaxZ;
-            side = float3(0, 0, 1);
-        }
-
-        return side;
-    }
-
-    static bool IntersectsAABBs(
+    /*static bool IntersectsAABBs(
         Input& input,
         const std::vector<aabb>& aabbs,
         float3& outPoint,
@@ -83,12 +44,13 @@ namespace WidgetUtils{
         for (const aabb& ab : aabbs)
         {
             float distance = 0.0f;
-
-            bool intersects =
-                WidgetSelector::rayIntersectsAABB(input.mouseRay, ab, distance);
+            float3 intPoint;
+            bool intersects = RayUtils::IntersectsAABB(input.mouseRay, ab, intPoint);
 
             if (!intersects)
                 continue;
+
+            distance = float3::length(intPoint - input.mouseRay.origin);
 
             // Ignore intersections behind the ray origin, if your ray test does not already do this.
             if (distance < 0.0f)
@@ -114,7 +76,7 @@ namespace WidgetUtils{
         outNormal = WidgetUtils::GetAABBIntersectionSide(closestPoint, closestAABB);
 
         return true;
-    }
+    }*/
 
     
 }

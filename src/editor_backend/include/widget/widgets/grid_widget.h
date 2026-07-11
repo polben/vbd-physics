@@ -2,6 +2,7 @@
 
 
 #include "base_widget.h"
+#include "color_utils.h"
 #include "graphics_data.h"
 #include <memory>
 #include <vector>
@@ -10,6 +11,7 @@
 #include "widget/widget_interaction/grid_interaction.h"
 #include <map>
 #include "widget/widget_data/grid_data.h"
+#include "widget/widget_data/obb.h"
 
 class GridWidget : public BaseWidget{
 
@@ -34,16 +36,17 @@ public:
 
     }
 
-    std::vector<aabb> onGetBoundingBoxes() override {
+    std::vector<obb> onGetBoundingBoxes() override {
         if (!parentOk()) {
             return {};
         };
 
-        std::vector<aabb> boundingBoxes;
+        std::vector<obb> boundingBoxes;
 
         
+        obb obbGridWalls = obb(getParent()->getPosition(), gridData.getGridSize(), getParent()->getRotation());
 
-        boundingBoxes.push_back(getWorldGridBound());
+        boundingBoxes.push_back(obbGridWalls);
 
 
         return boundingBoxes;
@@ -60,11 +63,12 @@ public:
     GraphicsData onGetRenderData(bool showBoundingBoxes) override{
         GraphicsData graphicsData;
 
-        for(const aabb& bb : onGetBoundingBoxes()){
-            graphicsData.Add(Graphics::Box(bb.min, bb.max, rgb));
+        for(const obb& ob : onGetBoundingBoxes()){
+            graphicsData.Add(Graphics::Box(ob, rgb));
         }
 
         graphicsData.Add(getGridCells());
+
 
         return graphicsData;
     }
@@ -73,15 +77,17 @@ public:
         return gridData;
     }
 
+
+
 protected:
 
 private:
 
-    float3 getGridAnchor(){
+    float3 worldGridMinCorner(){
         float3 transformPositon = parent->getPosition();
-        float3 transformAnchor = transformPositon - gridData.getGridSize() / 2.0f;
+        float3 minCornerWorld = transformPositon - gridData.getGridSize() / 2.0f;
 
-        return transformAnchor;
+        return minCornerWorld;
     }
 
     GraphicsData getGridCells(){
@@ -92,12 +98,14 @@ private:
         for(const auto& [id, gridCell] : grid){
             float3 gridCellCoordFloat = float3(gridCell.gridCoord.x, gridCell.gridCoord.y, gridCell.gridCoord.z);
 
-            float3 transformAnchor = getGridAnchor();
+            float3 minGridCorner = worldGridMinCorner() + gridCell.size / 2;
 
-            float3 cellMin = transformAnchor + gridCellCoordFloat * gridCell.size;
-            float3 cellMax = cellMin + gridCell.size;
+            float3 cellCenter = minGridCorner + gridCellCoordFloat * gridCell.size;
 
-            gridCellsGraphics.Add(Graphics::Box(cellMin, cellMax, Colors::White));
+            obb obbGridCell = obb(cellCenter, gridCell.size, quaternion::identity());
+            obbGridCell.rotateAroundPoint(parent->getRotation(), parent->getPosition());
+
+            gridCellsGraphics.Add(Graphics::Box(obbGridCell, Colors::White));
         }
 
         return gridCellsGraphics;
@@ -108,7 +116,7 @@ private:
 
 private:
     Transform* parent;
-
+    
     GridData gridData;
     std::unique_ptr<GridInteraction> gridInteraction;
 };

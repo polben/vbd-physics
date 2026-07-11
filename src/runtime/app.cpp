@@ -8,11 +8,13 @@
 #include <chrono>
 #include <thread>
 
+#include "gravity_window.h"
 #include "menu_window.h"
 #include "editor_window.h"
 #include "opengl_context.h"
 #include "simulation_window.h"
 #include "spring_mass_window.h"
+#include "taylor_window.h"
 
 Application::Application() {
     glfwSetErrorCallback(Application::glfwErrorCallback);
@@ -50,7 +52,8 @@ void Application::run()
     }
 
     //contexts.push_back(std::make_unique<SpringMassWindow>());
-    contexts.push_back(std::make_unique<EditorWindow>());
+    contexts.push_back(std::make_unique<Taylor>());
+    //contexts.push_back(std::make_unique<GravityWindow>());
     //contexts.push_back(std::make_unique<SimulationWindow>());
 
     constexpr double targetFPS = 60.0;
