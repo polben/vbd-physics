@@ -1,0 +1,792 @@
+#pragma once
+
+#include "scalars_math.h"
+#include "dual_numbers.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <iostream>
+#include <string>
+#include <vector>
+
+struct Spring {
+    int particleA;
+    int particleB;
+    float restLength;
+};
+
+class IntegrationSettings {
+public:
+    IntegrationSettings(
+        float deltaTime,
+        float stiffness
+    )
+        : deltaTime(deltaTime),
+          springStiffness(stiffness),
+          groundStiffness(stiffness),
+          groundHeight(0.0f),
+          gravity(0.0f, -9.81f, 0.0f)
+    {
+    }
+
+    float deltaTime;
+    float springStiffness;
+    float groundStiffness;
+    float groundHeight;
+    float3 gravity;
+};
+
+class BaseIntegrator {
+public:
+    explicit BaseIntegrator(
+        IntegrationSettings& integrationSettings
+    )
+        : settings(integrationSettings)
+    {
+        init(
+            int3(5, 5, 5),
+            0.5f,
+            float3(0.0f, 3.0f, 0.0f)
+        );
+    }
+
+    virtual ~BaseIntegrator() = default;
+
+    void step(float frameDeltaTime)
+    {
+        realTime += frameDeltaTime;
+
+        if (realTime < 1.0f) {
+            return;
+        }
+
+        if (realTime > 2.0f) {
+            realTime -= 1.0f;
+
+            std::cout
+                << "-------- ["
+                << energy()
+                << ","
+                << getName()
+                << "] total velocity (mass = 1)"
+                << std::endl;
+        }
+
+        constexpr float maximumFrameTime = 0.1f;
+
+        frameDeltaTime =
+            std::min(
+                frameDeltaTime,
+                maximumFrameTime
+            );
+
+        simulationAccumulator += frameDeltaTime;
+
+        while (
+            simulationAccumulator >= settings.deltaTime
+        ) {
+            integratePositions(settings.deltaTime);
+
+            simulationAccumulator -=
+                settings.deltaTime;
+        }
+    }
+
+    virtual float3 getColor() = 0;
+
+    std::vector<float3>& getPositions()
+    {
+        return positions;
+    }
+
+    const std::vector<float3>& getPositions() const
+    {
+        return positions;
+    }
+
+    std::vector<Spring>& getSprings()
+    {
+        return springs;
+    }
+
+    const std::vector<Spring>& getSprings() const
+    {
+        return springs;
+    }
+
+    float positionSize() const
+    {
+        return 0.03f;
+    }
+
+protected:
+    virtual void integratePositions(float dt) = 0;
+    virtual std::string getName() = 0;
+
+    // ========================================================
+    // Ordinary force evaluation
+    // ========================================================
+
+    std::vector<float3> forceAtPositions(
+        const std::vector<float3>& particlePositions
+    ) const
+    {
+        const std::size_t count =
+            particlePositions.size();
+
+        std::vector<float3> result(
+            count,
+            settings.gravity
+        );
+
+        const std::vector<float3> groundForces =
+            groundForcesAtPositions(
+                particlePositions
+            );
+
+        const std::vector<float3> springForces =
+            springForcesAtPositions(
+                particlePositions
+            );
+
+        for (std::size_t i = 0; i < count; ++i) {
+            result[i] += groundForces[i];
+            result[i] += springForces[i];
+        }
+
+        return result;
+    }
+
+    // ========================================================
+    // Arbitrary-order dual force evaluation
+    // ========================================================
+
+    template<std::size_t Order>
+    std::vector<DualN3<Order>> forceAtPositionsDual(
+        const std::vector<DualN3<Order>>& particlePositions
+    ) const
+    {
+        using DualScalar = DualN<Order>;
+        using DualVector = DualN3<Order>;
+
+        const std::size_t count =
+            particlePositions.size();
+
+        const DualVector gravity{
+            DualScalar{settings.gravity.x},
+            DualScalar{settings.gravity.y},
+            DualScalar{settings.gravity.z}
+        };
+
+        std::vector<DualVector> result(
+            count,
+            gravity
+        );
+
+        const std::vector<DualVector> groundForces =
+            groundForcesAtPositionsDual<Order>(
+                particlePositions
+            );
+
+        const std::vector<DualVector> springForces =
+            springForcesAtPositionsDual<Order>(
+                particlePositions
+            );
+
+        for (std::size_t i = 0; i < count; ++i) {
+            result[i] += groundForces[i];
+            result[i] += springForces[i];
+        }
+
+        return result;
+    }
+
+    float energy() const
+    {
+        float sumMagnitude = 0.0f;
+
+        for (const float3& velocity : velocities) {
+            sumMagnitude +=
+                float3::length(velocity);
+        }
+
+        return sumMagnitude;
+    }
+
+protected:
+    std::vector<Spring> springs;
+    std::vector<float3> positions;
+    std::vector<float3> velocities;
+
+    IntegrationSettings settings;
+
+private:
+    float realTime = 0.0f;
+    float simulationAccumulator = 0.0f;
+
+    // ========================================================
+    // Ordinary scalar helpers
+    // ========================================================
+
+    float smoothPositivePart(
+        float value,
+        float smoothingWidth
+    ) const
+    {
+        if (smoothingWidth <= 0.0f) {
+            return value > 0.0f
+                ? value
+                : 0.0f;
+        }
+
+        return 0.5f * (
+            value
+            + std::sqrt(
+                value * value
+                + smoothingWidth * smoothingWidth
+            )
+        );
+    }
+
+    // ========================================================
+    // Dual scalar helpers
+    // ========================================================
+
+    template<std::size_t Order>
+    DualN<Order> smoothPositivePartDual(
+        const DualN<Order>& value,
+        float smoothingWidth
+    ) const
+    {
+        using DualScalar = DualN<Order>;
+
+        if (smoothingWidth <= 0.0f) {
+            return value.derivative(0) > 0.0f
+                ? value
+                : DualScalar{0.0f};
+        }
+
+        return 0.5f * (
+            value
+            + sqrt(
+                value * value
+                + smoothingWidth * smoothingWidth
+            )
+        );
+    }
+
+    // ========================================================
+    // Ordinary ground forces
+    // ========================================================
+
+    std::vector<float3> groundForcesAtPositions(
+        const std::vector<float3>& particlePositions
+    ) const
+    {
+        const std::size_t count =
+            particlePositions.size();
+
+        std::vector<float3> result(
+            count,
+            float3::Zero
+        );
+
+        constexpr float smoothingWidth =
+            0.0001f;
+
+        for (std::size_t i = 0; i < count; ++i) {
+            const float particleBottom =
+                particlePositions[i].y;
+
+            const float penetration =
+                settings.groundHeight
+                - particleBottom;
+
+            const float smoothPenetration =
+                smoothPositivePart(
+                    penetration,
+                    smoothingWidth
+                );
+
+            result[i].y =
+                settings.groundStiffness
+                * smoothPenetration;
+        }
+
+        return result;
+    }
+
+    // ========================================================
+    // Arbitrary-order dual ground forces
+    // ========================================================
+
+    template<std::size_t Order>
+    std::vector<DualN3<Order>>
+    groundForcesAtPositionsDual(
+        const std::vector<DualN3<Order>>& particlePositions
+    ) const
+    {
+        using DualScalar = DualN<Order>;
+        using DualVector = DualN3<Order>;
+
+        const std::size_t count =
+            particlePositions.size();
+
+        std::vector<DualVector> result(
+            count,
+            DualVector{}
+        );
+
+        constexpr float smoothingWidth =
+            0.0001f;
+
+        for (std::size_t i = 0; i < count; ++i) {
+            const DualScalar penetration =
+                settings.groundHeight
+                - particlePositions[i].y;
+
+            result[i].y =
+                settings.groundStiffness
+                * smoothPositivePartDual<Order>(
+                    penetration,
+                    smoothingWidth
+                );
+        }
+
+        return result;
+    }
+
+    // ========================================================
+    // Ordinary spring forces
+    // ========================================================
+
+    std::vector<float3> springForcesAtPositions(
+        const std::vector<float3>& particlePositions
+    ) const
+    {
+        const std::size_t count =
+            particlePositions.size();
+
+        std::vector<float3> result(
+            count,
+            float3::Zero
+        );
+
+        constexpr float minimumLength =
+            0.000001f;
+
+        for (const Spring& spring : springs) {
+            const std::size_t particleA =
+                static_cast<std::size_t>(
+                    spring.particleA
+                );
+
+            const std::size_t particleB =
+                static_cast<std::size_t>(
+                    spring.particleB
+                );
+
+            if (
+                particleA >= count ||
+                particleB >= count
+            ) {
+                continue;
+            }
+
+            const float3 displacement =
+                particlePositions[particleB]
+                - particlePositions[particleA];
+
+            const float springLength =
+                displacement.length();
+
+            if (
+                !std::isfinite(springLength) ||
+                springLength <= minimumLength
+            ) {
+                continue;
+            }
+
+            const float3 direction =
+                displacement / springLength;
+
+            const float extension =
+                springLength
+                - spring.restLength;
+
+            const float forceMagnitude =
+                settings.springStiffness
+                * extension;
+
+            const float3 springForce =
+                direction
+                * forceMagnitude;
+
+            result[particleA] += springForce;
+            result[particleB] -= springForce;
+        }
+
+        return result;
+    }
+
+    // ========================================================
+    // Arbitrary-order dual spring forces
+    // ========================================================
+
+    template<std::size_t Order>
+    std::vector<DualN3<Order>>
+    springForcesAtPositionsDual(
+        const std::vector<DualN3<Order>>& particlePositions
+    ) const
+    {
+        using DualScalar = DualN<Order>;
+        using DualVector = DualN3<Order>;
+
+        const std::size_t count =
+            particlePositions.size();
+
+        std::vector<DualVector> result(
+            count,
+            DualVector{}
+        );
+
+        constexpr float minimumLength =
+            0.000001f;
+
+        constexpr float minimumLengthSquared =
+            minimumLength * minimumLength;
+
+        for (const Spring& spring : springs) {
+            const std::size_t particleA =
+                static_cast<std::size_t>(
+                    spring.particleA
+                );
+
+            const std::size_t particleB =
+                static_cast<std::size_t>(
+                    spring.particleB
+                );
+
+            if (
+                particleA >= count ||
+                particleB >= count
+            ) {
+                continue;
+            }
+
+            const DualVector displacement =
+                particlePositions[particleB]
+                - particlePositions[particleA];
+
+            const DualScalar squaredLength =
+                lengthSquared(displacement);
+
+            const float primalSquaredLength =
+                squaredLength.derivative(0);
+
+            /*
+             * Test the primal squared length before sqrt.
+             *
+             * This prevents:
+             * - sqrt(0)
+             * - division by zero during normalization
+             * - assertions caused by coincident particles
+             */
+            if (
+                !std::isfinite(primalSquaredLength) ||
+                primalSquaredLength <= minimumLengthSquared
+            ) {
+                continue;
+            }
+
+            const DualScalar springLength =
+                sqrt(squaredLength);
+
+            const DualVector direction =
+                displacement / springLength;
+
+            const DualScalar extension =
+                springLength
+                - spring.restLength;
+
+            const DualScalar forceMagnitude =
+                settings.springStiffness
+                * extension;
+
+            const DualVector springForce =
+                direction
+                * forceMagnitude;
+
+            result[particleA] += springForce;
+            result[particleB] -= springForce;
+        }
+
+        return result;
+    }
+
+    // ========================================================
+    // Simulation initialization
+    // ========================================================
+
+    void init(
+        const int3& dimensions,
+        float spacing,
+        const float3& center
+    )
+    {
+        positions.clear();
+        velocities.clear();
+        springs.clear();
+
+        if (
+            dimensions.x <= 0 ||
+            dimensions.y <= 0 ||
+            dimensions.z <= 0 ||
+            spacing <= 0.0f
+        ) {
+            return;
+        }
+
+        const int particleCount =
+            dimensions.x
+            * dimensions.y
+            * dimensions.z;
+
+        positions.reserve(
+            static_cast<std::size_t>(particleCount)
+        );
+
+        velocities.reserve(
+            static_cast<std::size_t>(particleCount)
+        );
+
+        const float3 gridSize(
+            static_cast<float>(
+                dimensions.x - 1
+            ) * spacing,
+            static_cast<float>(
+                dimensions.y - 1
+            ) * spacing,
+            static_cast<float>(
+                dimensions.z - 1
+            ) * spacing
+        );
+
+        const float3 gridMinimum =
+            center
+            - gridSize * 0.5f;
+
+        const auto particleIndex =
+            [&dimensions](
+                int x,
+                int y,
+                int z
+            ) {
+                return
+                    x
+                    + dimensions.x * (
+                        y
+                        + dimensions.y * z
+                    );
+            };
+
+        for (
+            int z = 0;
+            z < dimensions.z;
+            ++z
+        ) {
+            for (
+                int y = 0;
+                y < dimensions.y;
+                ++y
+            ) {
+                for (
+                    int x = 0;
+                    x < dimensions.x;
+                    ++x
+                ) {
+                    positions.emplace_back(
+                        gridMinimum.x
+                            + static_cast<float>(x)
+                                * spacing,
+
+                        gridMinimum.y
+                            + static_cast<float>(y)
+                                * spacing,
+
+                        gridMinimum.z
+                            + static_cast<float>(z)
+                                * spacing
+                    );
+
+                    velocities.emplace_back(
+                        float3::Zero
+                    );
+                }
+            }
+        }
+
+        for (
+            int z = 0;
+            z < dimensions.z;
+            ++z
+        ) {
+            for (
+                int y = 0;
+                y < dimensions.y;
+                ++y
+            ) {
+                for (
+                    int x = 0;
+                    x < dimensions.x;
+                    ++x
+                ) {
+                    const int particle =
+                        particleIndex(x, y, z);
+
+                    if (x + 1 < dimensions.x) {
+                        springs.push_back({
+                            particle,
+                            particleIndex(
+                                x + 1,
+                                y,
+                                z
+                            ),
+                            spacing
+                        });
+                    }
+
+                    if (y + 1 < dimensions.y) {
+                        springs.push_back({
+                            particle,
+                            particleIndex(
+                                x,
+                                y + 1,
+                                z
+                            ),
+                            spacing
+                        });
+                    }
+
+                    if (z + 1 < dimensions.z) {
+                        springs.push_back({
+                            particle,
+                            particleIndex(
+                                x,
+                                y,
+                                z + 1
+                            ),
+                            spacing
+                        });
+                    }
+
+                    constexpr float sqrt2 =
+                        1.41421356237f;
+
+                    // XY diagonals.
+                    if (
+                        x + 1 < dimensions.x &&
+                        y + 1 < dimensions.y
+                    ) {
+                        springs.push_back({
+                            particleIndex(
+                                x,
+                                y,
+                                z
+                            ),
+                            particleIndex(
+                                x + 1,
+                                y + 1,
+                                z
+                            ),
+                            spacing * sqrt2
+                        });
+
+                        springs.push_back({
+                            particleIndex(
+                                x + 1,
+                                y,
+                                z
+                            ),
+                            particleIndex(
+                                x,
+                                y + 1,
+                                z
+                            ),
+                            spacing * sqrt2
+                        });
+                    }
+
+                    // XZ diagonals.
+                    if (
+                        x + 1 < dimensions.x &&
+                        z + 1 < dimensions.z
+                    ) {
+                        springs.push_back({
+                            particleIndex(
+                                x,
+                                y,
+                                z
+                            ),
+                            particleIndex(
+                                x + 1,
+                                y,
+                                z + 1
+                            ),
+                            spacing * sqrt2
+                        });
+
+                        springs.push_back({
+                            particleIndex(
+                                x + 1,
+                                y,
+                                z
+                            ),
+                            particleIndex(
+                                x,
+                                y,
+                                z + 1
+                            ),
+                            spacing * sqrt2
+                        });
+                    }
+
+                    // YZ diagonals.
+                    if (
+                        y + 1 < dimensions.y &&
+                        z + 1 < dimensions.z
+                    ) {
+                        springs.push_back({
+                            particleIndex(
+                                x,
+                                y,
+                                z
+                            ),
+                            particleIndex(
+                                x,
+                                y + 1,
+                                z + 1
+                            ),
+                            spacing * sqrt2
+                        });
+
+                        springs.push_back({
+                            particleIndex(
+                                x,
+                                y + 1,
+                                z
+                            ),
+                            particleIndex(
+                                x,
+                                y,
+                                z + 1
+                            ),
+                            spacing * sqrt2
+                        });
+                    }
+                }
+            }
+        }
+    }
+};

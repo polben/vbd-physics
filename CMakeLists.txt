@@ -38,7 +38,6 @@ add_library(corelibs
     src/windowing/window.cpp
     src/windowing/editor_window.cpp
     src/windowing/simulation_window.cpp
-    src/windowing/spring_mass_window.cpp
     
     src/runtime/app.cpp
 
@@ -59,6 +58,8 @@ target_include_directories(corelibs PUBLIC
     src/render_backend/test_renderers/mesh_renderer/include
 
     src/render_backend/utils/include
+
+    src/experimental_sims/include
 
     src/compute_backend/include
 

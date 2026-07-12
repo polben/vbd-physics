@@ -8,13 +8,13 @@
 #include <chrono>
 #include <thread>
 
+#include "experimental_sim_window.h"
 #include "gravity_window.h"
 #include "menu_window.h"
 #include "editor_window.h"
 #include "opengl_context.h"
 #include "simulation_window.h"
-#include "spring_mass_window.h"
-#include "taylor_window.h"
+
 
 Application::Application() {
     glfwSetErrorCallback(Application::glfwErrorCallback);
@@ -43,19 +43,21 @@ Application::~Application()
     }
 }
 
+
 void Application::run()
 {
+    
+
     if (!startup)
     {
         std::cerr << "Cannot run application, startup failed" << std::endl;
         return;
     }
 
-    //contexts.push_back(std::make_unique<SpringMassWindow>());
-    contexts.push_back(std::make_unique<Taylor>());
+    contexts.push_back(std::make_unique<ExperimentalWindow>());
     //contexts.push_back(std::make_unique<GravityWindow>());
     //contexts.push_back(std::make_unique<SimulationWindow>());
-
+    
     constexpr double targetFPS = 60.0;
     constexpr double targetFrameTime = 1.0 / targetFPS;
 
