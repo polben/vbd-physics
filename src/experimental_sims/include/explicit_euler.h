@@ -6,6 +6,7 @@
 #include <vector>
 #include <iostream>
 
+template<std::size_t SubstepCount>
 class ExplicitEuler : public BaseIntegrator{
 
 public:
@@ -23,14 +24,19 @@ protected:
 
     void integratePositions(float dt) override{
 
-        std::vector<float3> oldPositions = positions;
-        std::vector<float3> oldVelocities = velocities;
+        const float substepDt =
+            dt / static_cast<float>(SubstepCount);
 
-        std::vector<float3> forces = forceAtPositions(oldPositions);
+        for(int s = 0; s < SubstepCount; s++){
+            std::vector<float3> oldPositions = positions;
+            std::vector<float3> oldVelocities = velocities;
 
-        for(int i = 0; i < positions.size(); i++){
-            positions[i] = oldPositions[i] + oldVelocities[i] * dt;
-            velocities[i] = oldVelocities[i] + forces[i] * dt;
+            std::vector<float3> forces = forceAtPositions(oldPositions);
+
+            for(int i = 0; i < positions.size(); i++){
+                positions[i] = oldPositions[i] + oldVelocities[i] * substepDt;
+                velocities[i] = oldVelocities[i] + forces[i] * substepDt;
+            }
         }
 
 

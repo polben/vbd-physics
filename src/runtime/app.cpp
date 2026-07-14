@@ -57,6 +57,7 @@ void Application::run()
     contexts.push_back(std::make_unique<ExperimentalWindow>());
     //contexts.push_back(std::make_unique<GravityWindow>());
     //contexts.push_back(std::make_unique<SimulationWindow>());
+    //contexts.push_back(std::make_unique<EditorWindow>());
     
     constexpr double targetFPS = 60.0;
     constexpr double targetFrameTime = 1.0 / targetFPS;

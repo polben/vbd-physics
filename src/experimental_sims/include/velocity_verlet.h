@@ -6,6 +6,7 @@
 
 
 
+template<std::size_t SubstepCount>
 class VelocityVerlet final : public BaseIntegrator {
 public:
     explicit VelocityVerlet(
@@ -22,27 +23,33 @@ public:
 protected:
     void integratePositions(float dt) override
     {
-        const std::vector<float3> oldForces =
-            forceAtPositions(positions);
+        const float substepDt =
+            dt / static_cast<float>(SubstepCount);
 
-        const float halfDtSquared =
-            0.5f * dt * dt;
+        for(int s = 0; s < SubstepCount; s++){
 
-        for (std::size_t i = 0; i < positions.size(); ++i) {
-            positions[i] +=
-                velocities[i] * dt
-                + oldForces[i] * halfDtSquared;
-        }
+            const std::vector<float3> oldForces =
+                forceAtPositions(positions);
 
-        const std::vector<float3> newForces =
-            forceAtPositions(positions);
+            const float halfDtSquared =
+                0.5f * substepDt * substepDt;
 
-        const float halfDt = 0.5f * dt;
+            for (std::size_t i = 0; i < positions.size(); ++i) {
+                positions[i] +=
+                    velocities[i] * substepDt
+                    + oldForces[i] * halfDtSquared;
+            }
 
-        for (std::size_t i = 0; i < velocities.size(); ++i) {
-            velocities[i] +=
-                (oldForces[i] + newForces[i])
-                * halfDt;
+            const std::vector<float3> newForces =
+                forceAtPositions(positions);
+
+            const float halfDt = 0.5f * substepDt;
+
+            for (std::size_t i = 0; i < velocities.size(); ++i) {
+                velocities[i] +=
+                    (oldForces[i] + newForces[i])
+                    * halfDt;
+            }
         }
 
 

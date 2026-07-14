@@ -19,7 +19,7 @@ public:
         return Colors::Blue;
     }
 protected:
-    float numDiffEpsilon = 0.001;
+    float numDiffEpsilon = 0.0001;
 
 
 

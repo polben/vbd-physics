@@ -1,5 +1,7 @@
 #pragma once
 
+#include "editor/input.h"
+#include "graphics_data.h"
 #include "scalars_math.h"
 #include "dual_numbers.h"
 
@@ -39,22 +41,33 @@ public:
 
 class BaseIntegrator {
 public:
+    float graphicalParticleSize = 0.1f;
+    std::vector<std::vector<float3>> positionHistory;
+    bool addGroundForce = true;
+    float smoothingWidth = 0.01f;
+    bool drawPastTrajectories = false;
+    bool drawFutureTrajectories = true;
+    bool manualStepping = true;
+
     explicit BaseIntegrator(
         IntegrationSettings& integrationSettings
     )
         : settings(integrationSettings)
     {
-        init(
-            int3(5, 5, 5),
-            0.5f,
-            float3(0.0f, 3.0f, 0.0f)
-        );
+
+        //init_freefall();
+        init(int3(5, 5, 5),0.5f,float3(0.0f, 3.0f, 0.0f));
+
     }
 
     virtual ~BaseIntegrator() = default;
 
-    void step(float frameDeltaTime)
+    void step(float frameDeltaTime, Input& input)
     {
+        if(positionHistory.empty() && drawPastTrajectories){
+            positionHistory.push_back(positions);
+        }
+
         realTime += frameDeltaTime;
 
         if (realTime < 1.0f) {
@@ -73,23 +86,37 @@ public:
                 << std::endl;
         }
 
-        constexpr float maximumFrameTime = 0.1f;
+        if(manualStepping){
+            if(input.middleMouseReleased){
+                integratePositions(settings.deltaTime);
 
-        frameDeltaTime =
-            std::min(
-                frameDeltaTime,
-                maximumFrameTime
-            );
+            }
+        }else{
+            constexpr float maximumFrameTime = 0.1f;
 
-        simulationAccumulator += frameDeltaTime;
+            frameDeltaTime =
+                std::min(
+                    frameDeltaTime,
+                    maximumFrameTime
+                );
 
-        while (
-            simulationAccumulator >= settings.deltaTime
-        ) {
-            integratePositions(settings.deltaTime);
+            simulationAccumulator += frameDeltaTime;
 
-            simulationAccumulator -=
-                settings.deltaTime;
+
+            while (
+                simulationAccumulator >= settings.deltaTime
+            ) {
+                integratePositions(settings.deltaTime);
+                
+                if(drawPastTrajectories){
+                    positionHistory.push_back(positions);
+                }
+
+
+
+                simulationAccumulator -=
+                    settings.deltaTime;
+            }
         }
     }
 
@@ -117,8 +144,10 @@ public:
 
     float positionSize() const
     {
-        return 0.03f;
+        return graphicalParticleSize;
     }
+
+    virtual GraphicsData drawIntegrationTrajectories() {return GraphicsData(); };
 
 protected:
     virtual void integratePositions(float dt) = 0;
@@ -151,7 +180,9 @@ protected:
             );
 
         for (std::size_t i = 0; i < count; ++i) {
-            result[i] += groundForces[i];
+            if(addGroundForce){
+                result[i] += groundForces[i];
+            }
             result[i] += springForces[i];
         }
 
@@ -195,7 +226,10 @@ protected:
             );
 
         for (std::size_t i = 0; i < count; ++i) {
-            result[i] += groundForces[i];
+            if(addGroundForce){
+
+                result[i] += groundForces[i];
+            }
             result[i] += springForces[i];
         }
 
@@ -292,8 +326,7 @@ private:
             float3::Zero
         );
 
-        constexpr float smoothingWidth =
-            0.0001f;
+        
 
         for (std::size_t i = 0; i < count; ++i) {
             const float particleBottom =
@@ -338,8 +371,6 @@ private:
             DualVector{}
         );
 
-        constexpr float smoothingWidth =
-            0.0001f;
 
         for (std::size_t i = 0; i < count; ++i) {
             const DualScalar penetration =
@@ -529,6 +560,19 @@ private:
     // Simulation initialization
     // ========================================================
 
+    void init_freefall(){
+        positions.clear();
+        velocities.clear();
+        springs.clear();
+
+
+
+
+        positions.push_back(float3(0, 1, 0));
+        velocities.push_back(float3(0.1, 1, 0) * 10);
+
+
+    }
     void init(
         const int3& dimensions,
         float spacing,

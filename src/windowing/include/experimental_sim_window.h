@@ -2,20 +2,23 @@
 
 #include "circle_renderer.h"
 #include "color_utils.h"
-#include "epsilon_integrator.h"
+#include "dual_integrator.h"
 #include "explicit_euler.h"
 #include "grid_renderer.h"
+#include "implicit_integrator.h"
 #include "interface_renderer.h"
 #include "line_renderer.h"
 #include "camera.h"
 
 #include "path_integrator.h"
 #include "pbd_integrator.h"
+#include "predictor_integrator.h"
 #include "scalars_math.h"
 #include "substepped_integrator.h"
 #include "taylor_integrator.h"
 #include "window.h"
 
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -26,6 +29,8 @@
 class ExperimentalWindow : public Window {
 
 public:
+    bool showPathHistory = true;
+
     ExperimentalWindow(
         int width = 1200,
         int height = 980,
@@ -40,7 +45,7 @@ public:
 
         IntegrationSettings rare(
             0.01, // 0.001
-            10000 // 400.000
+            1000 // 400.000
         );
 
         IntegrationSettings medium(
@@ -54,16 +59,19 @@ public:
         );
 
         
+        // 1000 substepped verlet and semi implicit gives the same path
 
         // refrence
-        //integrators.push_back(std::make_unique<VelocityVerlet>(rare));
+        //integrators.push_back(std::make_unique<VelocityVerlet<1000>>(rare));
         
 
-        //integrators.push_back(std::make_unique<ExplicitEuler>(settings));
-        //integrators.push_back(std::make_unique<TaylorIntegrator>(welldone));
+        //integrators.push_back(std::make_unique<ExplicitEuler<1000>>(rare));
+        //integrators.push_back(std::make_unique<TaylorIntegrator>(rare));
         //integrators.push_back(std::make_unique<PathIntegrator>(rare));
-        //integrators.push_back(std::make_unique<DualIntegrator<2>>(welldone));
-        integrators.push_back(std::make_unique<SubsteppedSemiImplicitEuler<10>>(welldone)); // jesus, holds up, beats everything i did here
+        integrators.push_back(std::make_unique<DualIntegrator<5>>(rare)); // 2 = taylor
+        //integrators.push_back(std::make_unique<PredictorIntegrator<5>>(rare)); // 2 = taylor
+        //integrators.push_back(std::make_unique<ImplicitIntegrator>(rare)); // 2 = taylor
+        //integrators.push_back(std::make_unique<SubsteppedSemiImplicitEuler<1000>>(rare)); // jesus, holds up, beats everything i did here
 
 
         
@@ -73,11 +81,12 @@ public:
     
 
 protected:
+
     int onUpdate(float deltaTime)
     {
 
         for(std::unique_ptr<BaseIntegrator>& integrator : integrators){
-            integrator->step(deltaTime);
+            integrator->step(deltaTime, getInput());
         }
 
 
@@ -108,6 +117,21 @@ protected:
                     positions[spring.particleB],
                     integrator->getColor()
                 );
+            }
+
+            if(integrator->drawPastTrajectories){
+                for(int i = 0; i < integrator->positionHistory.size() - 1; i++){
+                    std::vector<float3>& t0 = integrator->positionHistory[i];
+                    std::vector<float3>& tNext = integrator->positionHistory[i+1];
+
+                    for(int j = 0; j < t0.size(); j++){
+                        graphics.addLine(t0[j], tNext[j], integrator->getColor());
+                    }
+                }
+            }
+
+            if(integrator->drawFutureTrajectories){
+                graphics.Add(integrator->drawIntegrationTrajectories());
             }
         }
         
