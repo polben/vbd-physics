@@ -33,8 +33,9 @@ void GridInteraction::update(Input& input) {
         initialLocalNormal = localNormal;
     }
 
+    float3 dragDelta;
 
-    float3 dragVector = directionalDrag.projectedLinearDrag(input, intersectionPoint, intersectionNormal, gridWidget);
+    float3 dragVector = directionalDrag.projectedLinearDrag(input, intersectionPoint, intersectionNormal, dragDelta, gridWidget);
     
     /*gridWidget->addDrawData(Graphics::Arrow(dragVector, float3::Zero, Colors::Red, float3::length(dragVector)));
     gridWidget->addDrawData(Graphics::Arrow(initialDragNormal, float3::Zero, Colors::Green));

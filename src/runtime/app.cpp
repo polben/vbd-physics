@@ -9,7 +9,6 @@
 #include <thread>
 
 #include "experimental_sim_window.h"
-#include "gravity_window.h"
 #include "menu_window.h"
 #include "editor_window.h"
 #include "opengl_context.h"
@@ -54,10 +53,7 @@ void Application::run()
         return;
     }
 
-    contexts.push_back(std::make_unique<ExperimentalWindow>());
-    //contexts.push_back(std::make_unique<GravityWindow>());
-    //contexts.push_back(std::make_unique<SimulationWindow>());
-    //contexts.push_back(std::make_unique<EditorWindow>());
+    auto* initialContext = AddContext<EditorWindow>(this);
     
     constexpr double targetFPS = 60.0;
     constexpr double targetFrameTime = 1.0 / targetFPS;
@@ -69,6 +65,13 @@ void Application::run()
 
     while (!contexts.empty())
     {
+
+        for(std::unique_ptr<OpenglContext>& pendingContext : pendingContexts){
+            contexts.push_back(std::move(pendingContext));
+        }
+
+        pendingContexts.clear();
+
         const double frameStart = glfwGetTime();
 
         glfwPollEvents();

@@ -8,10 +8,12 @@
 #include "activate_context.h"
 
 
+class Application;
+
 class OpenglContext {
 
 public:
-    OpenglContext()
+    OpenglContext(Application* app)
         : context(nullptr),
           lastFrameTime(0.0),
           terminateFlag(false)
@@ -24,8 +26,9 @@ public:
             return;
         }
 
-        useCurrentContext();
+        //useCurrentContext();
 
+        this->app = app;
 
     }
 
@@ -91,10 +94,14 @@ protected:
         glfwMakeContextCurrent(getContext());
     }
 
+    Application* GetApp(){
+        return app;
+    }
     
 
 private:
     GLFWwindow* context;
     double lastFrameTime;
     bool terminateFlag;
+    Application* app;
 };

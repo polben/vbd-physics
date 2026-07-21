@@ -1,5 +1,6 @@
 #include "window.h"
 
+#include "activate_context.h"
 #include "camera.h"
 #include "interface_renderer.h"
 #include <iostream>
@@ -8,15 +9,18 @@
 #include <vector>
 
 Window::Window(
+    Application* app,
     int width,
     int height,
     const std::string& title
-) : OpenglContext(),
+) : OpenglContext(app),
     width(width),
     height(height),
     title(title)
 
 {
+    ActivateContext ctx(this);
+
     GLFWwindow* context = getContext();
 
     glfwSetWindowTitle(context, title.c_str());

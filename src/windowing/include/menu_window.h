@@ -1,11 +1,12 @@
 #pragma once
 
+#include "app.h"
 #include "window.h"
 
 class MenuWindow : public Window{
 
 public:
-    MenuWindow(){
+    MenuWindow(Application* app) : Window(app){
         
     }
 

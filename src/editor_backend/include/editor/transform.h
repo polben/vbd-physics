@@ -48,6 +48,8 @@ public:
 
     }
 
+
+
     std::vector<std::unique_ptr<BaseWidget>>& getWidgets(){
         return widgets;
     }
@@ -90,10 +92,36 @@ public:
         this->rotation = rotation;
     }
 
+    float3 TransformPoint(float3 position){
+        return rotation * position + this->position;
+    }
+
+    float3 InverseTransformPoint(float3 position){
+        return quaternion::inverse(rotation) * (position - this->position);
+    }
+
+    void TransformPointsPlace(std::vector<float3>& points){
+        for(int i = 0; i < points.size(); i++){
+            points[i] = TransformPoint(points[i]);
+        }
+
+    }
+
+    std::vector<float3> TransformPoints(const std::vector<float3>& points){
+        std::vector<float3> result(points.size(), float3::Zero);
+
+        for(int i = 0; i < points.size(); i++){
+            result[i] = TransformPoint(points[i]);
+        }
+
+        return result;
+    }
+
 private:
     Transform* parent = nullptr;
     std::vector<Transform*> children;
     std::vector<std::unique_ptr<BaseWidget>> widgets;
+    
 
 protected:
     float3 position;

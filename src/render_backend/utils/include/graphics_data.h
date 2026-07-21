@@ -13,6 +13,9 @@ public:
 
     }
 
+
+    static const GraphicsData Empty;
+
 public:
 
     void Add(const GraphicsData& graphicsDataIn) {
@@ -102,7 +105,10 @@ public:
     std::vector<DotData> dots;
 };
 
+inline const GraphicsData GraphicsData::Empty{};
+
 namespace Graphics {
+
 
 static GraphicsData Arrow(
     const float3& direction,

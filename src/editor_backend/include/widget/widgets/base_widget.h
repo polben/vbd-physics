@@ -1,5 +1,6 @@
 #pragma once
 
+#include "fem/fem_data.h"
 #include "graphics_data.h"
 #include "graphics_primitives.h"
 #include "editor/input.h"
@@ -7,7 +8,6 @@
 #include <memory>
 #include <vector>
 
-class Interaction;
 class Transform;
 
 class BaseWidget {
@@ -31,6 +31,8 @@ public:
 
     void addDrawData(GraphicsData additionalData);
     
+    virtual FemData* GetData() = 0;
+
 protected:
 
     virtual int onInteract(Input& input) = 0;

@@ -1,6 +1,7 @@
 #pragma once
 
 
+#include "app.h"
 #include "circle_renderer.h"
 #include "grid_renderer.h"
 #include "interface_renderer.h"
@@ -16,12 +17,15 @@ class EditorWindow : public Window {
 
 public:
     EditorWindow(
-    int width = 1200,
-    int height = 980,
-    const std::string& title = "EditorWindow"
-    ) : Window(width, height, title), lineRenderer(this), gridRenderer(this), circleRenderer(this)
+        Application* app,
+        int width = 1200,
+        int height = 980,
+        const std::string& title = "EditorWindow"
+    ) : Window(app, width, height, title), lineRenderer(this), gridRenderer(this), circleRenderer(this), editor(app, this)
     {
         camera.resize(width, height);
+
+        getInput().addKey("e");
     }
 
     
@@ -32,10 +36,12 @@ public:
         // resolved the problem, but now renderes take a context in their constructors, and now are guarded during destruction.
     }*/
 
+    Camera* getCamera() final override;
+
+
 protected:
     int onUpdate(float deltaTime) final override;
     std::vector<InterfaceRenderer*> get3DRenderers() final override;
-    Camera* getCamera() final override;
 
 private:
     Editor editor;

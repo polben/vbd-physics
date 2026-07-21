@@ -2,32 +2,44 @@
 
 #include <iostream>
 #include <memory>
+#include <vector>
 
+#include "app.h"
+#include "editor_window.h"
+#include "fem/fem_data.h"
+#include "opengl_context.h"
+#include "simulation_window.h"
 #include "widget/widgets/axis_widget.h"
 #include "widget/widgets/base_widget.h"
 #include "camera.h"
 #include "graphics_data.h"
+#include "widget/widgets/fem_widget.h"
 #include "widget/widgets/grid_widget.h"
 #include "line_utils.h"
 #include "scalars_math.h"
 #include "editor/transform.h"
 #include "editor/input.h"
 
-Editor::Editor() {
+Editor::Editor(Application* app, EditorWindow* editorWindow) {
+
+    this->editorWindow = editorWindow;
+
     std::cout << "Editor created" << std::endl;
 
-    //auto t1 = std::make_unique<Transform>();
+    FemData testData = FemData::TestData(float3::One);
+    FemData testData2 = FemData::TestData(float3::One * 2);
 
-    //transforms.push_back(std::move(t1));
+    auto t1 = std::make_unique<Transform>();
+    t1->addWidget<FemWidget>(&testData);
+    transforms.push_back(std::move(t1));
 
     auto t2 = std::make_unique<Transform>();
     t2->setPosition(float3::One);
-
-    t2->addWidget<GridWidget>();
-
+    t2->addWidget<FemWidget>(&testData2);
     transforms.push_back(std::move(t2));
 
-
+    this->app = app;
+    
 }
 
 GraphicsData Editor::getDrawData(Input& input){
@@ -52,6 +64,26 @@ void Editor::update(Input& input, Camera* camera) {
 
         for (std::unique_ptr<Transform>& transform : transforms) {
             transform->input(input, selectedWidgets);
+        }
+    }
+
+    if (input.isReleased("e")) {
+        
+        SimulationWindow* simWindow = (SimulationWindow*)app->AddContext<SimulationWindow>(app);
+
+        simWindow->SetCameraView(editorWindow->getCamera());
+        physics = simWindow->GetPhysics();
+
+
+
+        for(std::unique_ptr<Transform>& transform : transforms){
+            std::vector<std::unique_ptr<BaseWidget>>& widets = transform->getWidgets();
+            for(const std::unique_ptr<BaseWidget>& widget : widets){
+                FemData* data = widget->GetData();
+                if(data != nullptr){
+                    physics->AddBody(data);
+                }
+            }
         }
     }
 }

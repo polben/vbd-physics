@@ -971,6 +971,11 @@ inline const mat4 mat4::Zero = mat4::zero();
         static const aabb Infinite;
         static const aabb Zero;
 
+        void GrowToFit(float3 position){
+            min = float3::min(min, position);
+            max = float3::max(max, position);
+        }
+
         float3 NormalAt(float3 point) const
         {
             float distMinX = fabs(point.x - min.x);
@@ -1283,6 +1288,25 @@ inline const mat4 mat4::Zero = mat4::zero();
         float structuralDampening = 0.0f;
         float collisionFriction = 0.0f;
 
+        static const bodyid nullbody;
+
+        bodyid(){
+            bodyNumber = -1;
+            particleRange = int2(-1,-1);
+            distanceRange = int2(-1,-1);
+            volumeRange = int2(-1,-1);
+        }
+
+        [[nodiscard]] bool IsNull()
+        {
+            if(bodyNumber == -1 || particleRange.x == -1 || particleRange.y == -1 || distanceRange.x == -1 || distanceRange.y == -1 ||
+                volumeRange.x == -1 || volumeRange.y == -1){
+                    return true;
+            }else{
+                return false;
+            }
+        }
+
         [[nodiscard]] constexpr int ParticleCount() const
         {
             return particleRange.y - particleRange.x;
@@ -1334,6 +1358,8 @@ inline const mat4 mat4::Zero = mat4::zero();
             return true;
         }
     };
+
+    inline const bodyid bodyid::nullbody = bodyid();
 
     struct simulationdata
     {

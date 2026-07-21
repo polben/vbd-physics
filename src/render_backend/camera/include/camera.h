@@ -44,6 +44,18 @@ public:
     void setPosition(const float3& newPosition);
     void lookAt(const float3& target);
 
+    float3 GetPosition(){
+        return position;
+    }
+
+    quaternion GetRotation(){
+        return rotation;
+    }
+
+    void SetRotation(quaternion newRotation){
+        this->rotation = newRotation;
+    }
+
 private:
     CameraConfig currentConfig;
     std::unique_ptr<CameraUpdater> cameraUpdater;

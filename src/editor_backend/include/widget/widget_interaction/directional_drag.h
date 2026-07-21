@@ -18,7 +18,7 @@ public:
 
     }
 
-    float3 projectedLinearDrag(Input& input, float3 currentIntersection, float3 currentDirection, BaseWidget* targetWidget = nullptr){
+    float3 projectedLinearDrag(Input& input, float3 currentIntersection, float3 currentDirection, float3& dragDelta, BaseWidget* targetWidget = nullptr){
         if(input.leftMousePressed){
             dragging = true;
             this->dragStart = currentIntersection;
@@ -39,6 +39,8 @@ public:
         
         float3 dragVector = closestPointOnDragLine - dragStart;
 
+        dragDelta = previousDragVector - dragVector;
+        previousDragVector = dragVector;
 
         if(targetWidget != nullptr){
             GraphicsData debugGraphics;
@@ -85,4 +87,5 @@ private:
     float3 dragStart;
     float3 dragDir;
     bool dragging = false;
+    float3 previousDragVector;
 };

@@ -52,6 +52,83 @@ public:
     }
 
     template<typename T>
+    void AppendData(const std::string& bufferName,
+                    const std::vector<T>& data)
+    {
+        if (!hasBuffer(bufferName))
+        {
+            std::cout << "Append data failed, no such buffer" << std::endl;
+            return;
+        }
+
+        if (data.empty())
+        {
+            std::cout << "Not appending empty data: " << bufferName << std::endl;
+            return;
+        }
+
+        ActivateContext active(ownerContext);
+
+        GLuint buffer = bufferMap.at(bufferName);
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, buffer);
+
+        GLint currentCapacity = 0;
+        glGetBufferParameteriv(
+            GL_SHADER_STORAGE_BUFFER,
+            GL_BUFFER_SIZE,
+            &currentCapacity);
+
+        size_t usedBytes = bufferSizes[bufferName] * sizeof(T);
+        size_t appendBytes = data.size() * sizeof(T);
+        size_t requiredBytes = usedBytes + appendBytes;
+
+        if (requiredBytes > static_cast<size_t>(currentCapacity))
+        {
+            GLuint newBuffer;
+            glGenBuffers(1, &newBuffer);
+
+            glBindBuffer(GL_COPY_WRITE_BUFFER, newBuffer);
+            glBufferData(
+                GL_COPY_WRITE_BUFFER,
+                requiredBytes,
+                nullptr,
+                GL_DYNAMIC_COPY);
+
+            if (usedBytes > 0)
+            {
+                glBindBuffer(GL_COPY_READ_BUFFER, buffer);
+
+                glCopyBufferSubData(
+                    GL_COPY_READ_BUFFER,
+                    GL_COPY_WRITE_BUFFER,
+                    0,
+                    0,
+                    usedBytes);
+            }
+
+            glDeleteBuffers(1, &buffer);
+
+            bufferMap[bufferName] = newBuffer;
+            buffer = newBuffer;
+
+            glBindBuffer(GL_SHADER_STORAGE_BUFFER, buffer);
+        }
+
+        glBufferSubData(
+            GL_SHADER_STORAGE_BUFFER,
+            static_cast<GLintptr>(usedBytes),
+            static_cast<GLsizeiptr>(appendBytes),
+            data.data());
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+        glBindBuffer(GL_COPY_READ_BUFFER, 0);
+        glBindBuffer(GL_COPY_WRITE_BUFFER, 0);
+
+        bufferSizes[bufferName] += static_cast<int>(data.size());
+    }
+
+    template<typename T>
     void setData(const std::string& bufferName, const std::vector<T>& data)
     {
         if (!hasBuffer(bufferName))
@@ -115,6 +192,16 @@ public:
         idOut = bufferMap[bufferName];
 
         return true;
+    }
+
+    int NumElements(const std::string& bufferName){
+        if(!hasBuffer(bufferName)){
+            std::cout << "No size for unknown buffer name" << std::endl;
+            return -1;
+        }
+
+
+        return bufferSizes[bufferName];
     }
 
 private:

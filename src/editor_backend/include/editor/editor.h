@@ -1,7 +1,8 @@
 #pragma once
 
+#include "app.h"
 #include "camera.h"
-#include "line_utils.h"
+#include "physics.h"
 #include "scalars_math.h"
 #include "transform.h"
 
@@ -11,10 +12,12 @@
 
 #include "widget/widget_utils/widget_selector.h"
 
+class EditorWindow;
+
 class Editor {
 
 public:
-    Editor();
+    Editor(Application* app, EditorWindow* editorWindow);
 
     GraphicsData getDrawData(Input& input);
     void update(Input& input, Camera* camera);
@@ -26,4 +29,9 @@ private:
     WidgetSelector selector;
 
     bool showWidgetBoundingBoxes = false;
+
+    Physics* physics;
+    EditorWindow* editorWindow;
+
+    Application* app;
 };

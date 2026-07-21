@@ -27,12 +27,16 @@ add_library(corelibs
     src/render_backend/renderers/circle_renderer.cpp
 
     src/compute_backend/activate_context.cpp
+    src/compute_backend/src/fem_uploader.cpp
+    src/compute_backend/src/physics.cpp
 
 
     src/editor_backend/src/editor/editor.cpp 
     src/editor_backend/src/editor/transform.cpp
     src/editor_backend/src/widget/widgets/base_widget.cpp
+    src/editor_backend/src/widget/widgets/fem_widget.cpp
     src/editor_backend/src/widget/widget_interaction/base_interaction.cpp
+    src/editor_backend/src/widget/widget_interaction/fem_interaction.cpp
     src/editor_backend/src/widget/widget_interaction/grid_interaction.cpp
 
     src/windowing/window.cpp
@@ -50,6 +54,7 @@ target_include_directories(corelibs PUBLIC
     src/render_backend/camera/include
 
     src/data/math/include
+    src/data/include
 
     src/render_backend/shaders/debug/include
 

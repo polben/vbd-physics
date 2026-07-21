@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app.h"
 #include "circle_renderer.h"
 #include "color_utils.h"
 #include "dual_integrator.h"
@@ -32,10 +33,11 @@ public:
     bool showPathHistory = true;
 
     ExperimentalWindow(
+        Application* app,
         int width = 1200,
         int height = 980,
         const std::string& title = "Different integrators"
-    ) : Window(width, height, title),
+    ) : Window(app, width, height, title),
         lineRenderer(this),
         gridRenderer(this),
         circleRenderer(this)

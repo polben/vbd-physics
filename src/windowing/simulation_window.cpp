@@ -1,19 +1,22 @@
 #include "simulation_window.h"
+#include "app.h"
 #include "color_utils.h"
 #include "interface_renderer.h"
 #include "scalars_math.h"
+#include "physics.h"
 
 #include <vector>
 
-SimulationWindow::SimulationWindow(        
+SimulationWindow::SimulationWindow( 
+    Application* app,       
     int width,
     int height,
     const std::string& title
-    ) : Window(width, height, title), gridRenderer(this), lineRenderer(this), circleRenderer(this)
+    ) : Window(app, width, height, title), gridRenderer(this), lineRenderer(this), circleRenderer(this), physicsSimulation(app)
 {
     camera.resize(width, height);
 
-    physicsSimulation.addBody();
+    //physicsSimulation.addBody();
 }
 
 static void drawAabb(
@@ -35,7 +38,7 @@ int SimulationWindow::onUpdate(float deltaTime)
 
 
     const std::vector<float3>& positions = physicsSimulation.getPositions();
-    const std::vector<particleinfo> pinfos = physicsSimulation.getPInfos();
+    const std::vector<particleinfo> pinfos = physicsSimulation.GetInfos();
 
     for (size_t i = 0; i < positions.size(); i++)
     {

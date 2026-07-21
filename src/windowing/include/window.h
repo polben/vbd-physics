@@ -4,6 +4,7 @@
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
 #include <vector>
+#include "camera.h"
 #include "interface_renderer.h"
 #include "opengl_context.h"
 #include "editor/input.h"
@@ -12,11 +13,27 @@ class Window : public OpenglContext{
 
 public:
     Window(
+        Application* app,
         int width = 640,
         int height = 480,
         const std::string& title = "GLFW Window"
     );
     
+    void SetCameraView(Camera* camera){
+        Camera* currentCamera = getCamera();
+
+        if(currentCamera == nullptr){
+            std::cerr << "Cannot set camera, current camera is nullptr" << std::endl;
+            return;
+        }
+
+        currentCamera->setPosition(camera->GetPosition());
+        currentCamera->SetRotation(camera->GetRotation());
+    }
+
+    virtual Camera* getCamera(){
+        return nullptr;
+    };
 
 protected:
     int contextUpdate(float deltaTime) override final;
@@ -28,15 +45,15 @@ protected:
     virtual std::vector<InterfaceRenderer*> get3DRenderers() {
         return {};
     };
-    virtual Camera* getCamera(){
-        return nullptr;
-    };
+    
 
     int getWidth() { return width; }
     int getHeight() { return height; }
     Input& getInput(){
         return input;
     }
+
+    
 
 private:
     void onWindowSizeChange();

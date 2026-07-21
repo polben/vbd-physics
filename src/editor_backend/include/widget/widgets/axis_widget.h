@@ -26,6 +26,10 @@ public:
         }
     }
 
+    FemData* GetData() override{
+
+        return nullptr;
+    }
     int onInteract(Input& input) override {
         if (!parentOk()) {
             stopDragging();

@@ -1,11 +1,11 @@
 #pragma once
 
+#include "app.h"
 #include "circle_renderer.h"
-#include "compute_backend.h"
 #include "grid_renderer.h"
 #include "interface_renderer.h"
 #include "line_renderer.h"
-#include "simulation.h"
+#include "physics.h"
 #include "window.h"
 #include "camera.h"
 
@@ -18,6 +18,7 @@ class SimulationWindow : public Window {
 
 public:
     SimulationWindow(
+        Application* app,
         int width = 1200,
         int height = 980,
         const std::string& title = "SimulationWindow"
@@ -29,6 +30,10 @@ public:
         std::cout << "sim window destructor" << std::endl;
     }*/
 
+    Physics* GetPhysics(){
+        return &physicsSimulation;
+    }
+
 
 private:
     std::vector<InterfaceRenderer*> get3DRenderers() override;
@@ -36,7 +41,7 @@ private:
     Input& updateInput(float deltaTime);
 
 private:
-    Simulation physicsSimulation;
+    Physics physicsSimulation;
 
     Camera camera;
     GridRenderer gridRenderer;
