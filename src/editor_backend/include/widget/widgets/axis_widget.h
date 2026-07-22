@@ -2,6 +2,7 @@
 
 #include "base_widget.h"
 #include "color_utils.h"
+#include "fem/fem_data.h"
 #include "graphics_data.h"
 #include "scalars_math.h"
 #include "editor/transform.h"
@@ -26,10 +27,10 @@ public:
         }
     }
 
-    FemData* GetData() override{
-
-        return nullptr;
+    FemData GetPhysicsData() override{
+        return FemData();
     }
+    
     int onInteract(Input& input) override {
         if (!parentOk()) {
             stopDragging();

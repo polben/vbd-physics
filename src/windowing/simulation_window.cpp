@@ -15,8 +15,6 @@ SimulationWindow::SimulationWindow(
     ) : Window(app, width, height, title), gridRenderer(this), lineRenderer(this), circleRenderer(this), physicsSimulation(app)
 {
     camera.resize(width, height);
-
-    //physicsSimulation.addBody();
 }
 
 static void drawAabb(
@@ -31,7 +29,7 @@ int SimulationWindow::onUpdate(float deltaTime)
     circleRenderer.clear();
 
     float simDelta = 0.01f;
-    int subSteps = 2;
+    int subSteps = 5;
    
     aabb bounds = aabb(float3(-10, 0, -10), float3(10, 20, 10));
     physicsSimulation.progress(simDelta, subSteps, bounds);

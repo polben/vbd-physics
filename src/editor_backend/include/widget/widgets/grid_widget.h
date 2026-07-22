@@ -28,6 +28,10 @@ public:
         
     }
 
+    FemData GetPhysicsData() override{
+        return FemData();
+    }
+
     int onInteract(Input& input) override{
         
         gridInteraction->update(input);

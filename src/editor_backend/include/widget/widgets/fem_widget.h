@@ -22,7 +22,7 @@ public:
     
 
     void SetData(const FemData& newData);
-    FemData* GetData() override;
+    FemData GetPhysicsData() override;
     
 public: // overrides
     std::vector<obb> onGetBoundingBoxes() override;

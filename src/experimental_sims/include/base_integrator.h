@@ -44,10 +44,10 @@ public:
     float graphicalParticleSize = 0.1f;
     std::vector<std::vector<float3>> positionHistory;
     bool addGroundForce = true;
-    float smoothingWidth = 0.01f;
+    float smoothingWidth = 0.001f;
     bool drawPastTrajectories = false;
     bool drawFutureTrajectories = true;
-    bool manualStepping = true;
+    bool manualStepping = false;
 
     explicit BaseIntegrator(
         IntegrationSettings& integrationSettings

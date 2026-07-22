@@ -8,69 +8,124 @@ namespace FemUploader {
 
 
 [[nodiscard]]
-bodyid Upload(FemData* femData, Physics* physics, ComputeBufferManager* bufferManager){
+bodyid Upload(
+    FemData& femData,
+    Physics* physics,
+    ComputeBufferManager* bufferManager)
+{
+    ActivateContext ctx(static_cast<OpenglContext*>(physics));
 
-    ActivateContext ctx((OpenglContext*)physics);
 
-    if(femData == nullptr){
-        std::cerr << "Cannot add data from nullptr" << std::endl;
-        return bodyid::nullbody;
-    }
-
-    if(!femData->HasData()){
+    if (!femData.HasData() || femData.IsNull())
+    {
         std::cerr << "Passed data is empty" << std::endl;
         return bodyid::nullbody;
     }
-    
-    std::vector<float3> initialPositions = femData->Positions();
-    std::vector<particleinfo> infos = femData->Infos();
-    std::vector<distanceconstraint> distances = femData->Distances();
-    std::vector<volumeconstraint> volumes = femData->Volumes();
 
-    for(particleinfo& info : infos){
-        info.SetDynamic(true);
-    }
-
-    std::vector<float3> velocities(initialPositions.size(), float3::Zero);
-
-    bufferManager->AppendData(std::string(FemUploader::POSITION_BUFFER), initialPositions);
-    bufferManager->AppendData(std::string(FemUploader::VELOCITY_BUFFER), velocities);
-    bufferManager->AppendData(std::string(FemUploader::INFO_BUFFER), infos);
-
-
-    GlobalDistanceConstraints(distances, 
-        bufferManager->NumElements(std::string(POSITION_BUFFER)));
-
-    bufferManager->AppendData(std::string(DISTANCE_BUFFER), distances);
-
-    bodyid result;
+    std::vector<float3> initialPositions = femData.Positions();
+    std::vector<particleinfo> infos = femData.Infos();
+    std::vector<distanceconstraint> distances = femData.Distances();
+    std::vector<volumeconstraint> volumes = femData.Volumes();
 
     const int bodyIndex = physics->GetBodyCount();
 
-    const int particleStart = bufferManager->NumElements(std::string(FemUploader::POSITION_BUFFER)) - initialPositions.size();
-    const int particleCount = initialPositions.size();
-    const int particleEnd   = particleStart + particleCount;
+    /*
+        Capture all global offsets before appending the new body's data.
+    */
+    const int particleStart =
+        bufferManager->NumElements(std::string(POSITION_BUFFER));
 
-    result.particleRange = int2(particleStart, particleEnd);
+    const int distanceStart =
+        bufferManager->NumElements(std::string(DISTANCE_BUFFER));
 
-    const int distanceStart = bufferManager->NumElements(std::string(FemUploader::DISTANCE_BUFFER)) - distances.size();
-    const int distanceCount = distances.size();
+    const int particleCount = static_cast<int>(initialPositions.size());
+    const int distanceCount = static_cast<int>(distances.size());
 
-    result.distanceRange = int2(distanceStart, distanceStart + distanceCount);
-    result.volumeRange   = int2(0, 0);
+    const int particleEnd = particleStart + particleCount;
+    const int distanceEnd = distanceStart + distanceCount;
 
+    for (particleinfo& info : infos)
+    {
+        info.SetDynamic(true);
+
+        // Important when more than one body is uploaded.
+        info.SetBodyIndex(bodyIndex);
+    }
+
+    /*
+        Convert body-local particle indices to global SSBO indices.
+
+        Use particleStart, not the position count after appending.
+    */
+    GlobalDistanceConstraints(distances, particleStart);
+
+    std::vector<float3> velocities(
+        initialPositions.size(),
+        float3::Zero
+    );
+
+    /*
+        The delta buffer must contain exactly one float4 per particle.
+        Its bytes are initialized as four actual floating-point zeros.
+    */
+    std::vector<float4> deltas(
+        initialPositions.size(),
+        float4{0.0f, 0.0f, 0.0f, 0.0f}
+    );
+
+    bufferManager->AppendData(
+        std::string(POSITION_BUFFER),
+        initialPositions
+    );
+
+    bufferManager->AppendData(
+        std::string(VELOCITY_BUFFER),
+        velocities
+    );
+
+    bufferManager->AppendData(
+        std::string(INFO_BUFFER),
+        infos
+    );
+
+    bufferManager->AppendData(
+        std::string(FLOAT4_DELTA_BUFFER),
+        deltas
+    );
+
+    bufferManager->AppendData(
+        std::string(DISTANCE_BUFFER),
+        distances
+    );
+
+    bodyid result;
+
+    result.particleRange = int2(
+        particleStart,
+        particleEnd
+    );
+
+    result.distanceRange = int2(
+        distanceStart,
+        distanceEnd
+    );
+
+    result.volumeRange = int2(0, 0);
     result.bodyNumber = bodyIndex;
 
     physics->GetManagedBodies().push_back(result);
 
-
     return result;
 }
 
-void GlobalDistanceConstraints(std::vector<distanceconstraint>& distanceConstraints, int numParticles){
-    for(int i = 0; i < distanceConstraints.size(); i++){
-        distanceConstraints[i].indexA += numParticles;
-        distanceConstraints[i].indexB += numParticles;
+void GlobalDistanceConstraints(
+    std::vector<distanceconstraint>& constraints,
+    int particleStart)
+{
+    for (distanceconstraint& constraint : constraints)
+    {
+        constraint.indexA += particleStart;
+        constraint.indexB += particleStart;
     }
 }
 

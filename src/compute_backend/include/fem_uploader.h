@@ -15,10 +15,10 @@ namespace FemUploader{
     static constexpr std::string_view VELOCITY_BUFFER = "velocities";
     static constexpr std::string_view INFO_BUFFER    = "particleInfos";
     static constexpr std::string_view DISTANCE_BUFFER    = "distanceConstraints";
-    static constexpr std::string_view FLOAT4_DELTA_BUFFER    = "float3DeltaBuffer";
+    static constexpr std::string_view FLOAT4_DELTA_BUFFER    = "float4DeltaBuffer";
 
     [[nodiscard]]
-    bodyid Upload(FemData* femData, Physics* physics, ComputeBufferManager* bufferManager);
+    bodyid Upload(FemData& femData, Physics* physics, ComputeBufferManager* bufferManager);
 
     void GlobalDistanceConstraints(std::vector<distanceconstraint>& distanceConstraints, int numParticles);
 

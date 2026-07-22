@@ -72,14 +72,16 @@ Physics::Physics(Application* app)
         }
     );
 
-    particleCollisionShader = std::make_unique<ComputeShader>(
-        "particle_collision_velocity.comp",
+    collisionVelocityOverlap = std::make_unique<ComputeShader>(
+        "particle_overlap_velocity.comp",
         this,
         bufferManager,
         std::vector<std::string>{
             std::string(FemUploader::POSITION_BUFFER),
             std::string(FemUploader::VELOCITY_BUFFER),
-            std::string(FemUploader::INFO_BUFFER)
+            std::string(FemUploader::INFO_BUFFER),
+            std::string(FemUploader::FLOAT4_DELTA_BUFFER)
+
         },
         std::vector<std::string>{
             "particleCount",
@@ -89,9 +91,28 @@ Physics::Physics(Application* app)
         }
     );
 
-    /*
+    particleCollisionShader = std::make_unique<ComputeShader>(
+        "particle_collision_velocity.comp",
+        this,
+        bufferManager,
+        std::vector<std::string>{
+            std::string(FemUploader::POSITION_BUFFER),
+            std::string(FemUploader::VELOCITY_BUFFER),
+            std::string(FemUploader::INFO_BUFFER),
+            std::string(FemUploader::FLOAT4_DELTA_BUFFER)
+
+        },
+        std::vector<std::string>{
+            "particleCount",
+            "deltaTime",
+            "subSteps",
+            "eps"
+        }
+    );
+
+    
     distanceShader = std::make_unique<ComputeShader>(
-        "distance_constraints.comp",
+        "distance_velocity.comp",
         this,
         bufferManager,
         std::vector<std::string>{
@@ -102,10 +123,40 @@ Physics::Physics(Application* app)
             std::string(FemUploader::FLOAT4_DELTA_BUFFER)
         },
         std::vector<std::string>{
-
+            "deltaTime",
+            "subSteps",
+            "distanceStart",
+            "distanceEnd"
         }
     );
-    */
+
+    zeroDeltaShader = std::make_unique<ComputeShader>(
+        "zero_deltas.comp",
+        this,
+        bufferManager,
+        std::vector<std::string>{
+            std::string(FemUploader::FLOAT4_DELTA_BUFFER)
+        },
+        std::vector<std::string>{
+            "particleStart",
+            "particleEnd"
+        }
+    );
+
+    collapseDeltaShader = std::make_unique<ComputeShader>(
+        "collapse_deltas.comp",
+        this,
+        bufferManager,
+        std::vector<std::string>{
+            std::string(FemUploader::VELOCITY_BUFFER),
+            std::string(FemUploader::FLOAT4_DELTA_BUFFER)
+        },
+        std::vector<std::string>{
+            "particleStart",
+            "particleEnd"
+        }
+    );
+    
 }
 
    
@@ -155,21 +206,55 @@ bool Physics::progress(float progressDelta, int subSteps, aabb& bounds)
             );
         }
 
-        
-        /*for(bodyid& body: managedBodies){
+        /// DISTANCES
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+
+        for (bodyid& body : managedBodies)
+        {
+            zeroDeltaShader->dispatch(
+                body.ParticleCount(),
+                {
+                    {"particleStart", body.particleRange.x},
+                    {"particleEnd", body.particleRange.y}
+                });
+        }
+
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+
+        for(bodyid& body: managedBodies){
             const int distanceCount = body.DistanceCount();
 
-            if(distanceCount < 0){
+            if(distanceCount <= 0){
                 continue;
             }
 
             distanceShader->dispatch(
                 distanceCount, 
-                {}
+                {
+                    {"deltaTime", progressDelta},
+                    {"subSteps", subSteps},
+                    {"distanceStart", body.distanceRange.x},
+                    {"distanceEnd", body.distanceRange.y}
+                }
             );
-        }*/
+        }
 
-        // 3. Bounds collision updates velocity.
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+
+        for (bodyid& body : managedBodies)
+        {
+            collapseDeltaShader->dispatch(
+                body.ParticleCount(),
+                {
+                    {"particleStart", body.particleRange.x},
+                    {"particleEnd", body.particleRange.y}
+                });
+        }
+
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+
+
+        // COLLISION
         for (bodyid& body : managedBodies)
         {
             const int bodyParticleCount = body.ParticleCount();
@@ -195,8 +280,22 @@ bool Physics::progress(float progressDelta, int subSteps, aabb& bounds)
             );
         }
 
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+
+        for (bodyid& body : managedBodies)
+        {
+            zeroDeltaShader->dispatch(
+                body.ParticleCount(),
+                {
+                    {"particleStart", body.particleRange.x},
+                    {"particleEnd", body.particleRange.y}
+                });
+        }
+
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+
         // 2. Particle-particle collision updates velocity.
-        particleCollisionShader->dispatch(
+        collisionVelocityOverlap->dispatch(
             totalParticleCount,
             {
                 {"particleCount", totalParticleCount},
@@ -205,6 +304,20 @@ bool Physics::progress(float progressDelta, int subSteps, aabb& bounds)
                 {"eps", 0.000001f}
             }
         );
+
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+
+        for (bodyid& body : managedBodies)
+        {
+            collapseDeltaShader->dispatch(
+                body.ParticleCount(),
+                {
+                    {"particleStart", body.particleRange.x},
+                    {"particleEnd", body.particleRange.y}
+                });
+        }
+
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
 
         // 4. Integrate final velocity into position.
         for (bodyid& body : managedBodies)
@@ -226,6 +339,8 @@ bool Physics::progress(float progressDelta, int subSteps, aabb& bounds)
                 }
             );
         }
+
+        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
     }
 
     return true;
@@ -257,7 +372,7 @@ std::vector<particleinfo> Physics::GetInfos()
     return particleInfos;
 }
 
-bool Physics::AddBody(FemData* data){
+bool Physics::AddBody(FemData& data){
     bodyid bodyid = FemUploader::Upload(data, this, &bufferManager);
 
     if(bodyid.IsNull()){

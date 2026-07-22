@@ -89,6 +89,8 @@ public:
     {
         ActivateContext active(ownerContext);
 
+        std::cout << "Bindings are not validated, everything can be binding 0" << std::endl;
+        
         if (ownerContext == nullptr)
         {
             std::cerr << "ComputeShader received null OpenglContext." << std::endl;

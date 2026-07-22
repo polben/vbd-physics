@@ -20,7 +20,7 @@ struct particleinfo
     int bodyIndex;
     float mass;
 
-    // layouts! dont use vec3
+    // layouts! don't use vec3
     float3 locality;
 };
 
@@ -79,6 +79,61 @@ layout(std430, binding = 2) buffer ParticleInfos
     particleinfo particleInfos[];
 };
 
+/*
+    The underlying storage contains four IEEE-754 floats.
+
+    It is exposed as uvec4 here only so atomicCompSwap can operate
+    on the individual 32-bit words.
+*/
+layout(std430, binding = 3) buffer DeltaBuffer
+{
+    uvec4 float4DeltaBuffer[];
+};
+
+// ------------------------------------------------------------
+// Atomic float-bit accumulation
+// ------------------------------------------------------------
+
+void atomicAddFloat(int index, int component, float value)
+{
+    // Atomic read without modifying the value.
+    uint oldBits = atomicCompSwap(
+        float4DeltaBuffer[index][component],
+        0u,
+        0u
+    );
+
+    for (;;)
+    {
+        float oldValue = uintBitsToFloat(oldBits);
+        float newValue = oldValue + value;
+        uint newBits = floatBitsToUint(newValue);
+
+        uint observedBits = atomicCompSwap(
+            float4DeltaBuffer[index][component],
+            oldBits,
+            newBits
+        );
+
+        if (observedBits == oldBits)
+        {
+            break;
+        }
+
+        oldBits = observedBits;
+    }
+}
+
+void AccumulateDelta(int index, vec3 delta)
+{
+    atomicAddFloat(index, 0, delta.x);
+    atomicAddFloat(index, 1, delta.y);
+    atomicAddFloat(index, 2, delta.z);
+
+    // Stored as the float value 1.0, not the integer value 1.
+    atomicAddFloat(index, 3, 1.0);
+}
+
 // ------------------------------------------------------------
 // Main
 // ------------------------------------------------------------
@@ -88,111 +143,105 @@ void main()
     int particleIndex = int(gl_GlobalInvocationID.x);
 
     if (particleIndex >= particleCount)
-    {
         return;
-    }
+
+    if (subSteps <= 0)
+        return;
 
     particleinfo selfInfo = particleInfos[particleIndex];
-
-    if (!getDynamic(selfInfo))
-    {
-        return;
-    }
 
     vec3 selfPosition = fv3(positions[particleIndex]);
     vec3 selfVelocity = fv3(velocities[particleIndex]);
 
-    float selfRadius = selfInfo.radius;
-    float selfInvMass = selfInfo.mass > eps ? 1.0 / selfInfo.mass : 0.0;
-
-    if (selfInvMass <= eps)
-    {
-        return;
-    }
+    float selfInvMass =
+        getDynamic(selfInfo) && selfInfo.mass > eps
+            ? 1.0 / selfInfo.mass
+            : 0.0;
 
     float dt = deltaTime / float(subSteps);
 
-    vec3 updatedVelocity = selfVelocity;
+    if (dt <= eps)
+        return;
 
-    for (int otherIndex = 0; otherIndex < particleCount; ++otherIndex)
+    for (int otherIndex = particleIndex + 1;
+         otherIndex < particleCount;
+         ++otherIndex)
     {
-        if (otherIndex == particleIndex)
-        {
-            continue;
-        }
-
         particleinfo otherInfo = particleInfos[otherIndex];
+
+        float otherInvMass =
+            getDynamic(otherInfo) && otherInfo.mass > eps
+                ? 1.0 / otherInfo.mass
+                : 0.0;
+
+        float invMassSum = selfInvMass + otherInvMass;
+
+        if (invMassSum <= eps)
+            continue;
 
         vec3 otherPosition = fv3(positions[otherIndex]);
         vec3 otherVelocity = fv3(velocities[otherIndex]);
 
-        float otherRadius = otherInfo.radius;
-        float minDistance = selfRadius + otherRadius;
-
         vec3 delta = selfPosition - otherPosition;
         float distanceSquared = dot(delta, delta);
 
-        if (distanceSquared <= eps)
+        if (distanceSquared <= eps * eps)
         {
-            // Already exactly/suspiciously overlapping.
-            // We do not resolve overlap in this shader.
-            // Pick a deterministic direction only so we can stop further approach.
-            float seed = float((particleIndex * 928371 + otherIndex * 1237) & 1023) / 1023.0;
-            float angle = seed * 6.28318530718;
+            uint seed =
+                uint(particleIndex) * 928371u +
+                uint(otherIndex) * 1237u;
+
+            float angle =
+                float(seed & 1023u) *
+                (6.28318530718 / 1023.0);
+
             delta = vec3(cos(angle), sin(angle), 0.0);
-            distanceSquared = dot(delta, delta);
+            distanceSquared = 1.0;
         }
 
         float distance = sqrt(distanceSquared);
         vec3 normal = delta / distance;
 
-        bool otherDynamic = getDynamic(otherInfo);
-        float otherInvMass = otherInfo.mass > eps ? 1.0 / otherInfo.mass : 0.0;
+        float minDistance =
+            selfInfo.radius + otherInfo.radius;
 
-        if (!otherDynamic)
-        {
-            otherInvMass = 0.0;
-        }
+        vec3 relativeVelocity =
+            selfVelocity - otherVelocity;
 
-        float invMassSum = selfInvMass + otherInvMass;
+        float normalSpeed =
+            dot(relativeVelocity, normal);
 
-        if (invMassSum <= eps)
-        {
-            continue;
-        }
-
-        float selfShare = selfInvMass / invMassSum;
-
-        vec3 relativeVelocity = updatedVelocity - otherVelocity;
-        float normalSpeed = dot(relativeVelocity, normal);
-
-        // normalSpeed >= 0 means separating.
         if (normalSpeed >= 0.0)
-        {
             continue;
-        }
 
-        // Current gap between particle surfaces.
-        // If positive, we allow only enough closing speed to consume at most this gap.
-        // If zero/negative, we allow no further closing speed.
-        float surfaceGap = distance - minDistance;
-        float allowedClosingSpeed = max(surfaceGap, 0.0) / max(dt, eps);
+        float surfaceGap =
+            distance - minDistance;
 
-        // Since approaching speed is negative normalSpeed:
-        // normalSpeed must not be less than -allowedClosingSpeed.
-        float minimumAllowedNormalSpeed = -allowedClosingSpeed;
+        float allowedClosingSpeed =
+            max(surfaceGap, 0.0) / max(dt, eps);
+
+        float minimumAllowedNormalSpeed =
+            -allowedClosingSpeed;
 
         if (normalSpeed >= minimumAllowedNormalSpeed)
-        {
             continue;
-        }
 
-        // Raise normalSpeed to the minimum safe value.
-        // This removes only excess approaching velocity.
-        float deltaNormalSpeed = minimumAllowedNormalSpeed - normalSpeed;
+        float deltaNormalSpeed =
+            minimumAllowedNormalSpeed - normalSpeed;
 
-        updatedVelocity += normal * deltaNormalSpeed * selfShare;
+        vec3 correction =
+            normal * deltaNormalSpeed;
+
+        vec3 correctionA =
+            correction * (selfInvMass / invMassSum);
+
+        vec3 correctionB =
+            -correction * (otherInvMass / invMassSum);
+
+        if (selfInvMass > eps)
+            AccumulateDelta(particleIndex, correctionA);
+
+        if (otherInvMass > eps)
+            AccumulateDelta(otherIndex, correctionB);
     }
-
-    velocities[particleIndex] = fv3(updatedVelocity);
 }

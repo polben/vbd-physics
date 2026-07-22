@@ -31,7 +31,7 @@ public:
 
     void addDrawData(GraphicsData additionalData);
     
-    virtual FemData* GetData() = 0;
+    virtual FemData GetPhysicsData() = 0;
 
 protected:
 

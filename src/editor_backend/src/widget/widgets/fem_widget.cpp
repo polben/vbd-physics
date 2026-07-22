@@ -20,6 +20,7 @@ FemWidget::FemWidget(Transform* transform, FemData* initialData)
     if(initialData != nullptr){
         SetData(*initialData);
     }
+
 }
 
 // overrides
@@ -110,6 +111,16 @@ void FemWidget::SetData(const FemData& femData){
     this->data = femData;
 }
 
-FemData* FemWidget::GetData(){
-    return &data;
+FemData FemWidget::GetPhysicsData() {
+    FemData transformedData;
+
+    for(int i = 0; i < data.positions.size(); i++){
+        transformedData.positions.push_back(getParent()->TransformPoint(data.positions[i]));
+    }
+
+    transformedData.distanceEdges = data.distanceEdges;
+    transformedData.volumeEdges = data.volumeEdges;
+    transformedData.particleInfos = data.particleInfos;
+
+    return transformedData;
 }

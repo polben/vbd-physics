@@ -57,9 +57,9 @@ public:
 
         IntegrationSettings welldone(
             0.001,
-            1000000
+            100000
         );
-
+        welldone.groundStiffness = 100000;
         
         // 1000 substepped verlet and semi implicit gives the same path
 
@@ -70,10 +70,10 @@ public:
         //integrators.push_back(std::make_unique<ExplicitEuler<1000>>(rare));
         //integrators.push_back(std::make_unique<TaylorIntegrator>(rare));
         //integrators.push_back(std::make_unique<PathIntegrator>(rare));
-        integrators.push_back(std::make_unique<DualIntegrator<5>>(rare)); // 2 = taylor
+        //integrators.push_back(std::make_unique<DualIntegrator<5>>(rare)); // 2 = taylor
         //integrators.push_back(std::make_unique<PredictorIntegrator<5>>(rare)); // 2 = taylor
         //integrators.push_back(std::make_unique<ImplicitIntegrator>(rare)); // 2 = taylor
-        //integrators.push_back(std::make_unique<SubsteppedSemiImplicitEuler<1000>>(rare)); // jesus, holds up, beats everything i did here
+        integrators.push_back(std::make_unique<SubsteppedSemiImplicitEuler<2>>(welldone)); // jesus, holds up, beats everything i did here
 
 
         

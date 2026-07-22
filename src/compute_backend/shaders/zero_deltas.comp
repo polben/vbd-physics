@@ -1,0 +1,37 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+struct float4
+{
+    float x;
+    float y;
+    float z;
+    float w;
+};
+
+uniform int particleStart;
+uniform int particleEnd;
+
+layout(std430, binding = 0) buffer DeltaBuffer
+{
+    float4 float4DeltaBuffer[];
+};
+
+void main()
+{
+    uint id = gl_GlobalInvocationID.x;
+    uint count = uint(particleEnd - particleStart);
+
+    if (id >= count)
+        return;
+
+    uint index = uint(particleStart) + id;
+
+    float4DeltaBuffer[index] = float4(
+        0.0,
+        0.0,
+        0.0,
+        0.0
+    );
+}

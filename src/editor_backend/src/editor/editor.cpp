@@ -26,16 +26,18 @@ Editor::Editor(Application* app, EditorWindow* editorWindow) {
 
     std::cout << "Editor created" << std::endl;
 
-    FemData testData = FemData::TestData(float3::One);
-    FemData testData2 = FemData::TestData(float3::One * 2);
+    FemData testData = FemData::TestData(float3::Zero);
+    FemData testData2 = FemData::TestData(float3::Zero);
 
     auto t1 = std::make_unique<Transform>();
     t1->addWidget<FemWidget>(&testData);
+    t1->setPosition(float3(0,0.1,0));
     transforms.push_back(std::move(t1));
 
     auto t2 = std::make_unique<Transform>();
-    t2->setPosition(float3::One);
     t2->addWidget<FemWidget>(&testData2);
+
+    t2->setPosition(float3(0,1.5,0));
     transforms.push_back(std::move(t2));
 
     this->app = app;
@@ -79,8 +81,8 @@ void Editor::update(Input& input, Camera* camera) {
         for(std::unique_ptr<Transform>& transform : transforms){
             std::vector<std::unique_ptr<BaseWidget>>& widets = transform->getWidgets();
             for(const std::unique_ptr<BaseWidget>& widget : widets){
-                FemData* data = widget->GetData();
-                if(data != nullptr){
+                FemData data = widget->GetPhysicsData();
+                if(!data.IsNull()){
                     physics->AddBody(data);
                 }
             }

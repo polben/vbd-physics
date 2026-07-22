@@ -18,7 +18,9 @@ private:
     std::unique_ptr<ComputeShader> boundsConstraintShader;
     std::unique_ptr<ComputeShader> particleCollisionShader;
     std::unique_ptr<ComputeShader> distanceShader;
-
+    std::unique_ptr<ComputeShader> zeroDeltaShader;
+    std::unique_ptr<ComputeShader> collapseDeltaShader;
+    std::unique_ptr<ComputeShader> collisionVelocityOverlap;
     
 
     std::vector<bodyid> managedBodies;
@@ -34,7 +36,7 @@ public:
 
     int contextUpdate(float deltaTime) override;
 
-    bool AddBody(FemData* data);
+    bool AddBody(FemData& data);
 
     // Accessors
     int GetBodyCount();

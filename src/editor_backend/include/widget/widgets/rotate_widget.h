@@ -28,8 +28,8 @@ public:
         }
     }
 
-    FemData* GetData() override{
-        return nullptr;
+    FemData GetPhysicsData() override{
+        return FemData();
     }
     
     int onInteract(Input& input) override {
