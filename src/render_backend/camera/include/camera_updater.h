@@ -1,6 +1,6 @@
 #pragma once
 
-#include "editor/input.h"
+#include "input.h"
 
 class Camera;
 

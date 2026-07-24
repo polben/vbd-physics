@@ -1,6 +1,6 @@
 #pragma once
 
-#include "editor/input.h"
+#include "input.h"
 #include "graphics_data.h"
 #include "scalars_math.h"
 #include "dual_numbers.h"

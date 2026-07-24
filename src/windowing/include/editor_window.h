@@ -8,7 +8,7 @@
 #include "line_renderer.h"
 #include "camera.h"
 
-#include "editor/editor.h"
+#include "editor.h"
 #include "window.h"
 
 #include <vector>
@@ -26,6 +26,9 @@ public:
         camera.resize(width, height);
 
         getInput().addKey("e");
+        getInput().addKey("t");
+        getInput().addKey("r");
+        getInput().addKey("s");
     }
 
     
@@ -38,6 +41,7 @@ public:
 
     Camera* getCamera() final override;
 
+    void onRender2D() final override;
 
 protected:
     int onUpdate(float deltaTime) final override;

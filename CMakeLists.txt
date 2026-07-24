@@ -12,6 +12,45 @@ find_package(glfw3 REQUIRED)
 add_library(corelibs
     external/glad/src/gl.c
 
+    # Dear ImGui core
+    external/imgui/imgui.cpp
+    external/imgui/imgui_draw.cpp
+    external/imgui/imgui_tables.cpp
+    external/imgui/imgui_widgets.cpp
+
+    # Optional, but useful for ImGui::ShowDemoWindow()
+    external/imgui/imgui_demo.cpp
+
+    # GLFW + OpenGL backends
+    external/imgui/backends/imgui_impl_glfw.cpp
+    external/imgui/backends/imgui_impl_opengl3.cpp
+
+    # compute backend
+    src/compute_backend/src/activate_context.cpp
+    src/compute_backend/src/fem_uploader.cpp
+    src/compute_backend/src/compute_buffer_manager.cpp
+    src/compute_backend/src/physics.cpp
+    src/compute_backend/src/compute_shader.cpp
+    src/compute_backend/src/opengl_shader.cpp
+    src/compute_backend/src/shader_parser.cpp
+
+    # editor
+    src/editor_backend/editor/src/editor.cpp
+    src/editor_backend/editor/src/transform.cpp
+
+    # src/editor_backend/widget_data/src/.cpp
+
+    src/editor_backend/widget_interaction/src/base_interaction.cpp
+    src/editor_backend/widget_interaction/src/fem_interaction.cpp
+    src/editor_backend/widget_interaction/src/grid_interaction.cpp
+
+    # src/editor_backend/widget_utils/src/.cpp
+
+    src/editor_backend/widgets/src/base_widget.cpp
+    src/editor_backend/widgets/src/fem_widget.cpp
+    src/editor_backend/widgets/src/scale_widget.cpp
+
+
     src/render_backend/base_renderer/text_reader.cpp
     src/render_backend/camera/camera.cpp
     src/render_backend/camera/camera_updater.cpp
@@ -26,19 +65,7 @@ add_library(corelibs
     src/render_backend/renderers/line_renderer.cpp
     src/render_backend/renderers/circle_renderer.cpp
 
-    src/compute_backend/activate_context.cpp
-    src/compute_backend/src/fem_uploader.cpp
-    src/compute_backend/src/physics.cpp
-
-
-    src/editor_backend/src/editor/editor.cpp 
-    src/editor_backend/src/editor/transform.cpp
-    src/editor_backend/src/widget/widgets/base_widget.cpp
-    src/editor_backend/src/widget/widgets/fem_widget.cpp
-    src/editor_backend/src/widget/widget_interaction/base_interaction.cpp
-    src/editor_backend/src/widget/widget_interaction/fem_interaction.cpp
-    src/editor_backend/src/widget/widget_interaction/grid_interaction.cpp
-
+   
     src/windowing/window.cpp
     src/windowing/editor_window.cpp
     src/windowing/simulation_window.cpp
@@ -48,7 +75,20 @@ add_library(corelibs
 )
 
 target_include_directories(corelibs PUBLIC
+
+    # graphics
     external/glad/include
+    external/imgui
+    external/imgui/backends
+
+    # editor
+    src/editor_backend/editor/include
+    src/editor_backend/widget_data/include
+    src/editor_backend/widget_interaction/include
+    src/editor_backend/widget_utils/include
+    src/editor_backend/widgets/include
+
+
 
     src/render_backend/base_renderer/include
     src/render_backend/camera/include
@@ -68,7 +108,6 @@ target_include_directories(corelibs PUBLIC
 
     src/compute_backend/include
 
-    src/editor_backend/include
 
     src/render_backend/renderers/include
 

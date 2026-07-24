@@ -1,11 +1,9 @@
 #include "mouse_camera_updater.h"
 
 #include "camera.h"
-#include "editor/input.h"
+#include "input.h"
 
 
-#include <algorithm>
-#include <cmath>
 
 MouseCameraUpdater::MouseCameraUpdater(Camera* camera)
     : CameraUpdater(camera)

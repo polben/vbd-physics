@@ -7,6 +7,8 @@
 
 #include <vector>
 
+#include "imgui.h"
+
 SimulationWindow::SimulationWindow( 
     Application* app,       
     int width,
@@ -29,7 +31,7 @@ int SimulationWindow::onUpdate(float deltaTime)
     circleRenderer.clear();
 
     float simDelta = 0.01f;
-    int subSteps = 5;
+    int subSteps = 3;
    
     aabb bounds = aabb(float3(-10, 0, -10), float3(10, 20, 10));
     physicsSimulation.progress(simDelta, subSteps, bounds);
@@ -99,4 +101,25 @@ std::vector<InterfaceRenderer*> SimulationWindow::get3DRenderers()
 
 Camera* SimulationWindow::getCamera(){
     return &camera;
+}
+
+void SimulationWindow::onRender2D(){
+    ImGui::Begin("Sim");
+
+    ImGui::Text("3D UI");
+
+    static float gridSize = 1.0f;
+    ImGui::SliderFloat(
+        "Grid size",
+        &gridSize,
+        0.1f,
+        10.0f
+    );
+
+    if (ImGui::Button("Reset camera"))
+    {
+        // Reset camera here.
+    }
+
+    ImGui::End();
 }

@@ -8,6 +8,10 @@
 #include <GLFW/glfw3.h>
 #include <vector>
 
+#include "imgui.h"
+#include "backends/imgui_impl_glfw.h"
+#include "backends/imgui_impl_opengl3.h"
+
 Window::Window(
     Application* app,
     int width,
@@ -73,8 +77,25 @@ Window::Window(
     input.addKey("s");
     input.addKey("d");
 
+
+    if (!initializeImGui())
+    {
+        std::cerr << "Failed to initialize ImGui for window: "
+                << title << '\n';
+
+        setTerminate();
+        return;
+    }
+
+
     return;
 }
+
+Window::~Window(){
+    shutdownImGui();
+}
+
+
 
 // final override, context is opengl context
 int Window::contextUpdate(float deltaTime) {
@@ -122,7 +143,30 @@ int Window::contextUpdate(float deltaTime) {
         }
     }
 
+    // -----------------------------
+    // Begin this window's UI frame
+    // -----------------------------
+
+    ImGui::SetCurrentContext(imguiContext);
+
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplGlfw_NewFrame();
+    ImGui::NewFrame();
+
+    // Derived classes define widgets here.
     onRender2D();
+
+    // -----------------------------
+    // Finish and draw ImGui
+    // -----------------------------
+
+    ImGui::Render();
+
+    // This renders into the framebuffer belonging to the
+    // currently active OpenGL context.
+    ImGui_ImplOpenGL3_RenderDrawData(
+        ImGui::GetDrawData()
+    );
 
     glfwSwapBuffers(getContext());
 
@@ -190,4 +234,104 @@ void Window::scrollCallback(GLFWwindow* window, double xOffset, double yOffset)
 
     win->getInput().scrollDeltaX += static_cast<float>(xOffset);
     win->getInput().scrollDeltaY += static_cast<float>(yOffset);
+}
+
+bool Window::initializeImGui()
+{
+    if (imguiContext != nullptr)
+    {
+        std::cerr << "ImGui already initialized for " << title << '\n';
+        return false;
+    }
+
+    GLFWwindow* window = getContext();
+
+    if (window == nullptr)
+    {
+        return false;
+    }
+
+    glfwMakeContextCurrent(window);
+
+    IMGUI_CHECKVERSION();
+
+    imguiContext = ImGui::CreateContext();
+
+    if (imguiContext == nullptr)
+    {
+        return false;
+    }
+
+    ImGui::SetCurrentContext(imguiContext);
+
+    ImGuiIO& io = ImGui::GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+
+    ImGui::StyleColorsDark();
+
+    if (!ImGui_ImplGlfw_InitForOpenGL(window, true))
+    {
+        std::cerr << "ImGui GLFW initialization failed\n";
+
+        ImGui::DestroyContext(imguiContext);
+        imguiContext = nullptr;
+
+        return false;
+    }
+
+    imguiGlfwInitialized = true;
+
+    if (!ImGui_ImplOpenGL3_Init("#version 430 core"))
+    {
+        std::cerr << "ImGui OpenGL initialization failed\n";
+
+        ImGui_ImplGlfw_Shutdown();
+        imguiGlfwInitialized = false;
+
+        ImGui::DestroyContext(imguiContext);
+        imguiContext = nullptr;
+
+        return false;
+    }
+
+    imguiOpenGLInitialized = true;
+
+    return true;
+}
+
+void Window::shutdownImGui()
+{
+    if (imguiContext == nullptr)
+    {
+        return;
+    }
+
+    GLFWwindow* window = getContext();
+
+    // The matching OpenGL context must still exist.
+    if (window != nullptr)
+    {
+        glfwMakeContextCurrent(window);
+    }
+
+    // Backend shutdown functions operate on the current ImGui context.
+    ImGui::SetCurrentContext(imguiContext);
+
+    if (imguiOpenGLInitialized)
+    {
+        ImGui_ImplOpenGL3_Shutdown();
+        imguiOpenGLInitialized = false;
+    }
+
+    if (imguiGlfwInitialized)
+    {
+        ImGui_ImplGlfw_Shutdown();
+        imguiGlfwInitialized = false;
+    }
+
+    ImGui::DestroyContext(imguiContext);
+    imguiContext = nullptr;
+
+    // Avoid leaving a dangling current ImGui context.
+    ImGui::SetCurrentContext(nullptr);
 }

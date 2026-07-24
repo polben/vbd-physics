@@ -8,12 +8,8 @@
 #include <chrono>
 #include <thread>
 
-#include "experimental_sim_window.h"
-#include "menu_window.h"
 #include "editor_window.h"
 #include "opengl_context.h"
-#include "simulation_window.h"
-#include "substepped_integrator.h"
 
 
 Application::Application() {
@@ -30,7 +26,6 @@ Application::Application() {
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-    //appWindows.push_back(std::make_unique<MenuWindow>());
 }
 
 Application::~Application()

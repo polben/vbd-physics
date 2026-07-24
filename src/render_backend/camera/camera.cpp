@@ -3,7 +3,7 @@
 #include "mouse_camera_updater.h"
 #include "scalars_math.h"
 #include <array>
-#include "editor/input.h"
+#include "input.h"
 
 
 Camera::Camera(const CameraConfig& config)

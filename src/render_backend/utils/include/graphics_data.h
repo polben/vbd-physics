@@ -4,7 +4,7 @@
 #include "color_utils.h"
 #include "graphics_primitives.h"
 #include "scalars_math.h"
-#include "widget/widget_data/obb.h"
+#include "obb.h"
 
 class GraphicsData{
 public:

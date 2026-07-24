@@ -7,7 +7,9 @@
 #include "camera.h"
 #include "interface_renderer.h"
 #include "opengl_context.h"
-#include "editor/input.h"
+#include "input.h"
+
+class ImGuiContext;
 
 class Window : public OpenglContext{
 
@@ -18,6 +20,8 @@ public:
         int height = 480,
         const std::string& title = "GLFW Window"
     );
+
+    ~Window();
     
     void SetCameraView(Camera* camera){
         Camera* currentCamera = getCamera();
@@ -71,4 +75,12 @@ private:
     int height;
     std::string title;
     Input input;
+
+    bool initializeImGui();
+    void shutdownImGui();
+
+    ImGuiContext* imguiContext = nullptr;
+
+    bool imguiGlfwInitialized = false;
+    bool imguiOpenGLInitialized = false;
 };

@@ -9,7 +9,7 @@
 #include "window.h"
 #include "camera.h"
 
-#include "editor/input.h"
+#include "input.h"
 
 #include <GLFW/glfw3.h>
 #include <vector>
@@ -34,6 +34,7 @@ public:
         return &physicsSimulation;
     }
 
+    void onRender2D() override;
 
 private:
     std::vector<InterfaceRenderer*> get3DRenderers() override;

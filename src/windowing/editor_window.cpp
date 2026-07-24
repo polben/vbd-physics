@@ -1,8 +1,8 @@
 #include "editor_window.h"
 #include "camera.h"
+#include "input.h"
 #include "graphics_data.h"
 #include "interface_renderer.h"
-#include "line_utils.h"
 #include <vector>
 
 int EditorWindow::onUpdate(float deltaTime)
@@ -39,4 +39,13 @@ Camera* EditorWindow::getCamera(){
     return &camera;
 }
 
+
+void EditorWindow::onRender2D()
+{
+    Input& input = getInput();
+
+    editor.update2D(input, getCamera());
+
+    
+}
 
