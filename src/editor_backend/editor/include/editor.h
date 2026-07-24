@@ -8,7 +8,7 @@
 
 #include <vector>
 #include <memory>
-#include "input.h"
+#include "user_input.h"
 
 #include "widget_selector.h"
 
@@ -19,9 +19,9 @@ class Editor {
 public:
     Editor(Application* app, EditorWindow* editorWindow);
 
-    GraphicsData getDrawData(Input& input);
-    void update(Input& input, Camera* camera);
-    void update2D(Input& input, Camera* camera);
+    GraphicsData getDrawData(UserInput* input);
+    void update(UserInput* input, Camera* camera);
+    void update2D(UserInput* input, Camera* camera);
 
     void castRay(ray r);
     

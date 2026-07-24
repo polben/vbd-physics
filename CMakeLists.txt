@@ -51,6 +51,11 @@ add_library(corelibs
     src/editor_backend/widgets/src/scale_widget.cpp
 
 
+    # windowing
+    src/windowing/input/src/user_input.cpp
+
+
+
     src/render_backend/base_renderer/text_reader.cpp
     src/render_backend/camera/camera.cpp
     src/render_backend/camera/camera_updater.cpp
@@ -88,7 +93,9 @@ target_include_directories(corelibs PUBLIC
     src/editor_backend/widget_utils/include
     src/editor_backend/widgets/include
 
-
+    # windowing
+    src/windowing/include
+    src/windowing/input/include
 
     src/render_backend/base_renderer/include
     src/render_backend/camera/include
@@ -111,7 +118,6 @@ target_include_directories(corelibs PUBLIC
 
     src/render_backend/renderers/include
 
-    src/windowing/include
 
     src/runtime/include
 

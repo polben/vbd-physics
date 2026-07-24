@@ -8,21 +8,21 @@ GridInteraction::GridInteraction(GridWidget* widget) : BaseInteraction(){
     this->gridWidget = widget;
 }
 
-void GridInteraction::update(Input& input) {
+void GridInteraction::update(UserInput* input) {
 
     float3 intersectionPoint;
     float3 intersectionNormal;
     float3 localNormal;
 
     bool intersectsGrid = RayUtils::IntersectsOBBs(
-        input.mouseRay, 
+        input->mouseRay, 
         gridWidget->onGetBoundingBoxes(), 
         &intersectionPoint,
         &intersectionNormal,
         &localNormal
     );
 
-    if(input.leftMousePressed){
+    if(input->leftMousePressed){
         initialGridSize = this->gridWidget->getGridData().getGridSize();
         initialDragNormal = intersectionNormal;
         initialLocalNormal = localNormal;
@@ -45,7 +45,7 @@ void GridInteraction::update(Input& input) {
     float3 newSize = initialGridSize + resizeAxis * amountAlongNormal;
     
 
-    if(input.leftMouseDown){
+    if(input->leftMouseDown){
 
         this->gridWidget->getGridData().setSize(newSize);
     }

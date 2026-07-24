@@ -25,10 +25,10 @@ public:
     {
         camera.resize(width, height);
 
-        getInput().addKey("e");
-        getInput().addKey("t");
-        getInput().addKey("r");
-        getInput().addKey("s");
+        getInput()->addKey("e");
+        getInput()->addKey("t");
+        getInput()->addKey("r");
+        getInput()->addKey("s");
     }
 
     
@@ -41,7 +41,6 @@ public:
 
     Camera* getCamera() final override;
 
-    void onRender2D() final override;
 
 protected:
     int onUpdate(float deltaTime) final override;

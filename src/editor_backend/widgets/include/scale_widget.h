@@ -14,9 +14,9 @@ public:
     
 public: // overrides
     std::vector<obb> onGetBoundingBoxes() override;
-    int onInteract(Input& input) override;
+    int onInteract(UserInput* input) override;
     GraphicsData onGetRenderData(bool showBoundingBoxes) override;
-    int onInteract2D(Input& input) override {
+    int onInteract2D(UserInput* input) override {
         
 
         return 0;

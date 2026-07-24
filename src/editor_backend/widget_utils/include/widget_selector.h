@@ -2,7 +2,7 @@
 
 #include "ray_utils.h"
 #include "base_widget.h"
-#include "input.h"
+#include "user_input.h"
 
 #include "transform.h"
 
@@ -41,7 +41,7 @@ public:
     WidgetSelector() = default;
 
     std::vector<BaseWidget*> trace(
-        Input& input,
+        UserInput* input,
         const std::vector<std::unique_ptr<Transform>>& transforms
     ) {
         updateMouseClickState(input);
@@ -49,7 +49,7 @@ public:
         // If the user moved while holding the mouse, this is now a drag.
         // Promote the pending widget to captured widget.
         if (
-            input.leftMouseDown
+            input->leftMouseDown
             && mouseMovedSincePress
             && capturedWidget == nullptr
             && pendingCaptureWidget != nullptr
@@ -61,11 +61,11 @@ public:
         //
         // While dragging, keep returning the captured widget.
         // On the release frame, still return it once so it can receive
-        // input.leftMouseReleased and clean itself up.
+        // input->leftMouseReleased and clean itself up.
         if (capturedWidget != nullptr) {
             BaseWidget* result = capturedWidget;
 
-            if (input.leftMouseReleased) {
+            if (input->leftMouseReleased) {
                 capturedWidget = nullptr;
                 pendingCaptureWidget = nullptr;
             }
@@ -73,7 +73,7 @@ public:
             return { result };
         }
 
-        if (ray::equal(input.mouseRay, ray::NullRay())) {
+        if (ray::equal(input->mouseRay, ray::NullRay())) {
             clearSelection();
             return { nullptr };
         }
@@ -91,7 +91,7 @@ public:
         if (hits.empty()) {
             lastSelected = nullptr;
 
-            if (input.leftMouseReleased) {
+            if (input->leftMouseReleased) {
                 pendingCaptureWidget = nullptr;
             }
 
@@ -99,7 +99,7 @@ public:
         }
 
         const bool clickReleasedWithoutMove =
-            input.leftMouseReleased && !mouseMovedSincePress;
+            input->leftMouseReleased && !mouseMovedSincePress;
 
         // Click-through rule:
         //
@@ -132,7 +132,7 @@ public:
             int selectedHitIndex = findHitIndex(hits, lastSelected);
 
             if (selectedHitIndex != -1) {
-                if (input.leftMousePressed) {
+                if (input->leftMousePressed) {
                     pendingCaptureWidget = lastSelected;
                 }
 
@@ -143,11 +143,11 @@ public:
         // Otherwise select the best hit.
         lastSelected = hits[0].widget;
 
-        if (input.leftMousePressed) {
+        if (input->leftMousePressed) {
             pendingCaptureWidget = lastSelected;
         }
 
-        if (input.leftMouseReleased) {
+        if (input->leftMouseReleased) {
             pendingCaptureWidget = nullptr;
         }
 
@@ -161,27 +161,27 @@ private:
         int hierarchyIndex = 0;
     };
 
-    void updateMouseClickState(Input& input) {
-        if (input.leftMousePressed) {
-            mousePressPosition = input.mousePosition;
+    void updateMouseClickState(UserInput* input) {
+        if (input->leftMousePressed) {
+            mousePressPosition = input->mousePosition;
             mouseMovedSincePress = false;
         }
 
-        if (input.leftMouseDown) {
+        if (input->leftMouseDown) {
             if (mousePositionMovedFromPress(input)) {
                 mouseMovedSincePress = true;
             }
         }
 
-        if (input.leftMouseReleased) {
+        if (input->leftMouseReleased) {
             // Do not reset mouseMovedSincePress here.
             // The release-frame logic still needs to know whether this was
             // a click or a drag.
         }
     }
 
-    bool mousePositionMovedFromPress(Input& input) const {
-        return float3::length(input.mousePosition - mousePressPosition)
+    bool mousePositionMovedFromPress(UserInput* input) const {
+        return float3::length(input->mousePosition - mousePressPosition)
             > static_cast<float>(pixelRadius);
     }
 
@@ -215,7 +215,7 @@ private:
     }
 
     std::vector<WidgetHit> traceAllWidgets(
-        Input& input,
+        UserInput* input,
         const std::vector<BaseWidget*>& widgets
     ) {
         std::vector<WidgetHit> hits;
@@ -272,7 +272,7 @@ private:
 
     bool intersectsWidget(
         BaseWidget* widget,
-        Input& input,
+        UserInput* input,
         float& closestDistance
     ) {
         std::vector<obb> widgetBounds = widget->onGetBoundingBoxes();
@@ -285,8 +285,8 @@ private:
 
             float3 intersectionPoint;
             float3 intersectionPointNormal;
-            if (RayUtils::IntersectsOBB(input.mouseRay, box, &intersectionPoint, &intersectionPointNormal)) {
-                distance = float3::length(intersectionPoint - input.mouseRay.origin);
+            if (RayUtils::IntersectsOBB(input->mouseRay, box, &intersectionPoint, &intersectionPointNormal)) {
+                distance = float3::length(intersectionPoint - input->mouseRay.origin);
                 hitAnything = true;
                 closestDistance = std::min(closestDistance, distance);
             }

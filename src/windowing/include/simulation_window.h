@@ -9,7 +9,7 @@
 #include "window.h"
 #include "camera.h"
 
-#include "input.h"
+#include "user_input.h"
 
 #include <GLFW/glfw3.h>
 #include <vector>
@@ -34,12 +34,11 @@ public:
         return &physicsSimulation;
     }
 
-    void onRender2D() override;
 
 private:
     std::vector<InterfaceRenderer*> get3DRenderers() override;
     Camera* getCamera() override;
-    Input& updateInput(float deltaTime);
+    UserInput* updateInput(float deltaTime);
 
 private:
     Physics physicsSimulation;

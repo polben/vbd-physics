@@ -1,6 +1,6 @@
 #pragma once
 
-#include "input.h"
+#include "user_input.h"
 #include "graphics_data.h"
 #include "scalars_math.h"
 #include "dual_numbers.h"
@@ -62,7 +62,7 @@ public:
 
     virtual ~BaseIntegrator() = default;
 
-    void step(float frameDeltaTime, Input& input)
+    void step(float frameDeltaTime, UserInput* input)
     {
         if(positionHistory.empty() && drawPastTrajectories){
             positionHistory.push_back(positions);
@@ -87,7 +87,7 @@ public:
         }
 
         if(manualStepping){
-            if(input.middleMouseReleased){
+            if(input->middleMouseReleased){
                 integratePositions(settings.deltaTime);
 
             }

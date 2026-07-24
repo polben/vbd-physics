@@ -24,7 +24,7 @@ std::vector<obb> ScaleWidget::onGetBoundingBoxes() {
     return {};
 };
 
-int ScaleWidget::onInteract(Input& input) {
+int ScaleWidget::onInteract(UserInput* input) {
     return 0;
 };
 

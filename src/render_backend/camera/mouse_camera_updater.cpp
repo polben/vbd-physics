@@ -1,7 +1,7 @@
 #include "mouse_camera_updater.h"
 
 #include "camera.h"
-#include "input.h"
+#include "user_input.h"
 
 
 
@@ -10,13 +10,13 @@ MouseCameraUpdater::MouseCameraUpdater(Camera* camera)
 {
 }
 
-void MouseCameraUpdater::updateCamera(const Input& input)
+void MouseCameraUpdater::updateCamera(const UserInput* input)
 {
     const int framebufferWidth =
-        static_cast<int>(input.windowSize.x);
+        static_cast<int>(input->windowSize.x);
 
     const int framebufferHeight =
-        static_cast<int>(input.windowSize.y);
+        static_cast<int>(input->windowSize.y);
 
     getCamera()->resize(framebufferWidth, framebufferHeight);
 
@@ -38,23 +38,23 @@ void MouseCameraUpdater::updateCamera(const Input& input)
 
     float3 positionDelta = float3(0);
 
-    if (input.scrollingY != 0.0f)
+    if (input->scrollingY != 0.0f)
     {
         const float scrollStepSize = 0.1f;
 
         positionDelta =
             positionDelta +
-            cameraForward * input.scrollingY * scrollStepSize;
+            cameraForward * input->scrollingY * scrollStepSize;
     }
 
-    if (input.middleMouseDown)
+    if (input->middleMouseDown)
     {
         const float panSensitivity = 0.005f;
 
         positionDelta =
             positionDelta +
-            cameraRight * -input.mouseDelta.x * panSensitivity +
-            cameraUp * input.mouseDelta.y * panSensitivity;
+            cameraRight * -input->mouseDelta.x * panSensitivity +
+            cameraUp * input->mouseDelta.y * panSensitivity;
     }
 
     if (positionDelta.x != 0.0f ||
@@ -64,14 +64,14 @@ void MouseCameraUpdater::updateCamera(const Input& input)
         getCamera()->updatePosition(positionDelta);
     }
 
-    if (input.rightMouseDown)
+    if (input->rightMouseDown)
     {
         const float orbitFocusDistance = 5.0f;
 
         getCamera()->orbitAroundFocusPoint(
             orbitFocusDistance,
-            input.mouseDelta.x,
-            input.mouseDelta.y
+            input->mouseDelta.x,
+            input->mouseDelta.y
         );
     }
 }

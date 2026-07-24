@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <string>
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
@@ -7,7 +8,8 @@
 #include "camera.h"
 #include "interface_renderer.h"
 #include "opengl_context.h"
-#include "input.h"
+#include "user_input.h"
+#include "user_input.h"
 
 class ImGuiContext;
 
@@ -37,15 +39,18 @@ public:
 
     virtual Camera* getCamera(){
         return nullptr;
+        
     };
+
+    GLFWwindow* GetContext(){
+        return getContext();
+    }
 
 protected:
     int contextUpdate(float deltaTime) override final;
     
     virtual int onUpdate(float deltaTime) = 0;
-    virtual void onRender2D() {
 
-    };
     virtual std::vector<InterfaceRenderer*> get3DRenderers() {
         return {};
     };
@@ -53,8 +58,9 @@ protected:
 
     int getWidth() { return width; }
     int getHeight() { return height; }
-    Input& getInput(){
-        return input;
+
+    UserInput* getInput(){
+        return userInput.get();
     }
 
     
@@ -74,7 +80,8 @@ private:
     int width;
     int height;
     std::string title;
-    Input input;
+
+    std::unique_ptr<UserInput> userInput;
 
     bool initializeImGui();
     void shutdownImGui();

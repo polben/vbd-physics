@@ -6,7 +6,7 @@
 #include "color_utils.h"
 #include "graphics_data.h"
 #include "base_interaction.h"
-#include "input.h"
+#include "user_input.h"
 
 class DirectionalDrag{
 
@@ -17,24 +17,24 @@ public:
 
     }
 
-    float3 projectedLinearDrag(Input& input, float3 currentIntersection, float3 currentDirection, float3& dragDelta, BaseWidget* targetWidget = nullptr){
-        if(input.leftMousePressed){
+    float3 projectedLinearDrag(UserInput* input, float3 currentIntersection, float3 currentDirection, float3& dragDelta, BaseWidget* targetWidget = nullptr){
+        if(input->leftMousePressed){
             dragging = true;
             this->dragStart = currentIntersection;
             this->dragDir = currentDirection;
             //std::cout << "left mouse pressed" << std::endl;
         }
 
-        if(input.leftMouseReleased){
+        if(input->leftMouseReleased){
             dragging = false;
         }
 
-        if(!dragging || ray::equal(input.mouseRay, ray::NullRay())){
+        if(!dragging || ray::equal(input->mouseRay, ray::NullRay())){
             return float3::Zero;
         }
 
 
-        float3 closestPointOnDragLine = closestPointOnLine(dragStart, dragDir, input.mouseRay);
+        float3 closestPointOnDragLine = closestPointOnLine(dragStart, dragDir, input->mouseRay);
         
         float3 dragVector = closestPointOnDragLine - dragStart;
 

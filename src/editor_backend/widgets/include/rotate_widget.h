@@ -6,7 +6,7 @@
 #include "graphics_data.h"
 #include "scalars_math.h"
 #include "transform.h"
-#include "input.h"
+#include "user_input.h"
 
 #include <vector>
 #include <cmath>
@@ -30,19 +30,19 @@ public:
         return FemData();
     }
     
-    int onInteract(Input& input) override {
+    int onInteract(UserInput* input) override {
         if (!parentOk()) {
             stopDragging();
             return -1;
         }
 
-        if (ray::equal(input.mouseRay, ray::NullRay())) {
+        if (ray::equal(input->mouseRay, ray::NullRay())) {
             stopDragging();
             return -1;
         }
 
         // Start rotation on the first press frame.
-        if (input.leftMousePressed) {
+        if (input->leftMousePressed) {
             beginDrag(input);
         }
 
@@ -50,19 +50,19 @@ public:
         //
         // This keeps working outside the widget bounds as long as your
         // WidgetSelector uses drag capture.
-        if (dragging && input.leftMouseDown) {
+        if (dragging && input->leftMouseDown) {
             updateDrag(input);
         }
 
         // Stop rotation on release.
-        if (input.leftMouseReleased) {
+        if (input->leftMouseReleased) {
             stopDragging();
         }
 
         return 0;
     }
 
-    int onInteract2D(Input& input) override {
+    int onInteract2D(UserInput* input) override {
         
 
         return 0;
@@ -187,7 +187,7 @@ private:
     quaternion dragStartRotation;
 
 private:
-    void beginDrag(Input& input) {
+    void beginDrag(UserInput* input) {
         Transform* parent = getParent();
 
         if (parent == nullptr) {
@@ -204,7 +204,7 @@ private:
         float3 hitPoint;
 
         const bool hitPlane = rayIntersectsPlane(
-            input.mouseRay,
+            input->mouseRay,
             center,
             axis,
             hitPoint
@@ -231,7 +231,7 @@ private:
         dragging = true;
     }
 
-    void updateDrag(Input& input) {
+    void updateDrag(UserInput* input) {
         Transform* parent = getParent();
 
         if (parent == nullptr) {
@@ -242,7 +242,7 @@ private:
         float3 hitPoint;
 
         const bool hitPlane = rayIntersectsPlane(
-            input.mouseRay,
+            input->mouseRay,
             dragCenter,
             dragAxis,
             hitPoint

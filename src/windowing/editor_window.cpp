@@ -1,6 +1,6 @@
 #include "editor_window.h"
 #include "camera.h"
-#include "input.h"
+#include "user_input.h"
 #include "graphics_data.h"
 #include "interface_renderer.h"
 #include <vector>
@@ -10,7 +10,7 @@ int EditorWindow::onUpdate(float deltaTime)
     lineRenderer.clear();
     circleRenderer.clear();
 
-    Input& currentInput = getInput();
+    UserInput* currentInput = getInput();
     
     editor.update(currentInput, getCamera());
 
@@ -37,15 +37,5 @@ std::vector<InterfaceRenderer*> EditorWindow::get3DRenderers()
 
 Camera* EditorWindow::getCamera(){
     return &camera;
-}
-
-
-void EditorWindow::onRender2D()
-{
-    Input& input = getInput();
-
-    editor.update2D(input, getCamera());
-
-    
 }
 

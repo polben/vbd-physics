@@ -1,11 +1,12 @@
 #pragma once
 #include "scalars_math.h"
 #include "camera_updater.h"
+#include "user_input.h"
 
 #include <array>
 #include <memory>
 
-class Input;
+class UserInput;
 
 class Camera{
 
@@ -26,7 +27,7 @@ public:
     Camera(const CameraConfig& config);
     Camera();
 
-    void updateFromInput(const Input& input);
+    void updateFromInput(const UserInput* input);
 
     
     void resize(int width, int height);

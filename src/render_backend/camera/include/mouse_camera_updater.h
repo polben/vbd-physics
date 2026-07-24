@@ -9,7 +9,7 @@ class MouseCameraUpdater : public CameraUpdater{
 public:
     explicit MouseCameraUpdater(Camera* camera);
 
-    void updateCamera(const Input& input) override;
+    void updateCamera(const UserInput* input) override;
 
 
 };

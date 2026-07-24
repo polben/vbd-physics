@@ -6,11 +6,13 @@
 #include <iostream>
 #include "opengl_context.h"
 #include <GLFW/glfw3.h>
+#include <memory>
 #include <vector>
 
 #include "imgui.h"
 #include "backends/imgui_impl_glfw.h"
 #include "backends/imgui_impl_opengl3.h"
+#include "user_input.h"
 
 Window::Window(
     Application* app,
@@ -23,6 +25,8 @@ Window::Window(
     title(title)
 
 {
+    userInput = std::make_unique<UserInput>(this);
+    
     ActivateContext ctx(this);
 
     GLFWwindow* context = getContext();
@@ -71,11 +75,11 @@ Window::Window(
 
 
     // set keys to query
-    Input& input = getInput();
-    input.addKey("w");
-    input.addKey("a");
-    input.addKey("s");
-    input.addKey("d");
+    UserInput* input = getInput();
+    input->addKey("w");
+    input->addKey("a");
+    input->addKey("s");
+    input->addKey("d");
 
 
     if (!initializeImGui())
@@ -104,7 +108,13 @@ int Window::contextUpdate(float deltaTime) {
         return 0;
     }
 
-    input.update(getContext(), deltaTime);
+    userInput->update(deltaTime);
+
+    ImGui::SetCurrentContext(imguiContext);
+
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplGlfw_NewFrame();
+    ImGui::NewFrame();
 
     onUpdate(deltaTime);
 
@@ -112,6 +122,7 @@ int Window::contextUpdate(float deltaTime) {
 
     glClearColor(0.1f, 0.1f, 0.15f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
 
     std::vector<InterfaceRenderer* > renderers = get3DRenderers();
     Camera* camera = getCamera();
@@ -143,22 +154,16 @@ int Window::contextUpdate(float deltaTime) {
         }
     }
 
-    // -----------------------------
-    // Begin this window's UI frame
-    // -----------------------------
-
-    ImGui::SetCurrentContext(imguiContext);
-
-    ImGui_ImplOpenGL3_NewFrame();
-    ImGui_ImplGlfw_NewFrame();
-    ImGui::NewFrame();
+   
 
     // Derived classes define widgets here.
-    onRender2D();
+    //onRender2D();
 
     // -----------------------------
     // Finish and draw ImGui
     // -----------------------------
+
+    ImGui::SetCurrentContext(imguiContext);
 
     ImGui::Render();
 
@@ -232,8 +237,8 @@ void Window::scrollCallback(GLFWwindow* window, double xOffset, double yOffset)
         return;
     }
 
-    win->getInput().scrollDeltaX += static_cast<float>(xOffset);
-    win->getInput().scrollDeltaY += static_cast<float>(yOffset);
+    win->getInput()->scrollDeltaX += static_cast<float>(xOffset);
+    win->getInput()->scrollDeltaY += static_cast<float>(yOffset);
 }
 
 bool Window::initializeImGui()

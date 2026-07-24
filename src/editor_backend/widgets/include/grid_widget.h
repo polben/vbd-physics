@@ -114,11 +114,11 @@ public:
         return FemData();
     }
 
-    int onInteract(Input& input) override{
+    int onInteract(UserInput* input) override{
         
-        gridInteraction->update(input);
+        //gridInteraction->update(input);
 
-        if(input.isReleased("p")){
+        if(input->isReleased("p")){
             std::cout << " grid" << std::endl;
         }
 
@@ -126,21 +126,28 @@ public:
 
     }
 
-    int onInteract2D(Input& input) override {
+    int onInteract2D(UserInput* input) override {
         
-        if (input.rightMouseReleased &&
-            !input.rightMouseMovedSincePressed)
+        if (input->rightMouseReleased &&
+            !input->rightMouseMovedSincePressed)
         {
             ImGui::OpenPopup("grid_widget_context");
+            std::cout << "open" << std::endl;
         }
+
+        bool bakeRquested = false;
 
         if (ImGui::BeginPopup("grid_widget_context"))
         {
+            std::cout << "begin popup" << std::endl;
             ImGui::Text("Grid Menu");
             ImGui::Separator();
 
             if (ImGui::MenuItem("Bake"))
             {
+                //selection somehow steams the click
+                
+                std::cout << "bake" << std::endl;
                 FemData data = gridData.getFem(getParent(), GridConnectionMode::FaceDiagonal);
                 getParent()->addWidget<FemWidget>(&data);
                 getParent()->RemoveWidget(this);
@@ -149,6 +156,10 @@ public:
 
 
             ImGui::EndPopup();
+        }
+
+        if(bakeRquested){
+            
         }
 
         return 0;

@@ -6,7 +6,7 @@
 #include "graphics_data.h"
 #include "scalars_math.h"
 #include "transform.h"
-#include "input.h"
+#include "user_input.h"
 
 
 #include <vector>
@@ -31,19 +31,19 @@ public:
         return FemData();
     }
     
-    int onInteract(Input& input) override {
+    int onInteract(UserInput* input) override {
         if (!parentOk()) {
             stopDragging();
             return -1;
         }
 
-        if (ray::equal(input.mouseRay, ray::NullRay())) {
+        if (ray::equal(input->mouseRay, ray::NullRay())) {
             stopDragging();
             return -1;
         }
 
         // Start dragging exactly once, on the first frame of the mouse press.
-        if (input.leftMousePressed) {
+        if (input->leftMousePressed) {
             beginDrag(input);
         }
 
@@ -51,7 +51,7 @@ public:
         //
         // This keeps working even when the mouse leaves the widget bounds,
         // because WidgetSelector captures this widget during the drag.
-        if (dragging && input.leftMouseDown) {
+        if (dragging && input->leftMouseDown) {
             updateDrag(input);
         }
 
@@ -59,14 +59,14 @@ public:
         //
         // The selector intentionally still returns this captured widget on
         // the release frame, so this code gets a chance to clean up.
-        if (input.leftMouseReleased) {
+        if (input->leftMouseReleased) {
             stopDragging();
         }
 
         return 0;
     }
 
-    int onInteract2D(Input& input) override {
+    int onInteract2D(UserInput* input) override {
         
 
         return 0;
@@ -188,7 +188,7 @@ private:
     float dragAxisOffset = 0.0f;
 
 private:
-    void beginDrag(Input& input) {
+    void beginDrag(UserInput* input) {
         Transform* parent = getParent();
 
         if (parent == nullptr) {
@@ -207,7 +207,7 @@ private:
         const bool foundPoint = closestPointOnAxisToRay(
             parentPosition,
             axisDirection,
-            input.mouseRay,
+            input->mouseRay,
             axisDistance
         );
 
@@ -220,7 +220,7 @@ private:
         dragging = true;
     }
 
-    void updateDrag(Input& input) {
+    void updateDrag(UserInput* input) {
         Transform* parent = getParent();
 
         if (parent == nullptr) {
@@ -239,7 +239,7 @@ private:
         const bool foundPoint = closestPointOnAxisToRay(
             dragStartParentPosition,
             axisDirection,
-            input.mouseRay,
+            input->mouseRay,
             currentAxisDistance
         );
 

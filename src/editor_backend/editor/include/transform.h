@@ -4,7 +4,7 @@
 #include "scalars_math.h"
 #include <memory>
 #include <vector>
-#include "input.h"
+#include "user_input.h"
 
 #include "base_widget.h"
 
@@ -62,19 +62,19 @@ public:
     }
 
 
-    GraphicsData drawWidgets( Input& input, bool showBoundingBoxes = true){
+    GraphicsData drawWidgets( UserInput* input, bool showBoundingBoxes = true){
 
         GraphicsData drawData;
 
         for(int i = widgets.size() - 1; i >= 0; i--){
-            drawData.Add(widgets[i]->getRenderData(showBoundingBoxes, input.deltaTime));
+            drawData.Add(widgets[i]->getRenderData(showBoundingBoxes, input->deltaTime));
 
         }
 
         return drawData;
     }
 
-    int input(Input& input, std::vector<BaseWidget*> selectedWidgets) {
+    int input(UserInput* input, std::vector<BaseWidget*> selectedWidgets) {
 
 
 
@@ -87,7 +87,7 @@ public:
         return 0;
     }
 
-    int input2D(Input& input, std::vector<BaseWidget*> selectedWidgets){
+    int input2D(UserInput* input, std::vector<BaseWidget*> selectedWidgets){
         for(std::unique_ptr<BaseWidget>& widget : this->getWidgets()){
             if(std::find(selectedWidgets.begin(), selectedWidgets.end(), widget.get()) != selectedWidgets.end()){
                 widget->interact2D(input);

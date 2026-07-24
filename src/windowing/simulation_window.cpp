@@ -51,6 +51,26 @@ int SimulationWindow::onUpdate(float deltaTime)
 
     drawAabb(lineRenderer, bounds, Colors::White);
 
+    ImGui::Begin("Sim");
+
+    ImGui::Text("3D UI");
+
+    static float gridSize = 1.0f;
+    ImGui::SliderFloat(
+        "Grid size",
+        &gridSize,
+        0.1f,
+        10.0f
+    );
+
+    if (ImGui::Button("Reset camera"))
+    {
+        // Reset camera here.
+        std::cout << "click" << std::endl;
+    }
+
+    ImGui::End();
+
     return 0;
 }
 
@@ -101,25 +121,4 @@ std::vector<InterfaceRenderer*> SimulationWindow::get3DRenderers()
 
 Camera* SimulationWindow::getCamera(){
     return &camera;
-}
-
-void SimulationWindow::onRender2D(){
-    ImGui::Begin("Sim");
-
-    ImGui::Text("3D UI");
-
-    static float gridSize = 1.0f;
-    ImGui::SliderFloat(
-        "Grid size",
-        &gridSize,
-        0.1f,
-        10.0f
-    );
-
-    if (ImGui::Button("Reset camera"))
-    {
-        // Reset camera here.
-    }
-
-    ImGui::End();
 }

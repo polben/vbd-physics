@@ -34,7 +34,7 @@ std::vector<obb> FemWidget::onGetBoundingBoxes() {
     }
 };
 
-int FemWidget::onInteract(Input& input) {
+int FemWidget::onInteract(UserInput* input) {
     
     //femInteraction->update(input);
     

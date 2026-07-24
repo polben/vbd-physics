@@ -14,7 +14,7 @@
 #include "graphics_data.h"
 #include "scalars_math.h"
 #include "transform.h"
-#include "input.h"
+#include "user_input.h"
 #include "grid_widget.h"
 
 
@@ -25,7 +25,7 @@ Editor::Editor(Application* app, EditorWindow* editorWindow) {
     
 }
 
-GraphicsData Editor::getDrawData(Input& input){
+GraphicsData Editor::getDrawData(UserInput* input){
     GraphicsData editorRenderData;
 
     for (const std::unique_ptr<Transform>& transform : transforms) {
@@ -35,24 +35,40 @@ GraphicsData Editor::getDrawData(Input& input){
     return editorRenderData;
 }
 
-void Editor::update2D(Input& input, Camera* camera){
+void Editor::update2D(UserInput* input, Camera* camera){
 
-
-    if(camera != nullptr){
-        input.mouseRay = camera->screenPointToRay(input.mousePosition.x, input.mousePosition.y);
-    }
+    /*
+    
     
     std::vector<BaseWidget*> selectedWidgets = selector.trace(input, transforms);
 
+
+    
+    */
+
+
+
+    
+    
+}
+
+void Editor::update(UserInput* input, Camera* camera) {
+
+    
+    std::vector<BaseWidget*> selectedWidgets = selector.trace(input, transforms);
+ 
+    if(selectedWidgets[0] != nullptr){ // could trace agains multiple objects, but it only make sense to trace for one for now
+
+        for (std::unique_ptr<Transform>& transform : transforms) {
+            transform->input(input, selectedWidgets);
+        }
+    }
 
     if(!selectedWidgets.empty()){ // could trace agains multiple objects, but it only make sense to trace for one for now
         for (std::unique_ptr<Transform>& transform : transforms) {
             transform->input2D(input, selectedWidgets);
         }
     }
-
-
-
 
     for (std::unique_ptr<Transform>& transform : transforms)
     {
@@ -85,25 +101,8 @@ void Editor::update2D(Input& input, Camera* camera){
 
         widgetsToRemove.clear();
     }
-    
-}
 
-void Editor::update(Input& input, Camera* camera) {
-
-    if(camera != nullptr){
-        input.mouseRay = camera->screenPointToRay(input.mousePosition.x, input.mousePosition.y);
-    }
-
-    std::vector<BaseWidget*> selectedWidgets = selector.trace(input, transforms);
- 
-    if(selectedWidgets[0] != nullptr){ // could trace agains multiple objects, but it only make sense to trace for one for now
-
-        for (std::unique_ptr<Transform>& transform : transforms) {
-            transform->input(input, selectedWidgets);
-        }
-    }
-
-    if (input.isReleased("e")) {
+    if (input->isReleased("e")) {
         
         SimulationWindow* simWindow = (SimulationWindow*)app->AddContext<SimulationWindow>(app);
 
@@ -123,7 +122,7 @@ void Editor::update(Input& input, Camera* camera) {
         }
     }
 
-    if (input.isReleased("t")) {
+    if (input->isReleased("t")) {
         
         AddTransform(float3::Zero);
     }

@@ -2,7 +2,7 @@
 
 #include "fem/fem_data.h"
 #include "graphics_data.h"
-#include "input.h"
+#include "user_input.h"
 
 #include <vector>
 
@@ -20,8 +20,8 @@ public:
     
 protected:
 
-    virtual int onInteract(Input& input) = 0;
-    virtual int onInteract2D(Input& input) = 0;
+    virtual int onInteract(UserInput* input) = 0;
+    virtual int onInteract2D(UserInput* input) = 0;
     
     virtual GraphicsData onGetRenderData(bool showBoundingBoxes) = 0;
 
@@ -33,8 +33,8 @@ public:
 
     Transform* getParent() const;
 
-    int interact(Input& input);
-    int interact2D(Input& input);
+    int interact(UserInput* input);
+    int interact2D(UserInput* input);
 
     GraphicsData getRenderData(
         bool showBoundingBoxes,

@@ -17,7 +17,7 @@ namespace WidgetUtils{
         return dynamic_cast<T*>(widget);
     }
 
-    /*static bool IntersectAABB(const Input& input, const aabb& ab, float3& outPoint){
+    /*static bool IntersectAABB(const UserInput* input, const aabb& ab, float3& outPoint){
 
         float distance;
 
@@ -37,7 +37,7 @@ namespace WidgetUtils{
     /**/
 
     /*static bool IntersectsAABBs(
-        Input& input,
+        UserInput* input,
         const std::vector<aabb>& aabbs,
         float3& outPoint,
         float3& outNormal

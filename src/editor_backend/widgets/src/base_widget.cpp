@@ -19,9 +19,9 @@ Transform* BaseWidget::getParent() const {
     return parentedTransform;
 }
 
-int BaseWidget::interact(Input& input) {
+int BaseWidget::interact(UserInput* input) {
     // Store delta time from input so rendering can advance the animation.
-    lastDeltaTime = input.deltaTime;
+    lastDeltaTime = input->deltaTime;
 
     // This is the key:
     //
@@ -43,7 +43,7 @@ int BaseWidget::interact(Input& input) {
     return onInteract(input);
 }
 
-int BaseWidget::interact2D(Input& input) {
+int BaseWidget::interact2D(UserInput* input) {
     
     return onInteract2D(input);
 }

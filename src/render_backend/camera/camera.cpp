@@ -3,7 +3,8 @@
 #include "mouse_camera_updater.h"
 #include "scalars_math.h"
 #include <array>
-#include "input.h"
+#include "user_input.h"
+#include "user_input.h"
 
 
 Camera::Camera(const CameraConfig& config)
@@ -27,7 +28,7 @@ Camera::Camera()
     cameraUpdater = std::make_unique<FpsCameraUpdater>(this);
 }
 
-void Camera::updateFromInput(const Input& input)
+void Camera::updateFromInput(const UserInput* input)
 {
     cameraUpdater->updateCamera(input);
 

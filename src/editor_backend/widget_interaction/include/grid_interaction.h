@@ -10,7 +10,7 @@ public:
 
     GridInteraction(GridWidget* widget);
 
-    void update(Input& input) override;
+    void update(UserInput* input) override;
 
 private:
     GridWidget* gridWidget;

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "input.h"
+#include "user_input.h"
 #include <memory>
 
 class BaseWidget;
@@ -11,7 +11,7 @@ public:
     BaseInteraction();
     ~BaseInteraction();
 
-    virtual void update(Input& input) = 0;
+    virtual void update(UserInput* input) = 0;
 
 private:
     std::unique_ptr<BaseWidget> widget;
