@@ -976,6 +976,22 @@ inline const mat4 mat4::Zero = mat4::zero();
             max = float3::max(max, position);
         }
 
+        void GrowToFit(const aabb& other)
+        {
+            min = float3::min(min, other.min);
+            max = float3::max(max, other.max);
+        }
+
+        void IntersectWith(const aabb& other)
+        {
+            min = float3::max(min, other.min);
+            max = float3::min(max, other.max);
+        }
+
+        float3 Center(){
+            return (min + max) / 2;
+        }
+
         float3 NormalAt(float3 point) const
         {
             float distMinX = fabs(point.x - min.x);

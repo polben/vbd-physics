@@ -29,11 +29,6 @@ public: // overrides
     int onInteract(UserInput* input) override;
     GraphicsData onGetRenderData(bool showBoundingBoxes) override;
     
-    int onInteract2D(UserInput* input) override {
-        
-
-        return 0;
-    }
 
 protected:
 

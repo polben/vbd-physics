@@ -66,11 +66,6 @@ public:
         return 0;
     }
 
-    int onInteract2D(UserInput* input) override {
-        
-
-        return 0;
-    }
 
     std::vector<obb> onGetBoundingBoxes() override {
         if (!parentOk()) {

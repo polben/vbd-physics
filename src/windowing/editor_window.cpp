@@ -12,14 +12,18 @@ int EditorWindow::onUpdate(float deltaTime)
 
     UserInput* currentInput = getInput();
     
-    editor.update(currentInput, getCamera());
+    GraphicsData debugData;
+    editor.update(currentInput, getCamera(), &debugData);
 
     GraphicsData editorGraphicsData = editor.getDrawData(currentInput);
 
     lineRenderer.loadGraphicsData(editorGraphicsData);
     circleRenderer.loadGraphicsData(editorGraphicsData);
 
-    //std::cout << lineRenderer.getLineCount() << std::endl;
+    lineRenderer.loadGraphicsData(debugData);
+    circleRenderer.loadGraphicsData(debugData);
+
+
     return 0;
 }
 

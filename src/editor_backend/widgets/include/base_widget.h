@@ -21,10 +21,10 @@ public:
 protected:
 
     virtual int onInteract(UserInput* input) = 0;
-    virtual int onInteract2D(UserInput* input) = 0;
     
     virtual GraphicsData onGetRenderData(bool showBoundingBoxes) = 0;
 
+    
 public:
 
     void addDrawData(GraphicsData additionalData);
@@ -60,6 +60,8 @@ private:
     float interactionAnimationDuration = 0.33f;
 
     float totalDt = 0.0f;
+
+    bool visible = true;
 
 private:
     void startInteractionAnimation();

@@ -2,13 +2,43 @@
 
 #include "scalars_math.h"
 #include "obb.h"
+#include "transform.h"
+#include <vector>
 
 
 class RayUtils{
 
 public:
 
+    static bool IntersectsTransform(ray& ray, Transform* transform, float3* outIntersection = nullptr, float* outIntersectionDistance = nullptr, float3* outIntersectionNormal = nullptr, aabb* totalBounds = nullptr){
+        
+        aabb transformBound = transform->BoundingAABB();
 
+        if(totalBounds){
+            *totalBounds = transformBound;
+        }
+
+        float3 intersection;
+        float3 normal;
+        if(IntersectsAABB(ray, transformBound, &intersection, &normal)){
+
+            if(outIntersection){
+                *outIntersection = intersection;
+            }
+
+            if(outIntersectionNormal){
+                *outIntersectionNormal = normal;
+            }
+
+            if(outIntersectionDistance){
+                *outIntersectionDistance = float3::distance(ray.origin, intersection);;
+            }
+
+            return true;
+        }
+
+        return false;
+    }
 
     static bool IntersectsAABBs(ray& ray, const std::vector<aabb>& abs, float3* outIntersection, float3* outIntersectionNormal){
         float3 minInt = ray.origin;
@@ -191,6 +221,8 @@ public:
 
         return intersectsAny;
     }
+
+
 
 
 private:

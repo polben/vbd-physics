@@ -116,18 +116,8 @@ public:
 
     int onInteract(UserInput* input) override{
         
-        //gridInteraction->update(input);
+        gridInteraction->update(input);
 
-        if(input->isReleased("p")){
-            std::cout << " grid" << std::endl;
-        }
-
-        return 0;
-
-    }
-
-    int onInteract2D(UserInput* input) override {
-        
         if (input->rightMouseReleased &&
             !input->rightMouseMovedSincePressed)
         {
@@ -163,6 +153,7 @@ public:
         }
 
         return 0;
+
     }
 
 

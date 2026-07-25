@@ -8,18 +8,26 @@
 #include "editor_window.h"
 #include "fem/fem_data.h"
 #include "opengl_context.h"
+#include "selection_click_trough.h"
 #include "simulation_window.h"
 #include "base_widget.h"
 #include "camera.h"
 #include "graphics_data.h"
 #include "scalars_math.h"
 #include "transform.h"
+#include "transform_tracer.h"
 #include "user_input.h"
 #include "grid_widget.h"
 
+#include "widget_tracer.h"
 
 Editor::Editor(Application* app, EditorWindow* editorWindow) {
 
+    this->widgetTracer = std::make_unique<WidgetTracer>();
+    
+    this->transformSelectionLogic = std::make_unique<SelectionClickThrough>();
+    this->transformTracer = std::make_unique<TransformTracer>();
+    
     this->editorWindow = editorWindow;
     this->app = app;
     
@@ -35,38 +43,19 @@ GraphicsData Editor::getDrawData(UserInput* input){
     return editorRenderData;
 }
 
-void Editor::update2D(UserInput* input, Camera* camera){
-
-    /*
-    
-    
+void Editor::update(UserInput* input, Camera* camera, GraphicsData* debugData) {
     std::vector<BaseWidget*> selectedWidgets = selector.trace(input, transforms);
 
-
-    
-    */
-
-
-
-    
-    
-}
-
-void Editor::update(UserInput* input, Camera* camera) {
-
-    
-    std::vector<BaseWidget*> selectedWidgets = selector.trace(input, transforms);
+    Transform* selectedTransform = transformTracer->Select(
+        transforms, 
+        input, 
+        transformSelectionLogic, 
+        debugData);
  
     if(selectedWidgets[0] != nullptr){ // could trace agains multiple objects, but it only make sense to trace for one for now
 
         for (std::unique_ptr<Transform>& transform : transforms) {
             transform->input(input, selectedWidgets);
-        }
-    }
-
-    if(!selectedWidgets.empty()){ // could trace agains multiple objects, but it only make sense to trace for one for now
-        for (std::unique_ptr<Transform>& transform : transforms) {
-            transform->input2D(input, selectedWidgets);
         }
     }
 

@@ -42,7 +42,43 @@ public:
         rotation = rotationDelta * rotation;
     }
 
-    
+    aabb BoundAABB() const
+    {
+        const float3 halfSize = size * 0.5f;
+
+        const float3 localCorners[8] =
+        {
+            float3(-halfSize.x, -halfSize.y, -halfSize.z),
+            float3( halfSize.x, -halfSize.y, -halfSize.z),
+            float3(-halfSize.x,  halfSize.y, -halfSize.z),
+            float3( halfSize.x,  halfSize.y, -halfSize.z),
+
+            float3(-halfSize.x, -halfSize.y,  halfSize.z),
+            float3( halfSize.x, -halfSize.y,  halfSize.z),
+            float3(-halfSize.x,  halfSize.y,  halfSize.z),
+            float3( halfSize.x,  halfSize.y,  halfSize.z)
+        };
+
+        float3 worldCorner = position + rotation * localCorners[0];
+
+        float3 minPoint = worldCorner;
+        float3 maxPoint = worldCorner;
+
+        for (int i = 1; i < 8; ++i)
+        {
+            worldCorner = position + rotation * localCorners[i];
+
+            minPoint.x = std::min(minPoint.x, worldCorner.x);
+            minPoint.y = std::min(minPoint.y, worldCorner.y);
+            minPoint.z = std::min(minPoint.z, worldCorner.z);
+
+            maxPoint.x = std::max(maxPoint.x, worldCorner.x);
+            maxPoint.y = std::max(maxPoint.y, worldCorner.y);
+            maxPoint.z = std::max(maxPoint.z, worldCorner.z);
+        }
+
+        return aabb(minPoint, maxPoint);
+    }
 
 public: //getters
 

@@ -75,9 +75,6 @@ public:
     }
 
     int input(UserInput* input, std::vector<BaseWidget*> selectedWidgets) {
-
-
-
         for(std::unique_ptr<BaseWidget>& widget : this->getWidgets()){
             if(std::find(selectedWidgets.begin(), selectedWidgets.end(), widget.get()) != selectedWidgets.end()){
                 widget->interact(input);
@@ -87,15 +84,6 @@ public:
         return 0;
     }
 
-    int input2D(UserInput* input, std::vector<BaseWidget*> selectedWidgets){
-        for(std::unique_ptr<BaseWidget>& widget : this->getWidgets()){
-            if(std::find(selectedWidgets.begin(), selectedWidgets.end(), widget.get()) != selectedWidgets.end()){
-                widget->interact2D(input);
-            }
-        }
-
-        return 0;
-    }
 
     float3 getPosition(){
         return position;
@@ -136,6 +124,38 @@ public:
         }
 
         return result;
+    }
+
+    aabb BoundingAABB(){
+        std::vector<obb> widgetObbs = WidgetOBBs();
+
+        aabb transformBound = aabb::Inverted;
+
+        if(widgetObbs.empty()){
+            transformBound = aabb(getPosition() - float3::One / 2, getPosition() + float3::One / 2);
+        }else{
+            for(const obb& ob : widgetObbs){
+                transformBound.GrowToFit(ob.BoundAABB());
+            }
+        }
+
+        return transformBound;
+    }
+
+    std::vector<obb> WidgetOBBs(){
+        std::vector<obb> allObbs;
+
+        std::vector<std::unique_ptr<BaseWidget>>& transformWidgets = getWidgets();
+
+        for(std::unique_ptr<BaseWidget>& widget : transformWidgets){
+            std::vector<obb> widgetBounds = widget->onGetBoundingBoxes();
+                    
+            for(obb& widgetObb : widgetBounds){
+                allObbs.push_back(widgetObb);
+            }
+        }
+
+        return allObbs;
     }
 
 private:

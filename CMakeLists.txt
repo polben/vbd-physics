@@ -34,25 +34,35 @@ add_library(corelibs
     src/compute_backend/src/opengl_shader.cpp
     src/compute_backend/src/shader_parser.cpp
 
+    # data and algorithms
+    src/data/algorithms/src/algorithm_utils.cpp
+    src/data/algorithms/src/selection.cpp
+    src/data/algorithms/src/selection_distance.cpp
+    src/data/algorithms/src/selection_click_trough.cpp
+    
     # editor
     src/editor_backend/editor/src/editor.cpp
     src/editor_backend/editor/src/transform.cpp
-
-    # src/editor_backend/widget_data/src/.cpp
 
     src/editor_backend/widget_interaction/src/base_interaction.cpp
     src/editor_backend/widget_interaction/src/fem_interaction.cpp
     src/editor_backend/widget_interaction/src/grid_interaction.cpp
 
-    # src/editor_backend/widget_utils/src/.cpp
-
     src/editor_backend/widgets/src/base_widget.cpp
     src/editor_backend/widgets/src/fem_widget.cpp
     src/editor_backend/widgets/src/scale_widget.cpp
 
+    src/editor_backend/tracing/src/ray_utils.cpp
+    src/editor_backend/tracing/src/transform_tracer.cpp
+    src/editor_backend/tracing/src/widget_tracer.cpp
+
+    src/editor_backend/widget_data/src/grid_cell.cpp
+    src/editor_backend/widget_data/src/grid_data.cpp
+    src/editor_backend/widget_data/src/obb.cpp
 
     # windowing
     src/windowing/input/src/user_input.cpp
+
 
 
 
@@ -92,6 +102,14 @@ target_include_directories(corelibs PUBLIC
     src/editor_backend/widget_interaction/include
     src/editor_backend/widget_utils/include
     src/editor_backend/widgets/include
+    src/editor_backend/tracing/include
+
+
+    # data
+    src/data/math/include
+    src/data/include
+    src/data/algorithms/include
+
 
     # windowing
     src/windowing/include
@@ -100,8 +118,7 @@ target_include_directories(corelibs PUBLIC
     src/render_backend/base_renderer/include
     src/render_backend/camera/include
 
-    src/data/math/include
-    src/data/include
+    
 
     src/render_backend/shaders/debug/include
 

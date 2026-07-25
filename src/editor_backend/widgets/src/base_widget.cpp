@@ -20,6 +20,11 @@ Transform* BaseWidget::getParent() const {
 }
 
 int BaseWidget::interact(UserInput* input) {
+
+    if(!visible){
+        return 0;
+    }
+    
     // Store delta time from input so rendering can advance the animation.
     lastDeltaTime = input->deltaTime;
 
@@ -41,11 +46,6 @@ int BaseWidget::interact(UserInput* input) {
     }
 
     return onInteract(input);
-}
-
-int BaseWidget::interact2D(UserInput* input) {
-    
-    return onInteract2D(input);
 }
 
 GraphicsData BaseWidget::getRenderData(
