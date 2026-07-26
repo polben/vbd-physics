@@ -22,8 +22,7 @@ class Editor {
 public:
     Editor(Application* app, EditorWindow* editorWindow);
 
-    GraphicsData getDrawData(UserInput* input);
-    void update(UserInput* input, Camera* camera, GraphicsData* debugData = nullptr);
+    void update(UserInput* input, Camera* camera, GraphicsData* editorData, GraphicsData* debugData = nullptr);
 
     void castRay(ray r);
     
@@ -44,4 +43,6 @@ private:
     EditorWindow* editorWindow;
 
     Application* app;
+
+    
 };

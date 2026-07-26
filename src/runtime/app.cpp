@@ -10,6 +10,7 @@
 
 #include "editor_window.h"
 #include "opengl_context.h"
+#include "experimental_sim_window.h"
 
 
 Application::Application() {
@@ -49,8 +50,8 @@ void Application::run()
         return;
     }
 
-    auto* initialContext = AddContext<EditorWindow>(this);
-    //auto* initialContext = AddContext<ExperimentalWindow>(this);
+    auto tmp = AddContext<EditorWindow>(this);
+    //auto tmp = AddContext<ExperimentalWindow>(this);
     
     constexpr double targetFPS = 60.0;
     constexpr double targetFrameTime = 1.0 / targetFPS;

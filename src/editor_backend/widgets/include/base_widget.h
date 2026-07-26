@@ -10,7 +10,7 @@ class Transform;
 
 class BaseWidget {
 public:
-    explicit BaseWidget(Transform* transform);
+    explicit BaseWidget(Transform* transform, int precedence);
     virtual ~BaseWidget();
 
     // widget selector needs to access this
@@ -40,6 +40,10 @@ public:
         bool showBoundingBoxes,
         float deltaTime
     );
+
+    int GetPrecedence(){
+        return precedence;
+    }
 
 private:
     Transform* parentedTransform;
@@ -75,4 +79,6 @@ private:
     ) const;
 
     static float lerp(float a, float b, float t);
+
+    int precedence;
 };

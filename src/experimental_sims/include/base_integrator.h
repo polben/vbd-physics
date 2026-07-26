@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstddef>
 #include <iostream>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -46,7 +47,7 @@ public:
     bool addGroundForce = true;
     float smoothingWidth = 0.001f;
     bool drawPastTrajectories = false;
-    bool drawFutureTrajectories = true;
+    bool drawFutureTrajectories = false;
     bool manualStepping = false;
 
     explicit BaseIntegrator(
@@ -56,7 +57,7 @@ public:
     {
 
         //init_freefall();
-        init(int3(5, 5, 5),0.5f,float3(0.0f, 3.0f, 0.0f));
+        init(int3(7, 7, 7),0.5f,float3(0.0f, 2.3f, 0.0f));
 
     }
 
@@ -573,12 +574,38 @@ private:
 
 
     }
+
+
+
+    
+
+
     void init(
         const int3& dimensions,
         float spacing,
-        const float3& center
+        const float3& center,
+        bool axisEdges = true,
+        bool faceDiagonals = true,
+        bool bodyDiagonals = false
     )
     {
+        std::map<std::pair<int,int>, Spring> springMap;
+
+
+        auto addSpring = [&](const Spring& spring, int particleA, int particleB)
+        {
+            int a = std::min(particleA, particleB);
+            int b = std::max(particleA, particleB);
+
+            std::pair<int, int> edge{a, b};
+
+            auto it = springMap.find(edge);
+            if(it == springMap.end()){
+                springMap[edge] = spring;
+            }
+        };
+
+
         positions.clear();
         velocities.clear();
         springs.clear();
@@ -671,166 +698,184 @@ private:
             }
         }
 
-        for (
-            int z = 0;
-            z < dimensions.z;
-            ++z
-        ) {
-            for (
-                int y = 0;
-                y < dimensions.y;
-                ++y
-            ) {
-                for (
-                    int x = 0;
-                    x < dimensions.x;
-                    ++x
-                ) {
-                    const int particle =
-                        particleIndex(x, y, z);
+        constexpr float sqrt2 = 1.41421356237f;
+        constexpr float sqrt3 = 1.73205080757f;
 
-                    if (x + 1 < dimensions.x) {
-                        springs.push_back({
-                            particle,
-                            particleIndex(
-                                x + 1,
-                                y,
-                                z
-                            ),
-                            spacing
-                        });
+        for (int z = 0; z < dimensions.z; ++z)
+        {
+            for (int y = 0; y < dimensions.y; ++y)
+            {
+                for (int x = 0; x < dimensions.x; ++x)
+                {
+                    const int p = particleIndex(x, y, z);
+
+                    //
+                    // Axis edges
+                    //
+                    if (axisEdges)
+                    {
+                        if (x + 1 < dimensions.x)
+                        {
+                            Spring s({
+                                p,
+                                particleIndex(x + 1, y, z),
+                                spacing
+                            });
+                            addSpring(s, p, particleIndex(x + 1, y, z));
+                        }
+
+                        if (y + 1 < dimensions.y)
+                        {
+                            Spring s({
+                                p,
+                                particleIndex(x, y + 1, z),
+                                spacing
+                            });
+                            addSpring(s, p, particleIndex(x, y + 1, z));
+                        }
+
+                        if (z + 1 < dimensions.z)
+                        {
+                            Spring s({
+                                p,
+                                particleIndex(x, y, z + 1),
+                                spacing
+                            });
+                            addSpring(s, p, particleIndex(x, y, z + 1));
+                        }
                     }
 
-                    if (y + 1 < dimensions.y) {
-                        springs.push_back({
-                            particle,
-                            particleIndex(
-                                x,
-                                y + 1,
-                                z
-                            ),
-                            spacing
-                        });
+                    //
+                    // Face diagonals
+                    //
+                    if (faceDiagonals)
+                    {
+                        // XY
+                        if (x + 1 < dimensions.x &&
+                            y + 1 < dimensions.y)
+                        {
+                            Spring s({
+                                particleIndex(x, y, z),
+                                particleIndex(x + 1, y + 1, z),
+                                spacing * sqrt2
+                            });
+                            addSpring(s,
+                                particleIndex(x, y, z),
+                                particleIndex(x + 1, y + 1, z));
+
+                            Spring s2({
+                                particleIndex(x + 1, y, z),
+                                particleIndex(x, y + 1, z),
+                                spacing * sqrt2
+                            });
+                            addSpring(s2,
+                                particleIndex(x + 1, y, z),
+                                particleIndex(x, y + 1, z));
+                        }
+
+                        // XZ
+                        if (x + 1 < dimensions.x &&
+                            z + 1 < dimensions.z)
+                        {
+                            Spring s({
+                                particleIndex(x, y, z),
+                                particleIndex(x + 1, y, z + 1),
+                                spacing * sqrt2
+                            });
+                            addSpring(s,
+                                particleIndex(x, y, z),
+                                particleIndex(x + 1, y, z + 1));
+
+                            Spring s2({
+                                particleIndex(x + 1, y, z),
+                                particleIndex(x, y, z + 1),
+                                spacing * sqrt2
+                            });
+                            addSpring(s2,
+                                particleIndex(x + 1, y, z),
+                                particleIndex(x, y, z + 1));
+                        }
+
+                        // YZ
+                        if (y + 1 < dimensions.y &&
+                            z + 1 < dimensions.z)
+                        {
+                            Spring s({
+                                particleIndex(x, y, z),
+                                particleIndex(x, y + 1, z + 1),
+                                spacing * sqrt2
+                            });
+                            addSpring(s,
+                                particleIndex(x, y, z),
+                                particleIndex(x, y + 1, z + 1));
+
+                            Spring s2({
+                                particleIndex(x, y + 1, z),
+                                particleIndex(x, y, z + 1),
+                                spacing * sqrt2
+                            });
+                            addSpring(s2,
+                                particleIndex(x, y + 1, z),
+                                particleIndex(x, y, z + 1));
+                        }
                     }
 
-                    if (z + 1 < dimensions.z) {
-                        springs.push_back({
-                            particle,
-                            particleIndex(
-                                x,
-                                y,
-                                z + 1
-                            ),
-                            spacing
-                        });
-                    }
+                    //
+                    // Body diagonals
+                    //
+                    if (bodyDiagonals)
+                    {
+                        if (x + 1 < dimensions.x &&
+                            y + 1 < dimensions.y &&
+                            z + 1 < dimensions.z)
+                        {
+                            Spring s({
+                                particleIndex(x, y, z),
+                                particleIndex(x + 1, y + 1, z + 1),
+                                spacing * sqrt3
+                            });
+                            addSpring(s,
+                                particleIndex(x, y, z),
+                                particleIndex(x + 1, y + 1, z + 1));
 
-                    constexpr float sqrt2 =
-                        1.41421356237f;
+                            Spring s2({
+                                particleIndex(x + 1, y, z),
+                                particleIndex(x, y + 1, z + 1),
+                                spacing * sqrt3
+                            });
+                            addSpring(s2,
+                                particleIndex(x + 1, y, z),
+                                particleIndex(x, y + 1, z + 1));
 
-                    // XY diagonals.
-                    if (
-                        x + 1 < dimensions.x &&
-                        y + 1 < dimensions.y
-                    ) {
-                        springs.push_back({
-                            particleIndex(
-                                x,
-                                y,
-                                z
-                            ),
-                            particleIndex(
-                                x + 1,
-                                y + 1,
-                                z
-                            ),
-                            spacing * sqrt2
-                        });
+                            Spring s3({
+                                particleIndex(x, y + 1, z),
+                                particleIndex(x + 1, y, z + 1),
+                                spacing * sqrt3
+                            });
+                            addSpring(s3,
+                                particleIndex(x, y + 1, z),
+                                particleIndex(x + 1, y, z + 1));
 
-                        springs.push_back({
-                            particleIndex(
-                                x + 1,
-                                y,
-                                z
-                            ),
-                            particleIndex(
-                                x,
-                                y + 1,
-                                z
-                            ),
-                            spacing * sqrt2
-                        });
-                    }
-
-                    // XZ diagonals.
-                    if (
-                        x + 1 < dimensions.x &&
-                        z + 1 < dimensions.z
-                    ) {
-                        springs.push_back({
-                            particleIndex(
-                                x,
-                                y,
-                                z
-                            ),
-                            particleIndex(
-                                x + 1,
-                                y,
-                                z + 1
-                            ),
-                            spacing * sqrt2
-                        });
-
-                        springs.push_back({
-                            particleIndex(
-                                x + 1,
-                                y,
-                                z
-                            ),
-                            particleIndex(
-                                x,
-                                y,
-                                z + 1
-                            ),
-                            spacing * sqrt2
-                        });
-                    }
-
-                    // YZ diagonals.
-                    if (
-                        y + 1 < dimensions.y &&
-                        z + 1 < dimensions.z
-                    ) {
-                        springs.push_back({
-                            particleIndex(
-                                x,
-                                y,
-                                z
-                            ),
-                            particleIndex(
-                                x,
-                                y + 1,
-                                z + 1
-                            ),
-                            spacing * sqrt2
-                        });
-
-                        springs.push_back({
-                            particleIndex(
-                                x,
-                                y + 1,
-                                z
-                            ),
-                            particleIndex(
-                                x,
-                                y,
-                                z + 1
-                            ),
-                            spacing * sqrt2
-                        });
+                            Spring s4({
+                                particleIndex(x + 1, y + 1, z),
+                                particleIndex(x, y, z + 1),
+                                spacing * sqrt3
+                            });
+                            addSpring(s4,
+                                particleIndex(x + 1, y + 1, z),
+                                particleIndex(x, y, z + 1));
+                        }
                     }
                 }
             }
+        }
+
+
+        springs.clear();
+
+        for (const auto& [edgeKey, spring] : springMap)
+        {
+            springs.push_back(spring);
         }
     }
 };

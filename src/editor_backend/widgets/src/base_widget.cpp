@@ -4,8 +4,9 @@
 
 #include <algorithm>
 
-BaseWidget::BaseWidget(Transform* transform) {
+BaseWidget::BaseWidget(Transform* transform, int precedence) {
     parentedTransform = transform;
+    this->precedence = precedence;
 }
 
 BaseWidget::~BaseWidget() {

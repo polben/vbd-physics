@@ -29,21 +29,21 @@ protected:
             return;
         }
 
-        const std::vector<float3> accelerations =
+        std::vector<float3> forces =
             forceAtPositions(positions);
 
-        const std::vector<float3> jerks =
+        std::vector<float3> jerks =
             calculateJerk(
                 positions,
                 velocities,
                 numDiffEpsilon
             );
 
-        const std::vector<float3> snaps =
+        std::vector<float3> snaps =
             calculateSnap(
                 positions,
                 velocities,
-                accelerations,
+                forces,
                 numDiffEpsilon
             );
 
@@ -52,26 +52,39 @@ protected:
         const float dt4 = dt3 * dt;
 
         for (std::size_t i = 0; i < positions.size(); ++i) {
-            const float3 position = positions[i];
-            const float3 velocity = velocities[i];
-            const float3 acceleration = accelerations[i];
-            const float3 jerk = jerks[i];
-            const float3 snap = snaps[i];
 
+            
+            //Semi implicit style, but does not work, just as unstable
+            /*velocities[i] =
+                velocities[i]
+                + forces[i] * dt
+                + jerks[i]         * ((1.0f / 2.0f) * dt2)
+                + snaps[i]         * ((1.0f / 6.0f) * dt3)
+                ;
+
+            positions[i] += velocities[i] * dt;
+            */
+            
+
+            
+
+            
+            //STABLE TAYLOR
             positions[i] =
-                position
-                + velocity     * dt
-                + acceleration * (0.5f * dt2)
-                + jerk         * ((1.0f / 6.0f) * dt3)
-                + snap         * ((1.0f / 24.0f) * dt4)
+                positions[i]
+                + velocities[i]     * dt
+                + forces[i] * (0.5f * dt2)
+                + jerks[i]         * ((1.0f / 6.0f) * dt3)
+                + snaps[i]         * ((1.0f / 24.0f) * dt4)
                 ;
 
             velocities[i] =
-                velocity
-                + acceleration * dt
-                + jerk         * (0.5f * dt2)
-                + snap         * ((1.0f / 6.0f) * dt3)
+                velocities[i]
+                + forces[i] * dt
+                + jerks[i]         * (0.5f * dt2)
+                + snaps[i]         * ((1.0f / 6.0f) * dt3)
                 ;
+            
         }
     }
 

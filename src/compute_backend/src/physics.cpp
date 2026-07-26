@@ -295,7 +295,7 @@ bool Physics::progress(float progressDelta, int subSteps, aabb& bounds)
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
 
         // 2. Particle-particle collision updates velocity.
-        collisionVelocityOverlap->dispatch(
+        /*collisionVelocityOverlap->dispatch(
             totalParticleCount,
             {
                 {"particleCount", totalParticleCount},
@@ -303,7 +303,7 @@ bool Physics::progress(float progressDelta, int subSteps, aabb& bounds)
                 {"subSteps", subSteps},
                 {"eps", 0.000001f}
             }
-        );
+        );*/
 
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
 

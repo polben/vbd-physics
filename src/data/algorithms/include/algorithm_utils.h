@@ -26,8 +26,8 @@ namespace AlgorithmUtils
         }
     }
 
-    template<typename Key, typename... Ts>
-    void Sort(std::vector<Key>& keys, std::vector<Ts>&... values)
+    template<typename Key, typename Compare, typename... Ts>
+    void Sort(std::vector<Key>& keys, Compare comparator, std::vector<Ts>&... values)
     {
         const std::size_t size = keys.size();
 
@@ -36,13 +36,10 @@ namespace AlgorithmUtils
         std::vector<std::size_t> indices(size);
         std::iota(indices.begin(), indices.end(), 0);
 
-        std::sort(indices.begin(), indices.end(),
-            [&](std::size_t a, std::size_t b)
-            {
-                return keys[a] < keys[b];
-            });
+        std::sort(indices.begin(), indices.end(), comparator);
 
         Detail::ApplyPermutation(keys, indices);
         (Detail::ApplyPermutation(values, indices), ...);
     }
+
 }

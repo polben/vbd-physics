@@ -14,8 +14,8 @@
 
 class RotateWidget : public BaseWidget {
 public:
-    explicit RotateWidget(Transform* parent, int axisNumber)
-        : BaseWidget(parent)
+    explicit RotateWidget(Transform* parent, int axisNumber, int precedence)
+        : BaseWidget(parent, precedence)
     {
         parentedTransform = parent;
 

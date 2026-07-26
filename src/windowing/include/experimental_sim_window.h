@@ -31,6 +31,7 @@ class ExperimentalWindow : public Window {
 
 public:
     bool showPathHistory = true;
+    float simSpeed = 0.3;
 
     ExperimentalWindow(
         Application* app,
@@ -56,10 +57,11 @@ public:
         );
 
         IntegrationSettings welldone(
-            0.001,
-            100000
+            0.01,
+            1000
         );
-        welldone.groundStiffness = 100000;
+        welldone.groundStiffness = welldone.springStiffness;
+
         
         // 1000 substepped verlet and semi implicit gives the same path
 
@@ -67,13 +69,25 @@ public:
         //integrators.push_back(std::make_unique<VelocityVerlet<1000>>(rare));
         
 
-        //integrators.push_back(std::make_unique<ExplicitEuler<1000>>(rare));
-        //integrators.push_back(std::make_unique<TaylorIntegrator>(rare));
+        // any better to use derivatives?
+        /*
+        integrators.push_back(std::make_unique<TaylorIntegrator>(welldone));
+        integrators.push_back(std::make_unique<SubsteppedSemiImplicitEuler<1>>(welldone));
+        */
+
         //integrators.push_back(std::make_unique<PathIntegrator>(rare));
-        //integrators.push_back(std::make_unique<DualIntegrator<5>>(rare)); // 2 = taylor
+        //integrators.push_back(std::make_unique<DualIntegrator<1>>(welldone)); // 2 = taylor
         //integrators.push_back(std::make_unique<PredictorIntegrator<5>>(rare)); // 2 = taylor
-        //integrators.push_back(std::make_unique<ImplicitIntegrator>(rare)); // 2 = taylor
-        integrators.push_back(std::make_unique<SubsteppedSemiImplicitEuler<2>>(welldone)); // jesus, holds up, beats everything i did here
+
+
+        //integrators.push_back(std::make_unique<PBDIntegrator<2>>(welldone)); // 2 = taylor
+        
+        
+        // how weird that these two behave almost identical, with different number of substeps
+        
+        integrators.push_back(std::make_unique<SubsteppedSemiImplicitEuler<20>>(welldone));
+        integrators.push_back(std::make_unique<SubsteppedSemiImplicitEuler<1>>(welldone));
+        
 
 
         
@@ -88,7 +102,7 @@ protected:
     {
 
         for(std::unique_ptr<BaseIntegrator>& integrator : integrators){
-            integrator->step(deltaTime, getInput());
+            integrator->step(deltaTime * simSpeed, getInput());
         }
 
 

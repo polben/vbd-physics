@@ -15,8 +15,8 @@
 
 class AxisWidget : public BaseWidget {
 public:
-    explicit AxisWidget(Transform* parent, int axisNumber)
-        : BaseWidget(parent)
+    explicit AxisWidget(Transform* parent, int axisNumber, int precedence)
+        : BaseWidget(parent, precedence)
     {
         parentedTransform = parent;
 

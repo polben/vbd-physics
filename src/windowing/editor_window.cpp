@@ -13,12 +13,7 @@ int EditorWindow::onUpdate(float deltaTime)
     UserInput* currentInput = getInput();
     
     GraphicsData debugData;
-    editor.update(currentInput, getCamera(), &debugData);
-
-    GraphicsData editorGraphicsData = editor.getDrawData(currentInput);
-
-    lineRenderer.loadGraphicsData(editorGraphicsData);
-    circleRenderer.loadGraphicsData(editorGraphicsData);
+    editor.update(currentInput, getCamera(),&debugData, &debugData);
 
     lineRenderer.loadGraphicsData(debugData);
     circleRenderer.loadGraphicsData(debugData);

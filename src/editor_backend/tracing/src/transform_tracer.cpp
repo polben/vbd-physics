@@ -56,7 +56,7 @@ SelectionData TransformTracer::IntersectTransforms(std::vector<std::unique_ptr<T
 
         }
 
-        if(true && debugData){
+        if(false && debugData){
             debugData->Add(
                 Graphics::Box(
                     aabb(

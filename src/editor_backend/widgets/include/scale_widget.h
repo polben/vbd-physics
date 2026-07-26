@@ -6,7 +6,7 @@
 class ScaleWidget : public BaseWidget{
 
 public:
-    ScaleWidget(Transform* transform, int axisNumber, FemData* initialData = nullptr);
+    ScaleWidget(Transform* transform, int axisNumber, int precedence, FemData* initialData = nullptr);
     ~ScaleWidget();
     
 

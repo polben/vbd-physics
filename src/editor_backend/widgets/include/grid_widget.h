@@ -99,8 +99,8 @@ class GridWidget : public BaseWidget{
 
 
 public:
-    explicit GridWidget(Transform* parent)
-        : BaseWidget(parent), parent(parent)
+    explicit GridWidget(Transform* parent, int precedence)
+        : BaseWidget(parent, precedence), parent(parent)
     {
         std::cout << "Grid widget added" << std::endl;
         gridInteraction = std::make_unique<GridInteraction>(this);
@@ -139,7 +139,7 @@ public:
                 
                 std::cout << "bake" << std::endl;
                 FemData data = gridData.getFem(getParent(), GridConnectionMode::FaceDiagonal);
-                getParent()->addWidget<FemWidget>(&data);
+                getParent()->addWidget<FemWidget>(0, &data);
                 getParent()->RemoveWidget(this);
                 
             }

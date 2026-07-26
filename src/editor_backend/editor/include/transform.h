@@ -2,6 +2,7 @@
 
 #include "graphics_data.h"
 #include "scalars_math.h"
+#include <map>
 #include <memory>
 #include <vector>
 #include "user_input.h"
@@ -9,6 +10,7 @@
 #include "base_widget.h"
 
 #include <algorithm>
+#include <iostream>
 
 class Transform {
 public:
@@ -19,14 +21,84 @@ public:
 
     template <typename T, typename... Args>
     BaseWidget* addWidget(Args&&... args) {
-        std::unique_ptr<BaseWidget> widget = std::make_unique<T>(this, std::forward<Args>(args)...);
-        widgets.push_back(std::move(widget));
-        return widgets.back().get();
+        widgets.push_back(std::make_unique<T>(this, std::forward<Args>(args)...));
+
+        std::unique_ptr<BaseWidget>& createdWidget = widgets.back();
+
+        int widgetPrecedence = createdWidget->GetPrecedence();
+
+        if(precedenceGroups.find(widgetPrecedence) == precedenceGroups.end()){
+            precedenceGroups.emplace(widgetPrecedence, std::vector<BaseWidget*>());
+            precedenceGroups[widgetPrecedence].push_back(createdWidget.get());
+        }else{
+            precedenceGroups[widgetPrecedence].push_back(createdWidget.get());
+        }
+
+        return createdWidget.get();
     }
 
 
     void RemoveWidget(BaseWidget* widget){
         widgetsToRemove.push_back(widget);
+    }
+
+    void RemovePendingWidgets(){
+        for (BaseWidget* target : widgetsToRemove)
+        {
+            const auto it = std::find_if(
+                widgets.begin(),
+                widgets.end(),
+                [target](const std::unique_ptr<BaseWidget>& widget)
+                {
+                    return widget.get() == target;
+                }
+            );
+
+            if (it == widgets.end())
+            {
+                std::cerr
+                    << "Widget marked for removal was not found: "
+                    << static_cast<void*>(target)
+                    << '\n';
+
+                continue;
+            }
+
+
+            // remove from precedence
+            int widgetPrecedence = target->GetPrecedence();
+
+            auto groupIt = precedenceGroups.find(widgetPrecedence);
+
+            if(groupIt != precedenceGroups.end()){
+
+                
+                std::vector<BaseWidget*>& group = groupIt->second;
+
+                if(group.empty()){
+                    std::cerr << "no precedence groups such as this widget" << std::endl;
+                    continue;
+                }
+
+                auto it = std::find(group.begin(), group.end(), target);
+                if (it != group.end())
+                {
+                    group.erase(it);
+                }else{
+                    std::cerr << "widget not found in its precedence group" << std::endl;
+                }
+
+                
+            }else{
+                std::cerr << "precedence group of widget not found" << std::endl;
+                continue;
+            }
+
+            widgets.erase(it);
+
+        }
+
+        widgetsToRemove.clear();
     }
 
     Transform* getParent() const {
@@ -62,12 +134,14 @@ public:
     }
 
 
-    GraphicsData drawWidgets( UserInput* input, bool showBoundingBoxes = true){
+    GraphicsData drawWidgets( UserInput* input, int precedence, bool showBoundingBoxes = false){
 
         GraphicsData drawData;
 
         for(int i = widgets.size() - 1; i >= 0; i--){
-            drawData.Add(widgets[i]->getRenderData(showBoundingBoxes, input->deltaTime));
+            if(widgets[i]->GetPrecedence() == precedence){
+                drawData.Add(widgets[i]->getRenderData(showBoundingBoxes, input->deltaTime));
+            }
 
         }
 
@@ -158,16 +232,38 @@ public:
         return allObbs;
     }
 
+    void SetPrecedence(int newPrecedence, int* oldPrecedence = nullptr){
+        if(oldPrecedence){
+            *oldPrecedence = currentPrecedence;
+        }
+
+        currentPrecedence = newPrecedence;
+    }
+
+    int GetPrecedence(){
+        return currentPrecedence;
+    }
+
+    int GetMaxPrecedence(){
+        int maxPrecedence = 0;
+        for(auto [precedence, widgets] : precedenceGroups){
+            maxPrecedence = std::max(maxPrecedence, precedence);
+        }
+
+        return maxPrecedence;
+    }
+
 private:
     Transform* parent = nullptr;
     std::vector<Transform*> children;
     std::vector<std::unique_ptr<BaseWidget>> widgets;
     std::vector<BaseWidget*> widgetsToRemove;
-    
+    std::map<int, std::vector<BaseWidget*>> precedenceGroups;
 
 protected:
     float3 position;
     quaternion rotation;
     float3 scale;
     bool traceSelected;
+    int currentPrecedence = 0;
 };

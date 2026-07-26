@@ -33,62 +33,71 @@ Editor::Editor(Application* app, EditorWindow* editorWindow) {
     
 }
 
-GraphicsData Editor::getDrawData(UserInput* input){
-    GraphicsData editorRenderData;
 
-    for (const std::unique_ptr<Transform>& transform : transforms) {
-        editorRenderData.Add(transform->drawWidgets(input, this->showWidgetBoundingBoxes));
-    }
-
-    return editorRenderData;
-}
-
-void Editor::update(UserInput* input, Camera* camera, GraphicsData* debugData) {
-    std::vector<BaseWidget*> selectedWidgets = selector.trace(input, transforms);
+void Editor::update(UserInput* input, Camera* camera, GraphicsData* editorData, GraphicsData* debugData) {
+    
+    
 
     Transform* selectedTransform = transformTracer->Select(
         transforms, 
         input, 
         transformSelectionLogic, 
         debugData);
- 
-    if(selectedWidgets[0] != nullptr){ // could trace agains multiple objects, but it only make sense to trace for one for now
 
-        for (std::unique_ptr<Transform>& transform : transforms) {
-            transform->input(input, selectedWidgets);
+    
+
+    if(selectedTransform){
+        int oldPrecedence = selectedTransform->GetPrecedence();
+        int maxPrecedence = selectedTransform->GetMaxPrecedence();
+
+        int newPrecedence = oldPrecedence;
+
+        if(input->scrolledUp && selectedTransform){
+            newPrecedence += 1;
+
+        }
+
+        if(input->scrolledDown && selectedTransform){
+            newPrecedence -= 1;
+        }
+
+        if(newPrecedence < 0){
+            newPrecedence = maxPrecedence - 1;
+        }
+
+        if(newPrecedence > maxPrecedence){
+            newPrecedence = 0;
+        }
+
+        selectedTransform->SetPrecedence(newPrecedence);
+        
+        std::cout << selectedTransform->GetPrecedence() << std::endl;
+    }
+
+    if(selectedTransform != nullptr){
+
+
+
+        std::vector<BaseWidget*> selectedWidgets;
+
+        for(std::unique_ptr<BaseWidget>& widget : selectedTransform->getWidgets() ){
+            if(widget->GetPrecedence() == selectedTransform->GetPrecedence()){
+                selectedWidgets.push_back(widget.get());
+            }
+        }
+
+        
+        if(!selectedWidgets.empty()){
+
+            for (std::unique_ptr<Transform>& transform : transforms) {
+                transform->input(input, selectedWidgets);
+            }
         }
     }
 
     for (std::unique_ptr<Transform>& transform : transforms)
     {
-        auto& widgetsToRemove = transform->getWidgetsToRemove();
-        auto& transformWidgets = transform->getWidgets();
-
-        for (BaseWidget* target : widgetsToRemove)
-        {
-            const auto it = std::find_if(
-                transformWidgets.begin(),
-                transformWidgets.end(),
-                [target](const std::unique_ptr<BaseWidget>& widget)
-                {
-                    return widget.get() == target;
-                }
-            );
-
-            if (it == transformWidgets.end())
-            {
-                std::cerr
-                    << "Widget marked for removal was not found: "
-                    << static_cast<void*>(target)
-                    << '\n';
-
-                continue;
-            }
-
-            transformWidgets.erase(it);
-        }
-
-        widgetsToRemove.clear();
+        transform->RemovePendingWidgets();
     }
 
     if (input->isReleased("e")) {
@@ -116,6 +125,12 @@ void Editor::update(UserInput* input, Camera* camera, GraphicsData* debugData) {
         AddTransform(float3::Zero);
     }
 
+    if(editorData){
+        for (const std::unique_ptr<Transform>& transform : transforms) {
+            
+            editorData->Add(transform->drawWidgets(input, transform->GetPrecedence(), this->showWidgetBoundingBoxes));
+        }
+    }
 
 }
 
@@ -123,7 +138,7 @@ Transform* Editor::AddTransform(float3 position){
     auto transform = std::make_unique<Transform>();
     transform->setPosition(position);
 
-    transform->addWidget<GridWidget>();
+    transform->addWidget<GridWidget>(2);
 
     transforms.push_back(std::move(transform));    
 

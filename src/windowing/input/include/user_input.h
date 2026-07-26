@@ -36,6 +36,9 @@ public:
     bool rightMouseMovedSincePressed = false;
     bool leftMouseMovedSincePressed = false;
 
+    bool scrolledUp = false;
+    bool scrolledDown = false;
+    
     float3 rawMousePosition = float3(0);
     float3 mousePosition = float3(0);
     float3 mouseDelta = float3(0);

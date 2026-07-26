@@ -107,6 +107,9 @@ void UserInput::update(float deltaTime)
     mouseDelta = rawMousePosition - previousRawMousePosition;
     previousRawMousePosition = rawMousePosition;
 
+    scrolledUp = scrollingY && scrollDeltaY > 0;
+    scrolledDown = scrollingY && scrollDeltaY < 0;
+    
     if(rightMousePressed){
         rightMouseMovedSincePressed = false;
         lastRightPress = rawMousePosition;

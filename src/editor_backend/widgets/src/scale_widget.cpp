@@ -6,7 +6,7 @@
 
 #include "transform.h"
 
-ScaleWidget::ScaleWidget(Transform* transform, int axisNumber, FemData* initialData) : BaseWidget(transform){
+ScaleWidget::ScaleWidget(Transform* transform, int axisNumber, int precedence, FemData* initialData) : BaseWidget(transform, precedence){
 
 
 

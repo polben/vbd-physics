@@ -16,7 +16,7 @@ class FemWidget : public BaseWidget{
 
 
 public:
-    FemWidget(Transform* transform, FemData* initialData = nullptr);
+    FemWidget(Transform* transform, int precedence, FemData* initialData = nullptr);
     // ~FemWidget() = default;, wont compile
     ~FemWidget();
     

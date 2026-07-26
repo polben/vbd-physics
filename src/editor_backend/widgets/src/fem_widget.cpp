@@ -14,8 +14,8 @@
 
 FemWidget::~FemWidget() = default;
 
-FemWidget::FemWidget(Transform* transform, FemData* initialData)
-    : BaseWidget(transform)
+FemWidget::FemWidget(Transform* transform, int precedence, FemData* initialData)
+    : BaseWidget(transform, precedence)
 {
     if(initialData != nullptr){
         SetData(*initialData);

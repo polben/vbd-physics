@@ -8,6 +8,9 @@
 Transform* SelectionDistance::Select(SelectionData& selectionData, UserInput* userInput) {
 
     AlgorithmUtils::Sort(selectionData.intersectionDistances, 
+        [&](int a, int b){
+            return selectionData.intersectionDistances[a] < selectionData.intersectionDistances[b];
+        },
         selectionData.intersectionNormals,
         selectionData.intersectionPoints,
         selectionData.intersectedTransforms

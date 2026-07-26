@@ -18,7 +18,7 @@ class GridData{
 public:
     GridData(){
         float initialGridSize = 1.0f;
-        int initialResolution = 5;
+        int initialResolution = 10;
 
         gridSize = float3::One;
 
