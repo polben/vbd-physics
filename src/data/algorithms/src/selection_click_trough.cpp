@@ -2,17 +2,17 @@
 
 #include "algorithm_utils.h"
 #include "selection.h"
-#include "transform.h"
+#include "tracable.h"
 #include "user_input.h"
 #include <algorithm>
 #include <vector>
 
 
-Transform* SelectionClickThrough::Select(SelectionData& selectionData, UserInput* userInput) {
+Tracable* SelectionClickThrough::Select(SelectionData& selectionData, UserInput* userInput) {
 
 
-    if(userInput->leftMouseReleased){
-        if(selectionData.intersectedTransforms.empty()){
+    if(userInput->leftMouseReleased && userInput->isDown("left_ctrl")){
+        if(selectionData.intersectedTracables.empty()){
             lastSelected = nullptr;
             return nullptr;
         }
@@ -26,27 +26,33 @@ Transform* SelectionClickThrough::Select(SelectionData& selectionData, UserInput
                 float3 intersectionA = selectionData.intersectionPoints[a];
                 float3 intersectionB = selectionData.intersectionPoints[b];
 
-                float distanceToTransformA = float3::distance(intersectionA, selectionData.intersectedTransforms[a]->getPosition());
-                float distanceToTransformB = float3::distance(intersectionB, selectionData.intersectedTransforms[b]->getPosition());
+                aabb tracableBoundA = selectionData.intersectedTracables[a]->TotalAABB();
+                aabb tracableBoundB = selectionData.intersectedTracables[b]->TotalAABB();
+
+                float3 traceACenter = (tracableBoundA.min + tracableBoundA.max) / 2.0;
+                float3 traceBCenter = (tracableBoundB.min + tracableBoundB.max) / 2.0;
+
+                float distanceToTransformA = float3::distance(intersectionA, traceACenter);
+                float distanceToTransformB = float3::distance(intersectionB, traceBCenter);
                 
                 return distanceToTransformA < distanceToTransformB;
             },
             selectionData.intersectionNormals,
             selectionData.intersectionPoints,
-            selectionData.intersectedTransforms
+            selectionData.intersectedTracables
         );
 
-        auto it = std::find(selectionData.intersectedTransforms.begin(), selectionData.intersectedTransforms.end(), lastSelected);
+        auto it = std::find(selectionData.intersectedTracables.begin(), selectionData.intersectedTracables.end(), lastSelected);
 
-        if(it != selectionData.intersectedTransforms.end()){
+        if(it != selectionData.intersectedTracables.end()){
             it++;
-            if(it == selectionData.intersectedTransforms.end()){
-                it = selectionData.intersectedTransforms.begin();
+            if(it == selectionData.intersectedTracables.end()){
+                it = selectionData.intersectedTracables.begin();
             }
 
             lastSelected = *it;
         }else{
-            lastSelected = selectionData.intersectedTransforms.front();
+            lastSelected = selectionData.intersectedTracables.front();
         }
     }
 

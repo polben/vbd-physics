@@ -30,6 +30,7 @@ public:
     FemData GetPhysicsData() override{
         return FemData();
     }
+
     
     int onInteract(UserInput* input) override {
         if (!parentOk()) {
@@ -67,7 +68,7 @@ public:
     }
 
 
-    std::vector<obb> onGetBoundingBoxes() override {
+    std::vector<obb> GetOBBs() final override {
         if (!parentOk()) {
             return {};
         }
@@ -104,7 +105,7 @@ public:
         GraphicsData data;
 
         if (showBoundingBoxes) {
-            std::vector<obb> bounds = onGetBoundingBoxes();
+            std::vector<obb> bounds = GetOBBs();
 
             for (obb& bound : bounds) {
                 data.Add(

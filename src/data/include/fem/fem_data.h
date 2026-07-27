@@ -279,4 +279,193 @@ public:
 
         return result;
     }
+
+    static FemData TestEllipsoid(
+        float3 center,
+        int sizeX = 9,
+        int sizeY = 7,
+        int sizeZ = 9,
+        float particleRadius = 0.1f)
+    {
+        const float spacing = particleRadius * 2.0f;
+
+        std::vector<float3> positions;
+        std::vector<particleinfo> infos;
+        std::vector<distanceconstraint> distances;
+
+        // Maps each grid location to a particle index.
+        // -1 means that the grid location lies outside the ellipsoid.
+        std::vector<int> particleIndices(
+            sizeX * sizeY * sizeZ,
+            -1);
+
+        auto GridIndex = [&](int x, int y, int z)
+        {
+            return x + y * sizeX + z * sizeX * sizeY;
+        };
+
+        const float halfX = std::max((sizeX - 1) * 0.5f, 0.5f);
+        const float halfY = std::max((sizeY - 1) * 0.5f, 0.5f);
+        const float halfZ = std::max((sizeZ - 1) * 0.5f, 0.5f);
+
+        // Create particles inside an ellipsoid.
+        for (int z = 0; z < sizeZ; ++z)
+        {
+            for (int y = 0; y < sizeY; ++y)
+            {
+                for (int x = 0; x < sizeX; ++x)
+                {
+                    const float normalizedX = (float(x) - halfX) / halfX;
+                    const float normalizedY = (float(y) - halfY) / halfY;
+                    const float normalizedZ = (float(z) - halfZ) / halfZ;
+
+                    const float ellipsoidDistance =
+                        normalizedX * normalizedX +
+                        normalizedY * normalizedY +
+                        normalizedZ * normalizedZ;
+
+                    if (ellipsoidDistance > 1.0f)
+                        continue;
+
+                    const float3 localPosition(
+                        (float(x) - halfX) * spacing,
+                        (float(y) - halfY) * spacing,
+                        (float(z) - halfZ) * spacing);
+
+                    const float3 position = center + localPosition;
+                    const int particleIndex =
+                        static_cast<int>(positions.size());
+
+                    particleIndices[GridIndex(x, y, z)] = particleIndex;
+                    positions.push_back(position);
+
+                    particleinfo info;
+                    info.SetRadius(particleRadius);
+                    info.SetMass(1.0f);
+                    info.SetBodyIndex(0);
+                    info.locality = localPosition;
+                    info.SetDynamic(true);
+                    info.SetVisible(true);
+
+                    // Particles near the ellipsoid boundary are considered surface
+                    // particles.
+                    info.SetSurface(ellipsoidDistance >= 0.60f);
+                    info.SetSelected(false);
+
+                    infos.push_back(info);
+                }
+            }
+        }
+
+        auto IsInsideGrid = [&](int x, int y, int z)
+        {
+            return
+                x >= 0 && x < sizeX &&
+                y >= 0 && y < sizeY &&
+                z >= 0 && z < sizeZ;
+        };
+
+        auto AddConstraint = [&](int particleA, int particleB)
+        {
+            if (particleA < 0 || particleB < 0 || particleA == particleB)
+                return;
+
+            distances.emplace_back(
+                particleA,
+                particleB,
+                float3::distance(
+                    positions[particleA],
+                    positions[particleB]));
+        };
+
+        // Only use one direction from each opposite pair. This avoids creating
+        // most duplicate constraints before the final deduplication pass.
+        constexpr int neighborOffsets[][3] =
+        {
+            // Axis-aligned neighbors
+            { 1,  0,  0},
+            { 0,  1,  0},
+            { 0,  0,  1},
+
+            // Face diagonals
+            { 1,  1,  0},
+            { 1, -1,  0},
+            { 1,  0,  1},
+            { 1,  0, -1},
+            { 0,  1,  1},
+            { 0,  1, -1},
+
+            // Body diagonals
+            { 1,  1,  1},
+            { 1,  1, -1},
+            { 1, -1,  1},
+            { 1, -1, -1}
+        };
+
+        for (int z = 0; z < sizeZ; ++z)
+        {
+            for (int y = 0; y < sizeY; ++y)
+            {
+                for (int x = 0; x < sizeX; ++x)
+                {
+                    const int particleA =
+                        particleIndices[GridIndex(x, y, z)];
+
+                    if (particleA < 0)
+                        continue;
+
+                    for (const auto& offset : neighborOffsets)
+                    {
+                        const int neighborX = x + offset[0];
+                        const int neighborY = y + offset[1];
+                        const int neighborZ = z + offset[2];
+
+                        if (!IsInsideGrid(neighborX, neighborY, neighborZ))
+                            continue;
+
+                        const int particleB = particleIndices[
+                            GridIndex(neighborX, neighborY, neighborZ)];
+
+                        AddConstraint(particleA, particleB);
+                    }
+                }
+            }
+        }
+
+        // Normalize index order and remove any remaining duplicates.
+        for (distanceconstraint& constraint : distances)
+            constraint = distanceconstraint::Uniquefy(constraint);
+
+        std::sort(
+            distances.begin(),
+            distances.end(),
+            [](const distanceconstraint& a, const distanceconstraint& b)
+            {
+                if (a.indexA != b.indexA)
+                    return a.indexA < b.indexA;
+
+                return a.indexB < b.indexB;
+            });
+
+        distances.erase(
+            std::unique(
+                distances.begin(),
+                distances.end(),
+                [](const distanceconstraint& a, const distanceconstraint& b)
+                {
+                    return
+                        a.indexA == b.indexA &&
+                        a.indexB == b.indexB;
+                }),
+            distances.end());
+
+        FemData result;
+        result.SetData(
+            positions,
+            infos,
+            distances,
+            {});
+
+        return result;
+    }
 };

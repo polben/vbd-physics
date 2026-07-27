@@ -16,7 +16,7 @@ public:
 
     float3 getColor() override
     {
-        return Colors::Blue;
+        return Colors::Red;
     }
 
 protected:
@@ -113,7 +113,7 @@ protected:
             if (weights[i] > 0.0f)
             {
                 positions[i] +=
-                    corrections[i] / weights[i] * 5.34567;
+                    corrections[i] / 4; // / weights[i]; //* 3.4;
             }
         }
     }

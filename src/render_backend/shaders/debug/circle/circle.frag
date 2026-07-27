@@ -7,27 +7,31 @@ out vec4 frag_color;
 
 void main()
 {
-    float distanceFromCenter =
-        length(v_quad_uv);
+    float distanceFromCenter = length(v_quad_uv);
 
-    /*
-        Discard outside the quad's inscribed circle.
-    */
     if (distanceFromCenter > 1.0)
     {
         discard;
     }
 
+    float ringThickness = 0.01;
+
     /*
-        Thin ring.
-        Decrease this for thinner circles.
+        One screen pixel expressed in the circle's UV space.
+        This grows automatically when the circle is small.
     */
-    float ringThickness = 0.08;
+    // magic
+    float pixelWidth = fwidth(distanceFromCenter);
 
-    float edgeDistance =
-        abs(distanceFromCenter - 1.0);
+    /*
+        Preserve the requested thickness, but never let the ring
+        become thinner than roughly one screen pixel.
+    */
+    float visibleThickness = max(ringThickness, pixelWidth);
 
-    if (edgeDistance > ringThickness)
+    float edgeDistance = abs(distanceFromCenter - 1.0);
+
+    if (edgeDistance > visibleThickness)
     {
         discard;
     }

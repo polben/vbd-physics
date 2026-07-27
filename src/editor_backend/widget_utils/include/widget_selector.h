@@ -275,7 +275,7 @@ private:
         UserInput* input,
         float& closestDistance
     ) {
-        std::vector<obb> widgetBounds = widget->onGetBoundingBoxes();
+        std::vector<obb> widgetBounds = widget->GetOBBs();
 
         bool hitAnything = false;
         closestDistance = std::numeric_limits<float>::max();

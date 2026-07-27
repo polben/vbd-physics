@@ -63,7 +63,7 @@ private:
             return;
         }
 
-        const std::vector<float3> forces =
+        std::vector<float3> forces =
             forceAtPositions(positions);
 
         if (forces.size() != count) {

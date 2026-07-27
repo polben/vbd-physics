@@ -5,7 +5,7 @@
 #include "user_input.h"
 
 
-Transform* SelectionDistance::Select(SelectionData& selectionData, UserInput* userInput) {
+Tracable* SelectionDistance::Select(SelectionData& selectionData, UserInput* userInput) {
 
     AlgorithmUtils::Sort(selectionData.intersectionDistances, 
         [&](int a, int b){
@@ -13,12 +13,12 @@ Transform* SelectionDistance::Select(SelectionData& selectionData, UserInput* us
         },
         selectionData.intersectionNormals,
         selectionData.intersectionPoints,
-        selectionData.intersectedTransforms
+        selectionData.intersectedTracables
     );
 
-    if(selectionData.intersectedTransforms.empty()){
+    if(selectionData.intersectedTracables.empty()){
         return nullptr;
     }
 
-    return selectionData.intersectedTransforms.front();
+    return selectionData.intersectedTracables.front();
 };

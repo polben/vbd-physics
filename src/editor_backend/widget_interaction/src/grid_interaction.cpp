@@ -16,7 +16,7 @@ void GridInteraction::update(UserInput* input) {
 
     bool intersectsGrid = RayUtils::IntersectsOBBs(
         input->mouseRay, 
-        gridWidget->onGetBoundingBoxes(), 
+        gridWidget->GetOBBs(), 
         &intersectionPoint,
         &intersectionNormal,
         &localNormal

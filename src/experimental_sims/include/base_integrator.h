@@ -57,7 +57,7 @@ public:
     {
 
         //init_freefall();
-        init(int3(7, 7, 7),0.5f,float3(0.0f, 2.3f, 0.0f));
+        init(int3(7, 7, 7),0.5f,float3(0.0f, 3, 0.0f));
 
     }
 

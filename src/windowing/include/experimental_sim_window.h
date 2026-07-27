@@ -58,7 +58,7 @@ public:
 
         IntegrationSettings welldone(
             0.01,
-            1000
+            100000
         );
         welldone.groundStiffness = welldone.springStiffness;
 
@@ -79,14 +79,14 @@ public:
         //integrators.push_back(std::make_unique<DualIntegrator<1>>(welldone)); // 2 = taylor
         //integrators.push_back(std::make_unique<PredictorIntegrator<5>>(rare)); // 2 = taylor
 
+        //integrators.push_back(std::make_unique<PBDIntegrator<1>>(welldone)); // 2 = taylor
 
-        //integrators.push_back(std::make_unique<PBDIntegrator<2>>(welldone)); // 2 = taylor
         
         
         // how weird that these two behave almost identical, with different number of substeps
         
-        integrators.push_back(std::make_unique<SubsteppedSemiImplicitEuler<20>>(welldone));
-        integrators.push_back(std::make_unique<SubsteppedSemiImplicitEuler<1>>(welldone));
+        //integrators.push_back(std::make_unique<SubsteppedSemiImplicitEuler<20>>(welldone));
+        integrators.push_back(std::make_unique<SubsteppedSemiImplicitEuler<10>>(welldone));
         
 
 

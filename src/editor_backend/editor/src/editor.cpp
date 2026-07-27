@@ -1,12 +1,15 @@
 #include "editor.h"
 
+#include <algorithm>
 #include <iostream>
 #include <memory>
 #include <vector>
 
 #include "app.h"
+#include "color_utils.h"
 #include "editor_window.h"
 #include "fem/fem_data.h"
+#include "fem_widget.h"
 #include "opengl_context.h"
 #include "selection_click_trough.h"
 #include "simulation_window.h"
@@ -14,10 +17,12 @@
 #include "camera.h"
 #include "graphics_data.h"
 #include "scalars_math.h"
+#include "tracable.h"
 #include "transform.h"
-#include "transform_tracer.h"
+#include "tracable_tracer.h"
 #include "user_input.h"
-#include "grid_widget.h"
+
+#include "widget_selection.h"
 
 #include "widget_tracer.h"
 
@@ -26,7 +31,9 @@ Editor::Editor(Application* app, EditorWindow* editorWindow) {
     this->widgetTracer = std::make_unique<WidgetTracer>();
     
     this->transformSelectionLogic = std::make_unique<SelectionClickThrough>();
-    this->transformTracer = std::make_unique<TransformTracer>();
+    this->widgetSelectionLogic = std::make_unique<WidgetSelectionLogic>();
+
+    this->tracer = std::make_unique<TracableTracer>();
     
     this->editorWindow = editorWindow;
     this->app = app;
@@ -36,10 +43,13 @@ Editor::Editor(Application* app, EditorWindow* editorWindow) {
 
 void Editor::update(UserInput* input, Camera* camera, GraphicsData* editorData, GraphicsData* debugData) {
     
-    
+    std::vector<Tracable*> tracableTransforms;
+    for(std::unique_ptr<Transform>& transform : transforms){
+        tracableTransforms.push_back(transform.get());
+    }
 
-    Transform* selectedTransform = transformTracer->Select(
-        transforms, 
+    Transform* selectedTransform = (Transform*)tracer->Select(
+        tracableTransforms, 
         input, 
         transformSelectionLogic, 
         debugData);
@@ -70,35 +80,68 @@ void Editor::update(UserInput* input, Camera* camera, GraphicsData* editorData, 
         }
 
         selectedTransform->SetPrecedence(newPrecedence);
-        
-        std::cout << selectedTransform->GetPrecedence() << std::endl;
+
+        if(debugData){
+        }
     }
 
-    if(selectedTransform != nullptr){
+    if(selectedTransform){
 
+        std::vector<Tracable*> interactingWidgets;
 
+        for(std::unique_ptr<BaseWidget>& widget : selectedTransform->getWidgets()){
 
-        std::vector<BaseWidget*> selectedWidgets;
-
-        for(std::unique_ptr<BaseWidget>& widget : selectedTransform->getWidgets() ){
             if(widget->GetPrecedence() == selectedTransform->GetPrecedence()){
-                selectedWidgets.push_back(widget.get());
+                interactingWidgets.push_back(widget.get());
             }
         }
 
+        Tracable* interactingWidget = (Tracable*)tracer->Select(interactingWidgets, input, widgetSelectionLogic);
         
-        if(!selectedWidgets.empty()){
+        if(interactingWidget){
+            ((BaseWidget*)interactingWidget)->interact(input);
 
-            for (std::unique_ptr<Transform>& transform : transforms) {
-                transform->input(input, selectedWidgets);
+            if(debugData){
+                std::vector<obb> widgetObbs = interactingWidget->GetOBBs();
+                for(obb& ob : widgetObbs){
+                    debugData->Add(Graphics::Box(ob));
+                }
             }
         }
+
+
     }
 
     for (std::unique_ptr<Transform>& transform : transforms)
     {
         transform->RemovePendingWidgets();
     }
+
+    if(editorData){
+        for(const std::unique_ptr<Transform>& transform : transforms){
+
+            aabb transformBound = ((Tracable*)transform.get())->TotalAABB();
+            float3 sizeHalf = transformBound.Size() / 2;
+            float maxR = std::max(sizeHalf.x, std::max(sizeHalf.y, sizeHalf.z));
+
+            editorData->Add(Graphics::Sphere(transformBound.Center(), maxR));
+
+
+            if(selectedTransform && transform.get() == selectedTransform){
+                for(std::unique_ptr<BaseWidget>& widget : transform->getWidgets()){
+                    if(widget->GetPrecedence() == transform->GetPrecedence()){
+                        GraphicsData widgetGraphics = widget->getRenderData(showWidgetBoundingBoxes, input->deltaTime);
+                        editorData->Add(widgetGraphics);
+                        editorData->Add(Graphics::Sphere(transformBound.Center(), maxR * 0.9, Colors::Yellow));
+                    }
+                }
+            }else {
+                // editorData->Add(Graphics::Sphere(transformBound.Center(), maxR));
+                // transparency, nametags
+            }
+        }
+    }
+
 
     if (input->isReleased("e")) {
         
@@ -122,25 +165,18 @@ void Editor::update(UserInput* input, Camera* camera, GraphicsData* editorData, 
 
     if (input->isReleased("t")) {
         
-        AddTransform(float3::Zero);
+        FemData data = FemData::TestData(float3::One / 2, 1, 1, 1);
+
+        Transform* t = AddTransform<FemWidget>(float3::One * tracableTransforms.size());
+        auto& widget = t->getWidgets().back();
+
+        FemWidget* femWidget = (FemWidget*)widget.get();
+
+        femWidget->SetData(data);
+
     }
 
-    if(editorData){
-        for (const std::unique_ptr<Transform>& transform : transforms) {
-            
-            editorData->Add(transform->drawWidgets(input, transform->GetPrecedence(), this->showWidgetBoundingBoxes));
-        }
-    }
+    
 
 }
 
-Transform* Editor::AddTransform(float3 position){
-    auto transform = std::make_unique<Transform>();
-    transform->setPosition(position);
-
-    transform->addWidget<GridWidget>(2);
-
-    transforms.push_back(std::move(transform));    
-
-    return transforms.back().get();
-}

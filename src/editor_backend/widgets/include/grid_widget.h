@@ -157,7 +157,7 @@ public:
     }
 
 
-    std::vector<obb> onGetBoundingBoxes() override {
+    std::vector<obb> GetOBBs() override {
         if (!parentOk()) {
             return {};
         };
@@ -184,7 +184,7 @@ public:
     GraphicsData onGetRenderData(bool showBoundingBoxes) override{
         GraphicsData graphicsData;
 
-        for(const obb& ob : onGetBoundingBoxes()){
+        for(const obb& ob : GetOBBs()){
             graphicsData.Add(Graphics::Box(ob, Colors::RGB));
         }
 

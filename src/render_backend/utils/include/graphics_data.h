@@ -250,6 +250,19 @@ static GraphicsData Box(
     return out;
 }
 
+static GraphicsData Sphere(
+    const float3 center,
+    const float radius,
+    const float3& color = Colors::White)
+{
+    GraphicsData out;
+
+    out.addCircle(center, radius, color);
+
+    return out;
+}
+
+
 static GraphicsData Box(
     const obb& box,
     const float3& color = Colors::White)

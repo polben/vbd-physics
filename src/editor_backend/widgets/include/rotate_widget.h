@@ -62,7 +62,7 @@ public:
         return 0;
     }
 
-    std::vector<obb> onGetBoundingBoxes() override {
+    std::vector<obb> GetOBBs() override {
         std::vector<obb> bounds;
 
         if (!parentOk()) {
@@ -113,7 +113,7 @@ public:
         GraphicsData data;
 
         if (showBoundingBoxes) {
-            std::vector<obb> bounds = onGetBoundingBoxes();
+            std::vector<obb> bounds = GetOBBs();
 
             for (obb& bound : bounds) {
                 data.Add(Graphics::Box(

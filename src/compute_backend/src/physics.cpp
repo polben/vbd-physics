@@ -274,7 +274,7 @@ bool Physics::progress(float progressDelta, int subSteps, aabb& bounds)
                     {"boundsMin", bounds.min},
                     {"boundsMax", bounds.max},
                     {"restitution", 0.0f},
-                    {"friction", 1.0f},
+                    {"friction", 0.3f},
                     {"eps", 0.000001f}
                 }
             );

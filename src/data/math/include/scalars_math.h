@@ -992,6 +992,10 @@ inline const mat4 mat4::Zero = mat4::zero();
             return (min + max) / 2;
         }
 
+        float3 Size(){
+            return max - min;
+        }
+
         float3 NormalAt(float3 point) const
         {
             float distMinX = fabs(point.x - min.x);

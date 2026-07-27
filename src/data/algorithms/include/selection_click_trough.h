@@ -1,16 +1,16 @@
 #pragma once
 
 #include "selection.h"
-#include "transform.h"
+#include "tracable.h"
 
 
 class SelectionClickThrough : public Selection{
 
 public:
 
-    Transform* Select(SelectionData& selectionData, UserInput* userInput) final override;
+    Tracable* Select(SelectionData& selectionData, UserInput* userInput) final override;
 
 private:
 
-    Transform* lastSelected;
+    Tracable* lastSelected;
 };

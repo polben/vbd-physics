@@ -25,11 +25,10 @@ public:
     FemData GetPhysicsData() override;
     
 public: // overrides
-    std::vector<obb> onGetBoundingBoxes() override;
+    std::vector<obb> GetOBBs() override;
     int onInteract(UserInput* input) override;
     GraphicsData onGetRenderData(bool showBoundingBoxes) override;
     
-
 protected:
 
 

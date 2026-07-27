@@ -39,26 +39,34 @@ add_library(corelibs
     src/data/algorithms/src/selection.cpp
     src/data/algorithms/src/selection_distance.cpp
     src/data/algorithms/src/selection_click_trough.cpp
+    src/data/algorithms/src/widget_selection.cpp
     
     # editor
     src/editor_backend/editor/src/editor.cpp
-    src/editor_backend/editor/src/transform.cpp
+    src/editor_backend/editor/src/transform_getters.cpp
+    src/editor_backend/editor/src/transform_logic.cpp
+    src/editor_backend/editor/src/tracable.cpp
+
+    # widgets
+    src/editor_backend/widgets/src/base_widget_getters.cpp
+    src/editor_backend/widgets/src/base_widget_logic.cpp
+    src/editor_backend/widgets/src/fem_widget.cpp
+    src/editor_backend/widgets/src/scale_widget.cpp
 
     src/editor_backend/widget_interaction/src/base_interaction.cpp
     src/editor_backend/widget_interaction/src/fem_interaction.cpp
     src/editor_backend/widget_interaction/src/grid_interaction.cpp
 
-    src/editor_backend/widgets/src/base_widget.cpp
-    src/editor_backend/widgets/src/fem_widget.cpp
-    src/editor_backend/widgets/src/scale_widget.cpp
-
-    src/editor_backend/tracing/src/ray_utils.cpp
-    src/editor_backend/tracing/src/transform_tracer.cpp
-    src/editor_backend/tracing/src/widget_tracer.cpp
-
     src/editor_backend/widget_data/src/grid_cell.cpp
     src/editor_backend/widget_data/src/grid_data.cpp
     src/editor_backend/widget_data/src/obb.cpp
+
+    #tracing
+    src/editor_backend/tracing/src/ray_utils.cpp
+    src/editor_backend/tracing/src/tracable_tracer.cpp
+    src/editor_backend/tracing/src/widget_tracer.cpp
+
+   
 
     # windowing
     src/windowing/input/src/user_input.cpp

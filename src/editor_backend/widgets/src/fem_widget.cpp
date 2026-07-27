@@ -24,7 +24,7 @@ FemWidget::FemWidget(Transform* transform, int precedence, FemData* initialData)
 }
 
 // overrides
-std::vector<obb> FemWidget::onGetBoundingBoxes() {
+std::vector<obb> FemWidget::GetOBBs() {
     return {};
     
     if(data.HasData()){
@@ -83,7 +83,7 @@ GraphicsData FemWidget::onGetRenderData(bool showBoundingBoxes) {
     }
 
 
-    std::vector<obb> boundingBoxes = onGetBoundingBoxes();
+    std::vector<obb> boundingBoxes = GetOBBs();
     for(const obb& ob : boundingBoxes){
         g.Add(Graphics::Box(ob));
     }

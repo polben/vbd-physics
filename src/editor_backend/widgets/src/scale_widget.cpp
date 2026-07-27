@@ -20,7 +20,7 @@ FemData ScaleWidget::GetPhysicsData(){
     return FemData();
 };
 
-std::vector<obb> ScaleWidget::onGetBoundingBoxes() {
+std::vector<obb> ScaleWidget::GetOBBs() {
     return {};
 };
 
