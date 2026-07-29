@@ -1,7 +1,7 @@
 #pragma once
 
 #include "compute_buffer_manager.h"
-#include "fem/fem_data.h"
+#include "fem_data.h"
 #include "scalars_math.h"
 #include <string_view>
 #include <vector>

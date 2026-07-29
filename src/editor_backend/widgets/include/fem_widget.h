@@ -1,6 +1,6 @@
 #pragma once
 
-#include "fem/fem_data.h"
+#include "fem_data.h"
 #include "graphics_data.h"
 #include "base_widget.h"
 
@@ -26,7 +26,7 @@ public:
     
 public: // overrides
     std::vector<obb> GetOBBs() override;
-    GraphicsData onGetRenderData(bool showBoundingBoxes) override;
+    GraphicsData onGetRenderData(UserInput* input) override;
     std::unique_ptr<BaseInteraction> createInteraction() override;
     
 protected:

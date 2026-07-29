@@ -6,7 +6,7 @@
 #include "fem_interaction.h"
 
 #include "transform.h"
-#include "fem/fem_data.h"
+#include "fem_data.h"
 #include "graphics_data.h"
 #include "scalars_math.h"
 #include <memory>
@@ -39,7 +39,7 @@ std::vector<obb> FemWidget::GetOBBs() {
     }
 };
 
-GraphicsData FemWidget::onGetRenderData(bool showBoundingBoxes) {
+GraphicsData FemWidget::onGetRenderData(UserInput* input) {
     GraphicsData g = GraphicsData::Empty;
 
     if(data.HasData()){

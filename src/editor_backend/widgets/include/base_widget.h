@@ -1,7 +1,7 @@
 #pragma once
 
 #include "base_interaction.h"
-#include "fem/fem_data.h"
+#include "fem_data.h"
 #include "graphics_data.h"
 #include "tracable.h"
 #include "user_input.h"
@@ -21,7 +21,7 @@ public:
     
 protected:
 
-    virtual GraphicsData onGetRenderData(bool showBoundingBoxes) = 0;
+    virtual GraphicsData onGetRenderData(UserInput* userInput) = 0;
     virtual std::unique_ptr<BaseInteraction> createInteraction() = 0;
 
 public:
@@ -29,8 +29,7 @@ public:
     bool parentOk() const;
     Transform* getParent() const;
     GraphicsData getRenderData(
-        bool showBoundingBoxes,
-        float deltaTime
+        UserInput* input
     );
     int GetPrecedence();
 

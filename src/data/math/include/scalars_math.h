@@ -468,9 +468,18 @@
             return quaternion(-q.x * invLen2, -q.y * invLen2, -q.z * invLen2, q.w * invLen2);
         }
 
+        
+
+        [[nodiscard]] static quaternion fromTo(const quaternion& from, const quaternion& to);
+        [[nodiscard]] static quaternion fromTo(const float3& from, const float3& to);
+        [[nodiscard]] static quaternion slerp(const quaternion& from, const quaternion& to, float t);
+
         [[nodiscard]] static mat3 toMatrix(quaternion q);
         [[nodiscard]] static mat3 fromQuaternion(const quaternion& q);
         [[nodiscard]] static quaternion fromMatrix(const mat3& m);
+
+
+
     };
 
     inline const quaternion quaternion::Identity =
@@ -483,6 +492,61 @@
             a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
             a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
             a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z
+        );
+    }
+
+    [[nodiscard]] constexpr quaternion operator+(
+        const quaternion& a,
+        const quaternion& b)
+    {
+        return quaternion(
+            a.x + b.x,
+            a.y + b.y,
+            a.z + b.z,
+            a.w + b.w
+        );
+    }
+
+    [[nodiscard]] constexpr quaternion operator-(
+        const quaternion& a,
+        const quaternion& b)
+    {
+        return quaternion(
+            a.x - b.x,
+            a.y - b.y,
+            a.z - b.z,
+            a.w - b.w
+        );
+    }
+
+    [[nodiscard]] constexpr quaternion operator*(
+        const quaternion& q,
+        float s)
+    {
+        return quaternion(
+            q.x * s,
+            q.y * s,
+            q.z * s,
+            q.w * s
+        );
+    }
+
+    [[nodiscard]] constexpr quaternion operator*(
+        float s,
+        const quaternion& q)
+    {
+        return q * s;
+    }
+
+    [[nodiscard]] constexpr quaternion operator/(
+        const quaternion& q,
+        float s)
+    {
+        return quaternion(
+            q.x / s,
+            q.y / s,
+            q.z / s,
+            q.w / s
         );
     }
 
@@ -1209,7 +1273,7 @@ inline const mat4 mat4::Zero = mat4::zero();
 
     struct traceinfo_t
     {
-        float tmax = 0.0f;
+        float tmax = 9999999.9f;
         float thit = -1.0f;
         int primitiveindex = -1;
         int hitCount = -1;

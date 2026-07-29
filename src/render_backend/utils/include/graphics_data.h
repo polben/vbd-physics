@@ -109,6 +109,34 @@ inline const GraphicsData GraphicsData::Empty{};
 
 namespace Graphics {
 
+static GraphicsData Ring(float3 axis, float radius, float3 color = Colors::White, int resolution = 16){
+    GraphicsData ring;
+
+    axis = float3::normalize(axis);
+
+    float3 tangent =
+        (fabs(axis.y) < 0.999f)
+            ? float3::normalize(float3::cross(axis, float3(0, 1, 0)))
+            : float3::normalize(float3::cross(axis, float3(1, 0, 0)));
+
+    float3 bitangent = float3::cross(axis, tangent);
+
+    const float twoPi = 6.28318530718f;
+
+    for (int i = 0; i < resolution; ++i)
+    {
+        float a0 = twoPi * (float)i / resolution;
+        float a1 = twoPi * (float)(i + 1) / resolution;
+
+        float3 p0 = (cos(a0) * tangent + sin(a0) * bitangent) * radius;
+        float3 p1 = (cos(a1) * tangent + sin(a1) * bitangent) * radius;
+
+        ring.addLine(p0, p1, color);
+    }
+
+    return ring;
+}
+
 
 static GraphicsData Arrow(
     const float3& direction,

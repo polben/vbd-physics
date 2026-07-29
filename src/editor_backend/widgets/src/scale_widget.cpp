@@ -1,6 +1,6 @@
 #include "scale_widget.h"
 #include "color_utils.h"
-#include "fem/fem_data.h"
+#include "fem_data.h"
 #include "graphics_data.h"
 #include "base_widget.h"
 
@@ -29,7 +29,7 @@ std::vector<obb> ScaleWidget::GetOBBs() {
     return {};
 };
 
-GraphicsData ScaleWidget::onGetRenderData(bool showBoundingBoxes) {
+GraphicsData ScaleWidget::onGetRenderData(UserInput* input) {
     GraphicsData g;
 
     g.Add(Graphics::Box(getParent()->getPosition()-float3::One, getParent()->getPosition()+float3::One, Colors::RGB));

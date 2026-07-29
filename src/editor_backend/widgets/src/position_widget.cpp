@@ -1,7 +1,7 @@
 #include "position_widget.h"
 #include "base_widget.h"
 #include "color_utils.h"
-#include "fem/fem_data.h"
+#include "fem_data.h"
 #include "graphics_data.h"
 #include "position_interaction.h"
 #include "transform.h"
@@ -20,7 +20,7 @@ FemData PositionWidget::GetPhysicsData(){
     return FemData();
 }
 
-GraphicsData PositionWidget::onGetRenderData(bool showBoundingBoxes) {
+GraphicsData PositionWidget::onGetRenderData(UserInput* input) {
     GraphicsData g;
 
     float3 position = getParent()->getPosition();

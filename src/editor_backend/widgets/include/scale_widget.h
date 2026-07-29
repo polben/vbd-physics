@@ -16,6 +16,6 @@ public:
     
 public: // overrides
     std::vector<obb> GetOBBs() override;
-    GraphicsData onGetRenderData(bool showBoundingBoxes) override;
+    GraphicsData onGetRenderData(UserInput* input) override;
     std::unique_ptr<BaseInteraction> createInteraction() override;
 };

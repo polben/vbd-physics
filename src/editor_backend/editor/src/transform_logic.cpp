@@ -1,4 +1,5 @@
 #include "position_widget.h"
+#include "rotation_widget.h"
 #include "transform.h"
 
 
@@ -14,9 +15,7 @@ Transform::Transform(Transform* parent)
     addWidget<PositionWidget>(float3::X);
     addWidget<PositionWidget>(float3::Y);
     addWidget<PositionWidget>(float3::Z);
-    //addWidget<RotateWidget>(0,1);
-    //addWidget<RotateWidget>(1,1);
-    //addWidget<RotateWidget>(2,1);
+    addWidget<RotationWidget>();
 }
 
 void Transform::RemoveWidget(BaseWidget* widget){

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "transform.h"
-#include "fem/fem_data.h"
+#include "fem_data.h"
 #include "scalars_math.h"
 #include <iostream>
 #include <set>

@@ -8,7 +8,7 @@
 #include "app.h"
 #include "color_utils.h"
 #include "editor_window.h"
-#include "fem/fem_data.h"
+#include "fem_data.h"
 #include "fem_widget.h"
 #include "grid_widget.h"
 #include "opengl_context.h"
@@ -139,8 +139,7 @@ void Editor::update(UserInput* input, Camera* camera, GraphicsData* editorData, 
 
     for(BaseWidget* displayWidget : displayWidgets){
         if(false && editorData){
-            editorData->Add(displayWidget->getRenderData(
-                showWidgetBoundingBoxes, input->deltaTime));
+            editorData->Add(displayWidget->getRenderData(input));
         }
     }
 
@@ -157,7 +156,7 @@ void Editor::update(UserInput* input, Camera* camera, GraphicsData* editorData, 
             if(selectedTransform && transform.get() == selectedTransform){
                 for(std::unique_ptr<BaseWidget>& widget : transform->getWidgets()){
                     if(widget->GetPrecedence() == transform->GetPrecedence()){
-                        GraphicsData widgetGraphics = widget->getRenderData(showWidgetBoundingBoxes, input->deltaTime);
+                        GraphicsData widgetGraphics = widget->getRenderData(input);
                         editorData->Add(widgetGraphics);
                         editorData->Add(Graphics::Sphere(transform->getPosition(), maxR * 0.9, Colors::Yellow));
                     }
@@ -167,7 +166,7 @@ void Editor::update(UserInput* input, Camera* camera, GraphicsData* editorData, 
                 // transparency, nametags
                 for(std::unique_ptr<BaseWidget>& widget : transform->getWidgets()){
                     if(widget->GetPrecedence() == transform->GetPrecedence()){
-                        GraphicsData widgetGraphics = widget->getRenderData(showWidgetBoundingBoxes, input->deltaTime);
+                        GraphicsData widgetGraphics = widget->getRenderData(input);
                         editorData->Add(widgetGraphics);
                     }
                 }

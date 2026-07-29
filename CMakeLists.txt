@@ -35,6 +35,8 @@ add_library(corelibs
     src/compute_backend/src/shader_parser.cpp
 
     # data and algorithms
+    src/data/math/src/scalars.cpp
+
     src/data/algorithms/src/algorithm_utils.cpp
     src/data/algorithms/src/selection.cpp
     src/data/algorithms/src/selection_distance.cpp
@@ -53,12 +55,14 @@ add_library(corelibs
     src/editor_backend/widgets/src/fem_widget.cpp
     src/editor_backend/widgets/src/scale_widget.cpp
     src/editor_backend/widgets/src/position_widget.cpp
+    src/editor_backend/widgets/src/rotation_widget.cpp
 
     src/editor_backend/widget_interaction/src/base_interaction.cpp
     src/editor_backend/widget_interaction/src/fem_interaction.cpp
     src/editor_backend/widget_interaction/src/grid_interaction.cpp
     src/editor_backend/widget_interaction/src/position_interaction.cpp
     src/editor_backend/widget_interaction/src/interaction_util.cpp
+    src/editor_backend/widget_interaction/src/rotation_interaction.cpp
 
     src/editor_backend/widget_data/src/grid_cell.cpp
     src/editor_backend/widget_data/src/grid_data.cpp
@@ -118,7 +122,7 @@ target_include_directories(corelibs PUBLIC
 
     # data
     src/data/math/include
-    src/data/include
+    src/data/fem/include
     src/data/algorithms/include
 
 

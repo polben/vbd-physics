@@ -3,7 +3,7 @@
 #include "compute_buffer_manager.h"
 #include "activate_context.h"
 #include "compute_shader.h"
-#include "fem/fem_data.h"
+#include "fem_data.h"
 #include "opengl_context.h"
 #include "scalars_math.h"
 

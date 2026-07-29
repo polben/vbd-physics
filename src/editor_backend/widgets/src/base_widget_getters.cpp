@@ -1,4 +1,5 @@
 #include "base_widget.h"
+#include "user_input.h"
 
 bool BaseWidget::parentOk() const {
     return parentedTransform != nullptr;
@@ -9,8 +10,7 @@ Transform* BaseWidget::getParent() const {
 }
 
 GraphicsData BaseWidget::getRenderData(
-    bool showBoundingBoxes,
-    float deltaTime
+    UserInput* input
 ) {
     GraphicsData drawData;
 
@@ -18,7 +18,7 @@ GraphicsData BaseWidget::getRenderData(
     temporaryDrawData.dropData();
 
     GraphicsData widgetData =
-        onGetRenderData(showBoundingBoxes);
+        onGetRenderData(input);
 
     drawData.Add(widgetData);
 

@@ -4,7 +4,7 @@
 #include "base_interaction.h"
 #include "base_widget.h"
 #include "color_utils.h"
-#include "fem/fem_data.h"
+#include "fem_data.h"
 #include "graphics_data.h"
 #include <memory>
 #include <vector>
@@ -144,7 +144,7 @@ public:
         return transformedGridBounds;
     }
 
-    GraphicsData onGetRenderData(bool showBoundingBoxes) override{
+    GraphicsData onGetRenderData(UserInput* input) override{
         GraphicsData graphicsData;
 
         for(const obb& ob : GetOBBs()){
