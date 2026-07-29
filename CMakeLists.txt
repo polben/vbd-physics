@@ -52,10 +52,13 @@ add_library(corelibs
     src/editor_backend/widgets/src/base_widget_logic.cpp
     src/editor_backend/widgets/src/fem_widget.cpp
     src/editor_backend/widgets/src/scale_widget.cpp
+    src/editor_backend/widgets/src/position_widget.cpp
 
     src/editor_backend/widget_interaction/src/base_interaction.cpp
     src/editor_backend/widget_interaction/src/fem_interaction.cpp
     src/editor_backend/widget_interaction/src/grid_interaction.cpp
+    src/editor_backend/widget_interaction/src/position_interaction.cpp
+    src/editor_backend/widget_interaction/src/interaction_util.cpp
 
     src/editor_backend/widget_data/src/grid_cell.cpp
     src/editor_backend/widget_data/src/grid_data.cpp

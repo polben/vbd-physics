@@ -11,7 +11,7 @@
 Tracable* SelectionClickThrough::Select(SelectionData& selectionData, UserInput* userInput) {
 
 
-    if(userInput->leftMouseReleased && userInput->isDown("left_ctrl")){
+    if(userInput->leftMouseReleased && userInput->isDown("left_ctrl") || userInput->DoubleClicked){
         if(selectionData.intersectedTracables.empty()){
             lastSelected = nullptr;
             return nullptr;

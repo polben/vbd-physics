@@ -3,7 +3,7 @@
 #include "fem_widget.h"
 
 
-FemInteraction::FemInteraction(FemWidget* femWidget) : BaseInteraction(){
+FemInteraction::FemInteraction(FemWidget* femWidget) : BaseInteraction(femWidget){
     this->femWidget = femWidget;
 }
 

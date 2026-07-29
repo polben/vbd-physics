@@ -2,7 +2,8 @@
 
 #include "base_widget.h"
 
-BaseInteraction::BaseInteraction(){
+BaseInteraction::BaseInteraction(BaseWidget* owningWidget){
+    this->widget = owningWidget;
 }
 
 BaseInteraction::~BaseInteraction() = default;

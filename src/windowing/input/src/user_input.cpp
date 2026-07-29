@@ -3,6 +3,7 @@
 #include "user_input.h"
 
 #include <GLFW/glfw3.h>
+#include <chrono>
 
 UserInput::UserInput(Window* window)
 {
@@ -122,6 +123,36 @@ void UserInput::update(float deltaTime)
 
     leftMouseMovedSincePressed = !float3::ApproxEquals(rawMousePosition, lastLeftPress);
     rightMouseMovedSincePressed = !float3::ApproxEquals(rawMousePosition, lastRightPress);
+
+    if(DoubleClicked){
+        DoubleClicked = false;
+    }
+    
+    if(leftMouseReleased){
+        auto now = std::chrono::steady_clock::now();
+
+        float elapsedSeconds = std::chrono::duration<double>(now - lastLeftClick).count();
+
+        if(elapsedSeconds <= doubleClickSpeed){
+            DoubleClicked = true;
+        }else{
+            DoubleClicked = false;
+        }
+
+        lastLeftClick = now;
+
+    }
+
+    if(leftMousePressed){
+        lastClickPosition = mousePosition;
+    }
+
+    if(leftMouseDown){
+        DragVector = mousePosition - lastClickPosition;
+    }
+
+
+    ZeroDrag = float3::ApproxEquals(DragVector, float3::Zero, 4);
 
     for (int key : trackedKeys)
     {

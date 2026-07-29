@@ -1,21 +1,5 @@
 #include "transform.h"
 
-#include "axis_widget.h"
-#include "rotate_widget.h"
-
-Transform::Transform(Transform* parent)
-    : parent(parent),
-        position(float3::Zero),
-        rotation(quaternion::Identity),
-        scale(float3::One)
-{
-    addWidget<AxisWidget>(0, 0);
-    addWidget<AxisWidget>(1,0);
-    addWidget<AxisWidget>(2,0);
-    addWidget<RotateWidget>(0,1);
-    addWidget<RotateWidget>(1,1);
-    addWidget<RotateWidget>(2,1);
-}
 
 
 std::vector<obb> Transform::GetOBBs(){
@@ -95,6 +79,14 @@ float3 Transform::TransformPoint(float3 position){
 
 float3 Transform::InverseTransformPoint(float3 position){
     return quaternion::inverse(rotation) * (position - this->position);
+}
+
+float3 Transform::TransformDirection(float3 dir){
+    return rotation * dir;
+}
+
+float3 Transform::InverseTransformDirection(float3 dir){
+    return quaternion::inverse(rotation) * dir;
 }
 
 void Transform::TransformPointsPlace(std::vector<float3>& points){

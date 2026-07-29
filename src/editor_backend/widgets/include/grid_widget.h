@@ -1,6 +1,7 @@
 #pragma once
 
 
+#include "base_interaction.h"
 #include "base_widget.h"
 #include "color_utils.h"
 #include "fem/fem_data.h"
@@ -114,46 +115,8 @@ public:
         return FemData();
     }
 
-    int onInteract(UserInput* input) override{
-        
-        gridInteraction->update(input);
-
-        if (input->rightMouseReleased &&
-            !input->rightMouseMovedSincePressed)
-        {
-            ImGui::OpenPopup("grid_widget_context");
-            std::cout << "open" << std::endl;
-        }
-
-        bool bakeRquested = false;
-
-        if (ImGui::BeginPopup("grid_widget_context"))
-        {
-            std::cout << "begin popup" << std::endl;
-            ImGui::Text("Grid Menu");
-            ImGui::Separator();
-
-            if (ImGui::MenuItem("Bake"))
-            {
-                //selection somehow steams the click
-                
-                std::cout << "bake" << std::endl;
-                FemData data = gridData.getFem(getParent(), GridConnectionMode::FaceDiagonal);
-                getParent()->addWidget<FemWidget>(0, &data);
-                getParent()->RemoveWidget(this);
-                
-            }
-
-
-            ImGui::EndPopup();
-        }
-
-        if(bakeRquested){
-            
-        }
-
-        return 0;
-
+    std::unique_ptr<BaseInteraction> createInteraction() override{
+        return std::make_unique<GridInteraction>(this);
     }
 
 

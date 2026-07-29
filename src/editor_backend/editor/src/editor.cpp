@@ -10,6 +10,7 @@
 #include "editor_window.h"
 #include "fem/fem_data.h"
 #include "fem_widget.h"
+#include "grid_widget.h"
 #include "opengl_context.h"
 #include "selection_click_trough.h"
 #include "simulation_window.h"
@@ -85,6 +86,8 @@ void Editor::update(UserInput* input, Camera* camera, GraphicsData* editorData, 
         }
     }
 
+    
+
     if(selectedTransform){
 
         std::vector<Tracable*> interactingWidgets;
@@ -94,17 +97,21 @@ void Editor::update(UserInput* input, Camera* camera, GraphicsData* editorData, 
             if(widget->GetPrecedence() == selectedTransform->GetPrecedence()){
                 interactingWidgets.push_back(widget.get());
             }
+
+           
         }
+
+        
 
         Tracable* interactingWidget = (Tracable*)tracer->Select(interactingWidgets, input, widgetSelectionLogic);
         
         if(interactingWidget){
-            ((BaseWidget*)interactingWidget)->interact(input);
+            ((BaseWidget*)interactingWidget)->Interact(input);
 
             if(debugData){
                 std::vector<obb> widgetObbs = interactingWidget->GetOBBs();
                 for(obb& ob : widgetObbs){
-                    debugData->Add(Graphics::Box(ob));
+                    //debugData->Add(Graphics::Box(ob));
                 }
             }
         }
@@ -117,6 +124,26 @@ void Editor::update(UserInput* input, Camera* camera, GraphicsData* editorData, 
         transform->RemovePendingWidgets();
     }
 
+    std::vector<BaseWidget*> displayWidgets;
+
+    for(std::unique_ptr<Transform>& transform : transforms){
+
+        for(std::unique_ptr<BaseWidget>& widget : transform->getWidgets()){
+
+            FemWidget* femWidget = dynamic_cast<FemWidget*>(widget.get());
+            if(femWidget){
+                displayWidgets.push_back(femWidget);
+            }
+        }
+    }
+
+    for(BaseWidget* displayWidget : displayWidgets){
+        if(false && editorData){
+            editorData->Add(displayWidget->getRenderData(
+                showWidgetBoundingBoxes, input->deltaTime));
+        }
+    }
+
     if(editorData){
         for(const std::unique_ptr<Transform>& transform : transforms){
 
@@ -124,7 +151,7 @@ void Editor::update(UserInput* input, Camera* camera, GraphicsData* editorData, 
             float3 sizeHalf = transformBound.Size() / 2;
             float maxR = std::max(sizeHalf.x, std::max(sizeHalf.y, sizeHalf.z));
 
-            editorData->Add(Graphics::Sphere(transformBound.Center(), maxR));
+            editorData->Add(Graphics::Sphere(transform->getPosition(), maxR));
 
 
             if(selectedTransform && transform.get() == selectedTransform){
@@ -132,12 +159,18 @@ void Editor::update(UserInput* input, Camera* camera, GraphicsData* editorData, 
                     if(widget->GetPrecedence() == transform->GetPrecedence()){
                         GraphicsData widgetGraphics = widget->getRenderData(showWidgetBoundingBoxes, input->deltaTime);
                         editorData->Add(widgetGraphics);
-                        editorData->Add(Graphics::Sphere(transformBound.Center(), maxR * 0.9, Colors::Yellow));
+                        editorData->Add(Graphics::Sphere(transform->getPosition(), maxR * 0.9, Colors::Yellow));
                     }
                 }
             }else {
                 // editorData->Add(Graphics::Sphere(transformBound.Center(), maxR));
                 // transparency, nametags
+                for(std::unique_ptr<BaseWidget>& widget : transform->getWidgets()){
+                    if(widget->GetPrecedence() == transform->GetPrecedence()){
+                        GraphicsData widgetGraphics = widget->getRenderData(showWidgetBoundingBoxes, input->deltaTime);
+                        editorData->Add(widgetGraphics);
+                    }
+                }
             }
         }
     }
@@ -165,13 +198,14 @@ void Editor::update(UserInput* input, Camera* camera, GraphicsData* editorData, 
 
     if (input->isReleased("t")) {
         
-        FemData data = FemData::TestData(float3::One / 2, 1, 1, 1);
+        FemData data = FemData::TestData(float3::Zero, 5, 5, 5);
 
         Transform* t = AddTransform<FemWidget>(float3::One * tracableTransforms.size());
         auto& widget = t->getWidgets().back();
 
         FemWidget* femWidget = (FemWidget*)widget.get();
 
+        t->addWidget<GridWidget>(3);
         femWidget->SetData(data);
 
     }

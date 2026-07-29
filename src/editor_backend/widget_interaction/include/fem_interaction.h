@@ -1,4 +1,3 @@
-#include "directional_drag.h"
 #pragma "once"
 
 #include "base_interaction.h"
@@ -20,7 +19,6 @@ public:
 
 private:
     FemWidget* femWidget;
-    DirectionalDrag directionalDrag;
 
     float3 scale = float3::One;
 };

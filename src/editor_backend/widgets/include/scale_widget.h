@@ -1,7 +1,9 @@
 #pragma once
 
 
+#include "base_interaction.h"
 #include "base_widget.h"
+#include <memory>
 
 class ScaleWidget : public BaseWidget{
 
@@ -14,7 +16,6 @@ public:
     
 public: // overrides
     std::vector<obb> GetOBBs() override;
-    int onInteract(UserInput* input) override;
     GraphicsData onGetRenderData(bool showBoundingBoxes) override;
-
+    std::unique_ptr<BaseInteraction> createInteraction() override;
 };

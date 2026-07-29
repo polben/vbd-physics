@@ -1,55 +1,53 @@
 #include "grid_interaction.h"
+#include "graphics_data.h"
 #include "ray_utils.h"
 #include "base_interaction.h"
 
 #include "grid_widget.h"
 
-GridInteraction::GridInteraction(GridWidget* widget) : BaseInteraction(){
+GridInteraction::GridInteraction(GridWidget* widget) : BaseInteraction(widget){
     this->gridWidget = widget;
 }
 
 void GridInteraction::update(UserInput* input) {
 
-    float3 intersectionPoint;
-    float3 intersectionNormal;
-    float3 localNormal;
+    GridWidget* gridWidget = (GridWidget*)this->GetWidget();
+    if(gridWidget == nullptr){
+        return;
+    }
 
-    bool intersectsGrid = RayUtils::IntersectsOBBs(
-        input->mouseRay, 
-        gridWidget->GetOBBs(), 
-        &intersectionPoint,
-        &intersectionNormal,
-        &localNormal
+    float3 deltaDrag;
+    float3 totalDrag;
+    float3 initNormal;
+    float3 initLocalNormal;
+
+    GraphicsData debugData;
+    GetInteractionUtil().LinearDrag(
+        input,
+        gridWidget,
+        &deltaDrag,
+        &totalDrag,
+        &initNormal,
+        &initLocalNormal,
+        nullptr,
+        &debugData
     );
 
-    if(input->leftMousePressed){
-        initialGridSize = this->gridWidget->getGridData().getGridSize();
-        initialDragNormal = intersectionNormal;
-        initialLocalNormal = localNormal;
-    }
+    GetWidget()->addDrawData(debugData);
 
-    float3 dragDelta;
+    // i guess this could be made easier to understand :D
 
-    float3 dragVector = directionalDrag.projectedLinearDrag(input, intersectionPoint, intersectionNormal, dragDelta, gridWidget);
-    
-    /*gridWidget->addDrawData(Graphics::Arrow(dragVector, float3::Zero, Colors::Red, float3::length(dragVector)));
-    gridWidget->addDrawData(Graphics::Arrow(initialDragNormal, float3::Zero, Colors::Green));
-    gridWidget->addDrawData(Graphics::Arrow(localNormal, float3::Zero, Colors::Blue));
-    */
-    
-    // * 2 because size is halfed when centered
-    float amountAlongNormal = float3::dot(dragVector * 2, initialDragNormal);
+    float3 localDelta = gridWidget->getParent()->InverseTransformDirection(deltaDrag);
 
-    float3 resizeAxis = float3::abs(initialLocalNormal);
-    
-    float3 newSize = initialGridSize + resizeAxis * amountAlongNormal;
-    
+    float dragAmount = float3::dot(localDelta, initLocalNormal) * 2.0f;
 
-    if(input->leftMouseDown){
+    float3 oldSize = gridWidget->getGridData().getGridSize();
 
-        this->gridWidget->getGridData().setSize(newSize);
-    }
+    float3 sizeAxis = float3::abs(initLocalNormal);
 
+    float3 newSize = oldSize + sizeAxis * dragAmount;
+
+    gridWidget->getGridData().setSize(newSize);
 
 };
 

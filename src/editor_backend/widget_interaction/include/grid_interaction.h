@@ -1,11 +1,10 @@
 #pragma once
 
 #include "base_interaction.h"
-#include "directional_drag.h"
 
 class GridWidget;
 
-class GridInteraction : BaseInteraction{
+class GridInteraction : public BaseInteraction{
 public:
 
     GridInteraction(GridWidget* widget);
@@ -14,8 +13,6 @@ public:
 
 private:
     GridWidget* gridWidget;
-
-    DirectionalDrag directionalDrag;
 
     float3 initialGridSize;
     float3 initialDragNormal;

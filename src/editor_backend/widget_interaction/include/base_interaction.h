@@ -1,18 +1,30 @@
 #pragma once
 
+#include "interaction_util.h"
 #include "user_input.h"
-#include <memory>
 
 class BaseWidget;
 
 class BaseInteraction{
 
 public:
-    BaseInteraction();
+    BaseInteraction(BaseWidget* widget);
     ~BaseInteraction();
 
     virtual void update(UserInput* input) = 0;
 
+    BaseWidget* GetWidget(){
+        return widget;
+    }
+
+
+protected:
+    InteractionUtil& GetInteractionUtil(){
+        return interactionUtil;
+    }
+
 private:
-    std::unique_ptr<BaseWidget> widget;
+    BaseWidget* widget;
+    InteractionUtil interactionUtil;
+
 };

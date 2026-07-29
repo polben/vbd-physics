@@ -16,16 +16,17 @@ ScaleWidget::~ScaleWidget(){
 
 }
 
+std::unique_ptr<BaseInteraction> ScaleWidget::createInteraction() {
+    return nullptr;
+};
+
+
 FemData ScaleWidget::GetPhysicsData(){
     return FemData();
 };
 
 std::vector<obb> ScaleWidget::GetOBBs() {
     return {};
-};
-
-int ScaleWidget::onInteract(UserInput* input) {
-    return 0;
 };
 
 GraphicsData ScaleWidget::onGetRenderData(bool showBoundingBoxes) {

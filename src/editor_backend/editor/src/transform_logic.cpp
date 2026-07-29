@@ -1,6 +1,23 @@
+#include "position_widget.h"
 #include "transform.h"
 
+
+
 #include <iostream>
+
+Transform::Transform(Transform* parent)
+    : parent(parent),
+        position(float3::Zero),
+        rotation(quaternion::Identity),
+        scale(float3::One)
+{
+    addWidget<PositionWidget>(float3::X);
+    addWidget<PositionWidget>(float3::Y);
+    addWidget<PositionWidget>(float3::Z);
+    //addWidget<RotateWidget>(0,1);
+    //addWidget<RotateWidget>(1,1);
+    //addWidget<RotateWidget>(2,1);
+}
 
 void Transform::RemoveWidget(BaseWidget* widget){
     widgetsToRemove.push_back(widget);
@@ -63,14 +80,4 @@ void Transform::RemovePendingWidgets(){
     }
 
     widgetsToRemove.clear();
-}
-
-int Transform::input(UserInput* input, std::vector<BaseWidget*> selectedWidgets) {
-    for(std::unique_ptr<BaseWidget>& widget : this->getWidgets()){
-        if(std::find(selectedWidgets.begin(), selectedWidgets.end(), widget.get()) != selectedWidgets.end()){
-            widget->interact(input);
-        }
-    }
-
-    return 0;
 }

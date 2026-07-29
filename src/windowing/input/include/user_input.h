@@ -3,6 +3,7 @@
 #include "scalars_math.h"
 #include <GLFW/glfw3.h>
 
+#include <chrono>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -24,6 +25,12 @@ public:
     bool isReleased(const std::string& name) const;
 
 public:
+
+    float3 DragVector = float3::Zero;
+    
+    bool ZeroDrag = true;
+    bool DoubleClicked = false;
+
     bool leftMouseDown = false;
     bool rightMouseDown = false;
 
@@ -58,7 +65,6 @@ public:
 
     float deltaTime = 0.0f;
 
-private:
     float3 lastRightPress;
     float3 lastLeftPress;
 
@@ -70,6 +76,14 @@ private:
     bool previousRightMouseDown = false;
 
     float3 previousRawMousePosition = float3(0);
+
+private:
+
+    float3 lastClickPosition = float3::Zero;
+
+    float doubleClickSpeed = 0.2;
+
+    std::chrono::steady_clock::time_point lastLeftClick;
 
     std::unordered_set<int> trackedKeys;
     std::unordered_map<int, bool> keyDown;

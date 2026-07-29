@@ -9,6 +9,7 @@
 #include "fem/fem_data.h"
 #include "graphics_data.h"
 #include "scalars_math.h"
+#include <memory>
 #include <vector>
 #include <iostream>
 
@@ -24,6 +25,10 @@ FemWidget::FemWidget(Transform* transform, int precedence, FemData* initialData)
 }
 
 // overrides
+std::unique_ptr<BaseInteraction> FemWidget::createInteraction() {
+    return std::make_unique<FemInteraction>(this);
+};
+
 std::vector<obb> FemWidget::GetOBBs() {
     return {};
     
@@ -32,13 +37,6 @@ std::vector<obb> FemWidget::GetOBBs() {
     }else{
         return {obb(getParent()->getPosition(), float3::One * 0.01, getParent()->getRotation())};
     }
-};
-
-int FemWidget::onInteract(UserInput* input) {
-    
-    //femInteraction->update(input);
-    
-    return 0;
 };
 
 GraphicsData FemWidget::onGetRenderData(bool showBoundingBoxes) {

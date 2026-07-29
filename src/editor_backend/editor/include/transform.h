@@ -35,7 +35,6 @@ public:
         return createdWidget.get();
     }
 
-    int input(UserInput* input, std::vector<BaseWidget*> selectedWidgets);
     void RemoveWidget(BaseWidget* widget);
     void RemovePendingWidgets();
 
@@ -56,6 +55,8 @@ public: // Getters
     void setRotation(quaternion rotation);
     float3 TransformPoint(float3 position);
     float3 InverseTransformPoint(float3 position);
+    float3 TransformDirection(float3 dir);
+    float3 InverseTransformDirection(float3 dir);
     void TransformPointsPlace(std::vector<float3>& points);
     std::vector<float3> TransformPoints(const std::vector<float3>& points);
 
