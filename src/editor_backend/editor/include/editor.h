@@ -10,6 +10,7 @@
 #include <vector>
 #include <memory>
 #include "tracable_tracer.h"
+#include "usd_reader.h"
 #include "user_input.h"
 
 #include "widget_selector.h"
@@ -60,6 +61,8 @@ private:
     Application* app;
 
     bool drawFemWidgets = true;
+
+    USDReader reader;
 
     
 };

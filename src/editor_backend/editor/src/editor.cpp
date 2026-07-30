@@ -21,6 +21,7 @@
 #include "tracable.h"
 #include "transform.h"
 #include "tracable_tracer.h"
+#include "usd_reader.h"
 #include "user_input.h"
 
 #include "widget_selection.h"
@@ -194,6 +195,24 @@ void Editor::update(UserInput* input, Camera* camera, GraphicsData* editorData, 
 
     }
 
+    if(input->isReleased("m")){
+        reader.load("/home/ben/scenes/scene.usdc");
+    }
+
+    std::vector<USDMesh> meshes = reader.meshes();
+
+    for(USDMesh& mesh : meshes){
+        std::vector<float3> vertices;
+
+        for(int i = 0; i < mesh.vertices.size(); i+=3){
+            vertices.push_back(float3(mesh.vertices[i], mesh.vertices[i+1],mesh.vertices[i+2]));
+        }
+
+        for(float3 p : vertices){
+            editorData->addCircle(p, 0.1, Colors::RGB);
+        }
+    }
+    
     
 
 }

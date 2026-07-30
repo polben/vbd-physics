@@ -29,6 +29,7 @@ public:
         getInput()->addKey("t");
         getInput()->addKey("r");
         getInput()->addKey("s");
+        getInput()->addKey("m");
         getInput()->addKey("left_ctrl");
     }
 

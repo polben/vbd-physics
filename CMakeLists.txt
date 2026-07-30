@@ -9,6 +9,16 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 find_package(OpenGL REQUIRED)
 find_package(glfw3 REQUIRED)
 
+# OpenUSD
+set(USD_ROOT "${CMAKE_SOURCE_DIR}/external/OpenUSD")
+
+list(APPEND CMAKE_PREFIX_PATH
+    "${USD_ROOT}/install"
+)
+
+find_package(pxr REQUIRED)
+
+
 add_library(corelibs
     external/glad/src/gl.c
 
@@ -74,12 +84,12 @@ add_library(corelibs
     src/editor_backend/tracing/src/tracable_tracer.cpp
     src/editor_backend/tracing/src/widget_tracer.cpp
 
-   
 
     # windowing
     src/windowing/input/src/user_input.cpp
 
-
+    # persistence
+    src/persistence/usd/src/usd_reader.cpp
 
 
     src/render_backend/base_renderer/text_reader.cpp
@@ -96,7 +106,7 @@ add_library(corelibs
     src/render_backend/renderers/line_renderer.cpp
     src/render_backend/renderers/circle_renderer.cpp
 
-   
+
     src/windowing/window.cpp
     src/windowing/editor_window.cpp
     src/windowing/simulation_window.cpp
@@ -104,6 +114,7 @@ add_library(corelibs
     src/runtime/app.cpp
 
 )
+
 
 target_include_directories(corelibs PUBLIC
 
@@ -134,6 +145,8 @@ target_include_directories(corelibs PUBLIC
     src/render_backend/base_renderer/include
     src/render_backend/camera/include
 
+    # persistence
+    src/persistence/usd/include
     
 
     src/render_backend/shaders/debug/include
@@ -156,18 +169,26 @@ target_include_directories(corelibs PUBLIC
 
 )
 
+
 target_link_libraries(corelibs PUBLIC
     OpenGL::GL
     glfw
+
+    # USD
+    usd
+    usdGeom
 )
+
 
 add_executable(vbd_physics
     src/main.cpp
 )
 
+
 target_link_libraries(vbd_physics PRIVATE
     corelibs
 )
+
 
 target_compile_definitions(corelibs PUBLIC
     PROJECT_ROOT_DIR="${CMAKE_SOURCE_DIR}"
