@@ -201,8 +201,11 @@ void Editor::update(UserInput* input, Camera* camera, GraphicsData* editorData, 
 
         std::vector<USDMesh> meshes = reader.meshes();
 
-        for(USDMesh& mesh : meshes){
-            Transform* t = AddTransform(float3::One * transforms.size());
+        for(int i = 0; i < meshes.size(); i++){
+            USDMesh& mesh = meshes[i];
+
+            float3 spacing = float3::X * 3;
+            Transform* t = AddTransform(meshes.size() / -2.0 * spacing + spacing * i);
             BaseWidget* widget = t->addWidget<MeshWidget>(mesh);
         }
     }

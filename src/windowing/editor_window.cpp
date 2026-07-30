@@ -1,6 +1,5 @@
 #include "editor_window.h"
 #include "camera.h"
-#include "color_utils.h"
 #include "user_input.h"
 #include "graphics_data.h"
 #include "interface_renderer.h"
