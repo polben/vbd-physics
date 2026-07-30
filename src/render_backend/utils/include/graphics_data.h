@@ -17,6 +17,45 @@ public:
     static const GraphicsData Empty;
 
 public:
+    GraphicsData Scale(const float3& position, float newScale) const
+    {
+        GraphicsData out;
+
+        auto ScalePoint = [&](const float3& p)
+        {
+            return position + (p - position) * newScale;
+        };
+
+        out.lines.reserve(lines.size());
+        for (const LineData& line : lines)
+        {
+            out.lines.emplace_back(
+                ScalePoint(line.a),
+                ScalePoint(line.b),
+                line.color);
+        }
+
+        out.circles.reserve(circles.size());
+        for (const CircleData& circle : circles)
+        {
+            out.circles.emplace_back(
+                ScalePoint(circle.position),
+                circle.radius * newScale,
+                circle.color,
+                circle.thickness);
+        }
+
+        out.dots.reserve(dots.size());
+        for (const DotData& dot : dots)
+        {
+            DotData scaled = dot;
+            scaled.position = ScalePoint(dot.position);
+            out.dots.push_back(scaled);
+        }
+
+        return out;
+    }
+
 
     void Add(const GraphicsData& graphicsDataIn) {
         lines.insert(lines.end(),
@@ -137,6 +176,65 @@ static GraphicsData Ring(float3 axis, float radius, float3 color = Colors::White
     return ring;
 }
 
+
+
+static GraphicsData Cone(
+    const float3& direction,
+    const float3& origin,
+    const float3& color,
+    float coneHeight = 1.0f,
+    float coneWidth = 0.1f,
+    int resolution = 16)
+{
+    GraphicsData out;
+
+    if (coneHeight <= 0.0f)
+        return out;
+
+    resolution = std::max(resolution, 3);
+
+    const float3 dir = float3::normalize(direction);
+
+    const float3 tip = origin + dir * coneHeight;
+    const float3 baseCenter = origin;
+
+    // Build an orthonormal basis around dir.
+    const float3 reference =
+        std::fabs(dir.y) < 0.99f
+            ? float3(0.0f, 1.0f, 0.0f)
+            : float3(1.0f, 0.0f, 0.0f);
+
+    const float3 right = float3::normalize(float3::cross(reference, dir));
+    const float3 up = float3::normalize(float3::cross(dir, right));
+
+    constexpr float twoPi = 6.28318530718f;
+
+    std::vector<float3> basePoints;
+    basePoints.reserve(resolution);
+
+    for (int i = 0; i < resolution; ++i)
+    {
+        const float angle = twoPi * static_cast<float>(i) / static_cast<float>(resolution);
+
+        const float x = std::cos(angle) * coneWidth;
+        const float y = std::sin(angle) * coneWidth;
+
+        basePoints.push_back(baseCenter + right * x + up * y);
+    }
+
+    for (int i = 0; i < resolution; ++i)
+    {
+        const int next = (i + 1) % resolution;
+
+        // Base ring
+        out.addLine(basePoints[i], basePoints[next], color);
+
+        // Side edge
+        out.addLine(basePoints[i], tip, color);
+    }
+
+    return out;
+}
 
 static GraphicsData Arrow(
     const float3& direction,

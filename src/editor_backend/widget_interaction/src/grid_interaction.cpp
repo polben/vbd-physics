@@ -9,7 +9,7 @@ GridInteraction::GridInteraction(GridWidget* widget) : BaseInteraction(widget){
     this->gridWidget = widget;
 }
 
-void GridInteraction::update(UserInput* input) {
+void GridInteraction::onInteract(UserInput* input) {
 
     GridWidget* gridWidget = (GridWidget*)this->GetWidget();
     if(gridWidget == nullptr){

@@ -37,11 +37,12 @@ add_library(corelibs
     # data and algorithms
     src/data/math/src/scalars.cpp
 
-    src/data/algorithms/src/algorithm_utils.cpp
-    src/data/algorithms/src/selection.cpp
-    src/data/algorithms/src/selection_distance.cpp
-    src/data/algorithms/src/selection_click_trough.cpp
-    src/data/algorithms/src/widget_selection.cpp
+    # algorithms
+    src/editor_backend/algorithms/src/algorithm_utils.cpp
+    src/editor_backend/algorithms/src/selection.cpp
+    src/editor_backend/algorithms/src/selection_distance.cpp
+    src/editor_backend/algorithms/src/selection_click_trough.cpp
+    src/editor_backend/algorithms/src/widget_selection.cpp
     
     # editor
     src/editor_backend/editor/src/editor.cpp
@@ -112,6 +113,7 @@ target_include_directories(corelibs PUBLIC
     external/imgui/backends
 
     # editor
+    src/editor_backend/algorithms/include
     src/editor_backend/editor/include
     src/editor_backend/widget_data/include
     src/editor_backend/widget_interaction/include
@@ -123,7 +125,6 @@ target_include_directories(corelibs PUBLIC
     # data
     src/data/math/include
     src/data/fem/include
-    src/data/algorithms/include
 
 
     # windowing

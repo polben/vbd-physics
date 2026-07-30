@@ -12,7 +12,7 @@ public:
 
     RotationInteraction(BaseWidget* owningWidget);
 
-    void update(UserInput* input) override;
+    void onInteract(UserInput* input) override;
 
 private:
 

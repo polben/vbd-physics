@@ -4,7 +4,6 @@
 #include "fem_data.h"
 #include "graphics_data.h"
 #include "graphics_primitives.h"
-#include "ray_utils.h"
 #include "rotation_interaction.h"
 #include <memory>
 #include <vector>
@@ -13,7 +12,7 @@
 #include "transform.h"
 #include "user_input.h"
 
-RotationWidget::RotationWidget(Transform* parentTransform) : BaseWidget(parentTransform, 1){
+RotationWidget::RotationWidget(Transform* parentTransform) : BaseWidget(parentTransform, 0){
 
 }
 
@@ -38,8 +37,6 @@ std::vector<obb> RotationWidget::GetOBBs() {
 GraphicsData RotationWidget::onGetRenderData(UserInput* input) {
     GraphicsData g;
 
-    g.addCircle(getParent()->getPosition(), radius, Colors::RGB);
-
     float3 transformLocalX = getParent()->getRotation() * float3::X;
     float3 transformLocalY = getParent()->getRotation() * float3::Y;
     float3 transformLocalZ = getParent()->getRotation() * float3::Z;
@@ -52,42 +49,18 @@ GraphicsData RotationWidget::onGetRenderData(UserInput* input) {
         Graphics::Ring(getParent()->getRotation() * float3::Z, radius, Colors::Blue, ringResolution)
     };
 
-    std::vector<LineData> visibleLines;
-
-    size_t totalLines = 0;
-    for (auto& ring : rings)
-        totalLines += ring.lines.size();
-
-    visibleLines.reserve(totalLines);
-
     float3 transformPos = getParent()->getPosition();
 
     for (auto& ring : rings)
     {
         for(LineData& line : ring.lines){
-            float3 linePos = (line.a + line.b) / 2 + transformPos;
-            float3 cameraPos = input->mouseRay.origin;
-
-            ray visibilityRay = ray();
-            visibilityRay.origin = cameraPos;
-            visibilityRay.dir = float3::normalize(linePos - cameraPos);
-
-            float3 intersection;
-            float3 normal;
-            bool intersected;
-
-            RayUtils::ClosestPointOnSphere(visibilityRay, getParent()->getPosition(), radius, &intersection, &normal, &intersected);
-        
-            if (float3::ApproxEquals(linePos, intersection, 0.3)){
-                
-                visibleLines.push_back({line.a + transformPos, line.b + transformPos, line.color});
-            }
+            line.a += transformPos;
+            line.b += transformPos;
         }
+
+        g.Add(ring);
     }
 
-    for(LineData& line : visibleLines){
-        g.addLine(line.a, line.b, line.color);
-    }
 
     return g;
 };

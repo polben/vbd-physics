@@ -40,6 +40,9 @@ public:
     }
 
 private:
+    void updatePrecedence(Transform* transform, UserInput* input);
+
+private:
     std::vector<std::unique_ptr<Transform>> transforms;
     WidgetSelector selector;
 
@@ -55,6 +58,8 @@ private:
     EditorWindow* editorWindow;
 
     Application* app;
+
+    bool drawFemWidgets = true;
 
     
 };

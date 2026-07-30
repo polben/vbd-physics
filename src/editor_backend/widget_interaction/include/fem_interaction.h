@@ -14,7 +14,7 @@ public:
 
 
 
-    void update(UserInput* input) override;
+    void onInteract(UserInput* input) override;
 
 
 private:

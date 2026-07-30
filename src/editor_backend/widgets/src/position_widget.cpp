@@ -4,9 +4,9 @@
 #include "fem_data.h"
 #include "graphics_data.h"
 #include "position_interaction.h"
+#include "scalars_math.h"
 #include "transform.h"
 #include <memory>
-
 
 
 PositionWidget::PositionWidget(Transform* parentTransform, float3 axisDirection) : BaseWidget(parentTransform, 0){
@@ -38,7 +38,7 @@ GraphicsData PositionWidget::onGetRenderData(UserInput* input) {
         color = Colors::Blue;
     }
 
-    g.Add(Graphics::Arrow(axisDirection, position, color, arrowLength, arrowWidth));
+    g.Add(Graphics::Cone(axisDirection, position + axisDirection, color, arrowLength, arrowWidth));
 
     return g;
 }
@@ -55,7 +55,11 @@ std::vector<obb> PositionWidget::GetOBBs()
         axisDirection.z ? arrowLength : arrowWidth * 2.0f
     );
 
-    return { obb(center, size) };
+    
+
+
+
+    return { obb(center + axisDirection, size) };
 }
 
 std::unique_ptr<BaseInteraction> PositionWidget::createInteraction() {

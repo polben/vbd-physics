@@ -11,7 +11,7 @@ PositionInteraction::PositionInteraction(BaseWidget* owningWidget) : BaseInterac
 
 }
 
-void PositionInteraction::update(UserInput* input) {
+void PositionInteraction::onInteract(UserInput* input) {
 
     PositionWidget* positionWidget = (PositionWidget*)this->GetWidget();
     if(positionWidget == nullptr){

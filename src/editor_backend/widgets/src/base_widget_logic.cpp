@@ -15,7 +15,7 @@ BaseWidget::~BaseWidget() {
 void BaseWidget::Interact(UserInput* input){
     std::unique_ptr<BaseInteraction>& interaction = GetInteraction();
     if(interaction){
-        interaction->update(input);
+        interaction->Interact(input);
     }
 }
 

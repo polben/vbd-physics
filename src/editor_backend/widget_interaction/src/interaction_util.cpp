@@ -64,7 +64,7 @@ void InteractionUtil::LinearDrag(UserInput* input, BaseWidget* widget,
 
         if(debugData){
             debugData->Add(
-                Graphics::Arrow(float3::normalize(dragVector), dragStart3D, Colors::White, float3::length(dragVector))
+                Graphics::Arrow(float3::normalize(dragVector), dragStart3D, Colors::Yellow, float3::length(dragVector))
             );
         }
 

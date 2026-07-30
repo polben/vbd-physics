@@ -7,7 +7,7 @@ FemInteraction::FemInteraction(FemWidget* femWidget) : BaseInteraction(femWidget
     this->femWidget = femWidget;
 }
 
-void FemInteraction::update(UserInput* input){
+void FemInteraction::onInteract(UserInput* input){
 
     /*float3 intersectionPoint;
     float3 intersectionNormal;

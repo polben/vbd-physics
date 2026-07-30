@@ -1,7 +1,6 @@
 #include "rotation_interaction.h"
 #include "base_interaction.h"
 #include "base_widget.h"
-#include "color_utils.h"
 #include "graphics_data.h"
 #include "rotation_widget.h"
 #include "scalars_math.h"
@@ -15,7 +14,7 @@ RotationInteraction::RotationInteraction(BaseWidget* widget) : BaseInteraction(w
 
 }
 
-void RotationInteraction::update(UserInput* input){
+void RotationInteraction::onInteract(UserInput* input){
 
     RotationWidget* widget = (RotationWidget*)GetWidget();
 

@@ -43,20 +43,8 @@ Tracable* WidgetSelectionLogic::Select(SelectionData& selectionData, UserInput* 
         selectionData.intersectedTracables
     );
 
-    auto it = std::find(selectionData.intersectedTracables.begin(), selectionData.intersectedTracables.end(), lastSelected);
 
-    if(it == selectionData.intersectedTracables.end()){
-        lastSelected = selectionData.intersectedTracables.front();
-    }else{
-        if(userInput->leftMouseReleased && userInput->ZeroDrag){
-            it++;
-            if(it == selectionData.intersectedTracables.end()){
-                it = selectionData.intersectedTracables.begin();
-            }
-
-            lastSelected = *it;
-        }
-    }
+    lastSelected = selectionData.intersectedTracables.front();
 
     return lastSelected;
 };

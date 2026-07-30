@@ -10,7 +10,7 @@ public:
 
     PositionInteraction(BaseWidget* owningWidget);
 
-    void update(UserInput* input) override;
+    void onInteract(UserInput* input) override;
 
 protected:
 

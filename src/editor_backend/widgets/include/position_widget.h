@@ -27,8 +27,9 @@ protected:
 
 
 private:
-    float arrowLength = 1.3;
-    float arrowWidth = 0.1;
+    float arrowLength = 0.2;
+    float arrowWidth = 0.3;
+
 
 private:
     float3 axisDirection;

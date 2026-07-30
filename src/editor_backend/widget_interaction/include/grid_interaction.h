@@ -9,7 +9,7 @@ public:
 
     GridInteraction(GridWidget* widget);
 
-    void update(UserInput* input) override;
+    void onInteract(UserInput* input) override;
 
 private:
     GridWidget* gridWidget;
