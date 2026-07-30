@@ -1,5 +1,6 @@
 #include "editor_window.h"
 #include "camera.h"
+#include "color_utils.h"
 #include "user_input.h"
 #include "graphics_data.h"
 #include "interface_renderer.h"
@@ -12,12 +13,14 @@ int EditorWindow::onUpdate(float deltaTime)
 
     UserInput* currentInput = getInput();
     
-    GraphicsData debugData;
-    editor.update(currentInput, getCamera(),&debugData, &debugData);
+    GraphicsData drawData = GraphicsData::Empty;
+    editor.update(currentInput, getCamera(),&drawData, &drawData);
 
-    lineRenderer.loadGraphicsData(debugData);
-    circleRenderer.loadGraphicsData(debugData);
 
+    lineRenderer.loadGraphicsData(drawData);
+    circleRenderer.loadGraphicsData(drawData);
+    triangleRenderer.loadGraphicsData(drawData);
+    
 
     return 0;
 }
@@ -30,6 +33,7 @@ std::vector<InterfaceRenderer*> EditorWindow::get3DRenderers()
     renderers.push_back(&gridRenderer);
     renderers.push_back(&lineRenderer);
     renderers.push_back(&circleRenderer);
+    renderers.push_back(&triangleRenderer);
 
     return renderers;
 }

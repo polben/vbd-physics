@@ -11,6 +11,7 @@
 #include "fem_data.h"
 #include "fem_widget.h"
 #include "grid_widget.h"
+#include "mesh_widget.h"
 #include "opengl_context.h"
 #include "selection_click_trough.h"
 #include "simulation_window.h"
@@ -185,10 +186,10 @@ void Editor::update(UserInput* input, Camera* camera, GraphicsData* editorData, 
         
         FemData data = FemData::TestData(float3::Zero, 5, 5, 5);
 
-        Transform* t = AddTransform<FemWidget>(float3::One * tracableTransforms.size());
-        auto& widget = t->getWidgets().back();
+        Transform* t = AddTransform(float3::One * tracableTransforms.size());
+        BaseWidget* widget = t->addWidget<FemWidget>(2);
 
-        FemWidget* femWidget = (FemWidget*)widget.get();
+        FemWidget* femWidget = (FemWidget*)widget;
 
         t->addWidget<GridWidget>(3);
         femWidget->SetData(data);
@@ -197,23 +198,13 @@ void Editor::update(UserInput* input, Camera* camera, GraphicsData* editorData, 
 
     if(input->isReleased("m")){
         reader.load("/home/ben/scenes/scene.usdc");
-    }
 
-    std::vector<USDMesh> meshes = reader.meshes();
+        std::vector<USDMesh> meshes = reader.meshes();
 
-    for(USDMesh& mesh : meshes){
-        std::vector<float3> vertices;
-
-        for(int i = 0; i < mesh.vertices.size(); i+=3){
-            vertices.push_back(float3(mesh.vertices[i], mesh.vertices[i+1],mesh.vertices[i+2]));
-        }
-
-        for(float3 p : vertices){
-            editorData->addCircle(p, 0.1, Colors::RGB);
+        for(USDMesh& mesh : meshes){
+            Transform* t = AddTransform(float3::One * transforms.size());
+            BaseWidget* widget = t->addWidget<MeshWidget>(mesh);
         }
     }
-    
-    
-
 }
 

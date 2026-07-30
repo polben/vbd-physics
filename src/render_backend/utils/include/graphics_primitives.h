@@ -22,6 +22,21 @@ public:
     float3 color;
 };
 
+class TriangleData{
+public:
+    TriangleData(float3 a, float3 b, float3 c, float3 color = Colors::RGB){
+        this->v1 = a;
+        this->v2 = b;
+        this->v3 = c;
+        this->color = color;
+    }
+
+    float3 v1;
+    float3 v2;
+    float3 v3;
+    float3 color;
+};
+
 class CircleData{
 
 

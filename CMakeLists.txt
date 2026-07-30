@@ -67,6 +67,7 @@ add_library(corelibs
     src/editor_backend/widgets/src/scale_widget.cpp
     src/editor_backend/widgets/src/position_widget.cpp
     src/editor_backend/widgets/src/rotation_widget.cpp
+    src/editor_backend/widgets/src/mesh_widget.cpp
 
     src/editor_backend/widget_interaction/src/base_interaction.cpp
     src/editor_backend/widget_interaction/src/fem_interaction.cpp
@@ -105,6 +106,8 @@ add_library(corelibs
     src/render_backend/renderers/grid_renderer.cpp
     src/render_backend/renderers/line_renderer.cpp
     src/render_backend/renderers/circle_renderer.cpp
+    src/render_backend/renderers/triangle_renderer.cpp
+    src/render_backend/renderers/triangle_shader.cpp
 
 
     src/windowing/window.cpp

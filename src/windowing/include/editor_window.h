@@ -9,6 +9,7 @@
 #include "camera.h"
 
 #include "editor.h"
+#include "triangle_renderer.h"
 #include "window.h"
 
 #include <vector>
@@ -21,7 +22,7 @@ public:
         int width = 1200,
         int height = 980,
         const std::string& title = "EditorWindow"
-    ) : Window(app, width, height, title), lineRenderer(this), gridRenderer(this), circleRenderer(this), editor(app, this)
+    ) : Window(app, width, height, title), lineRenderer(this), gridRenderer(this), circleRenderer(this), triangleRenderer(this), editor(app, this)
     {
         camera.resize(width, height);
 
@@ -55,6 +56,7 @@ private:
     GridRenderer gridRenderer;
     LineRenderer lineRenderer;
     CircleRenderer circleRenderer;
+    TriangleRenderer triangleRenderer;
 
 
 };

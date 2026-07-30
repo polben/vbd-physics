@@ -69,12 +69,17 @@ public:
         dots.insert(dots.end(),
                     graphicsDataIn.dots.begin(),
                     graphicsDataIn.dots.end());
+
+        triangles.insert(triangles.end(),
+                    graphicsDataIn.triangles.begin(),
+                    graphicsDataIn.triangles.end());
     }
 
     void dropData(){
         lines.clear();
         circles.clear();
         dots.clear();
+        triangles.clear();
     }
 
     void addLine(float3 a, float3 b, float3 color = Colors::White){
@@ -90,8 +95,13 @@ public:
         }
     }
 
+    void addTriange(float3 v1, float3 v2, float3 v3, float3 color = Colors::RGB){
+        TriangleData triangle(v1, v2, v3, color);
+        triangles.push_back(triangle);
+    }
+
     bool hasData () const {
-        return !lines.empty() || !circles.empty() || !dots.empty();
+        return !lines.empty() || !circles.empty() || !dots.empty() || !triangles.empty();
     }
 
     float3 com() const{
@@ -129,11 +139,22 @@ public:
             avg += 1;
         }
 
+        float3 ct = float3::Zero;
+
+        for(const TriangleData& triangle : triangles){
+            ct += (triangle.v1 + triangle.v2 + triangle.v2) / 3.0;
+        }
+
+        if(triangles.size() != 0){
+            ct /= triangles.size();
+            avg += 1;
+        }
+
         if(avg == 0){
             return float3::Zero;
         }
         
-        return (cp + cc + cd) / avg;
+        return (cp + cc + cd + ct) / avg;
     }
 
 
@@ -142,6 +163,7 @@ public:
     std::vector<LineData> lines;
     std::vector<CircleData> circles;
     std::vector<DotData> dots;
+    std::vector<TriangleData> triangles;
 };
 
 inline const GraphicsData GraphicsData::Empty{};

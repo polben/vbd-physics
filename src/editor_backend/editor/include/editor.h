@@ -27,13 +27,11 @@ public:
 
     void castRay(ray r);
     
-    template<typename Widget>
     Transform* AddTransform(float3 position){
 
         auto transform = std::make_unique<Transform>();
         transform->setPosition(position);
 
-        transform->addWidget<Widget>(2);
 
         transforms.push_back(std::move(transform));    
 
