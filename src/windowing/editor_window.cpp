@@ -5,6 +5,24 @@
 #include "interface_renderer.h"
 #include <vector>
 
+EditorWindow::EditorWindow(
+    Application* app,
+    int width,
+    int height,
+    const std::string& title
+) : Window(app, width, height, title), lineRenderer(this), gridRenderer(this), circleRenderer(this), triangleRenderer(this), editor(app, this)
+{
+    camera.resize(width, height);
+    camera.setPosition(float3(0, 2, 5));
+
+    getInput()->addKey("e");
+    getInput()->addKey("t");
+    getInput()->addKey("r");
+    getInput()->addKey("s");
+    getInput()->addKey("m");
+    getInput()->addKey("left_ctrl");
+}
+
 int EditorWindow::onUpdate(float deltaTime)
 {
     lineRenderer.clear();

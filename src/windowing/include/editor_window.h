@@ -22,17 +22,7 @@ public:
         int width = 1200,
         int height = 980,
         const std::string& title = "EditorWindow"
-    ) : Window(app, width, height, title), lineRenderer(this), gridRenderer(this), circleRenderer(this), triangleRenderer(this), editor(app, this)
-    {
-        camera.resize(width, height);
-
-        getInput()->addKey("e");
-        getInput()->addKey("t");
-        getInput()->addKey("r");
-        getInput()->addKey("s");
-        getInput()->addKey("m");
-        getInput()->addKey("left_ctrl");
-    }
+    );
 
     
     /*~EditorWindow(){

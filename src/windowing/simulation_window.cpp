@@ -1,6 +1,7 @@
 #include "simulation_window.h"
 #include "app.h"
 #include "color_utils.h"
+#include "graphics_data.h"
 #include "interface_renderer.h"
 #include "scalars_math.h"
 #include "physics.h"
@@ -8,13 +9,14 @@
 #include <vector>
 
 #include "imgui.h"
+#include "triangle_renderer.h"
 
 SimulationWindow::SimulationWindow( 
     Application* app,       
     int width,
     int height,
     const std::string& title
-    ) : Window(app, width, height, title), gridRenderer(this), lineRenderer(this), circleRenderer(this), physicsSimulation(app)
+    ) : Window(app, width, height, title), gridRenderer(this), lineRenderer(this), circleRenderer(this), triangleRenderer(this), physicsSimulation(app)
 {
     camera.resize(width, height);
 }
@@ -31,45 +33,19 @@ int SimulationWindow::onUpdate(float deltaTime)
     circleRenderer.clear();
 
     float simDelta = 0.01f;
-    int subSteps = 5;
+    int subSteps = 3;
    
     aabb bounds = aabb(float3(-10, 0, -10), float3(10, 20, 10));
     physicsSimulation.progress(simDelta, subSteps, bounds);
 
-
-    const std::vector<float3>& positions = physicsSimulation.getPositions();
-    const std::vector<particleinfo> pinfos = physicsSimulation.GetInfos();
-
-    for (size_t i = 0; i < positions.size(); i++)
-    {
-        circleRenderer.addCircle(
-            positions[i],
-            pinfos[i].radius,
-            Colors::Pink
-        );
-    }
-
     drawAabb(lineRenderer, bounds, Colors::White);
 
-    ImGui::Begin("Sim");
+    GraphicsData g = physicsSimulation.GetGraphics();
 
-    ImGui::Text("3D UI");
-
-    static float gridSize = 1.0f;
-    ImGui::SliderFloat(
-        "Grid size",
-        &gridSize,
-        0.1f,
-        10.0f
-    );
-
-    if (ImGui::Button("Reset camera"))
-    {
-        // Reset camera here.
-        std::cout << "click" << std::endl;
-    }
-
-    ImGui::End();
+    lineRenderer.loadGraphicsData(g);
+    circleRenderer.loadGraphicsData(g);
+    triangleRenderer.loadGraphicsData(g);
+    
 
     return 0;
 }
@@ -115,6 +91,7 @@ std::vector<InterfaceRenderer*> SimulationWindow::get3DRenderers()
     renderers.push_back(&gridRenderer);
     renderers.push_back(&lineRenderer);
     renderers.push_back(&circleRenderer);
+    renderers.push_back(&triangleRenderer);
 
     return renderers;
 }

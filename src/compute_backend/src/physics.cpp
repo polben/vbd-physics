@@ -1,15 +1,17 @@
 #include "physics.h"
 
 #include "compute_shader.h"
+#include "fem_binder.h"
 #include "fem_uploader.h"
+#include "graphics_data.h"
+#include "mesh_widget.h"
 #include "scalars_math.h"
 #include <memory>
 #include <string>
 #include <vector>
 
 Physics::Physics(Application* app)
-    : OpenglContext(app),
-        bufferManager(this)
+    : OpenglContext(app), bufferManager(this), femBinder(this)
 {
     bufferManager.addBuffer(std::string(FemUploader::POSITION_BUFFER));
     bufferManager.addBuffer(std::string(FemUploader::VELOCITY_BUFFER));
@@ -372,15 +374,22 @@ std::vector<particleinfo> Physics::GetInfos()
     return particleInfos;
 }
 
-bool Physics::AddBody(FemData& data){
+bool Physics::AddBody(FemData& data, MeshWidget* meshWidget){
     bodyid bodyid = FemUploader::Upload(data, this, &bufferManager);
+
+    
 
     if(bodyid.IsNull()){
         std::cerr << "Failed to upload body" << std::endl;
         return false;
-    }else{
-        return true;
     }
+
+    if(meshWidget){
+        std::cout << "mesh widget is not null" << std::endl;
+        femBinder.AddMesh(bodyid, meshWidget);
+    }
+
+    return true;
 }
 
 int Physics::GetBodyCount(){
@@ -401,4 +410,19 @@ int Physics::getTotalParticleCount() const
     }
 
     return count;
+}
+
+GraphicsData Physics::GetGraphics(){
+    GraphicsData g;
+
+    std::vector<float3> positions = getPositions();
+    std::vector<particleinfo> infos = GetInfos();
+
+    for(int i = 0; i < positions.size(); i++){
+        g.addCircle(positions[i], infos[i].radius);
+    }
+    
+    femBinder.DrawMeshes(&g);
+
+    return g;
 }

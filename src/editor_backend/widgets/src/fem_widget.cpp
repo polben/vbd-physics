@@ -24,6 +24,55 @@ FemWidget::FemWidget(Transform* transform, int precedence, FemData* initialData)
 
 }
 
+FemWidget::FemWidget(Transform* transform, MeshWidget* meshWidget) : BaseWidget(transform, 2){
+    this->meshWidget = meshWidget;
+
+    const std::vector<float3>& vertices = meshWidget->GetVertices();
+    const std::vector<int>& triangleIndexes = meshWidget->GetTriangles();
+
+    FemData triangleFem;
+
+    for(int i = 0; i < vertices.size(); i++){
+        triangleFem.positions.push_back(vertices[i]);
+
+        particleinfo info;
+        info.SetDynamic(true);
+        info.SetMass(1);
+        info.SetRadius(0.01);
+
+        triangleFem.particleInfos.push_back(info);
+    }
+
+    for(int i = 0; i < triangleIndexes.size(); i+=3){
+        int v1i = triangleIndexes[i + 0];
+        int v2i = triangleIndexes[i + 1];
+        int v3i = triangleIndexes[i + 2];
+
+        float3 v1 = vertices[v1i];
+        float3 v2 = vertices[v2i];
+        float3 v3 = vertices[v3i];
+
+        distanceconstraint dc;
+        dc.indexA = v1i;
+        dc.indexB = v2i;
+        dc.distance = float3::distance(v1, v2);
+        triangleFem.distanceEdges.push_back(dc);
+
+        dc.indexA = v2i;
+        dc.indexB = v3i;
+        dc.distance = float3::distance(v2, v3);
+        triangleFem.distanceEdges.push_back(dc);
+
+        dc.indexA = v3i;
+        dc.indexB = v1i;
+        dc.distance = float3::distance(v3, v1);
+        triangleFem.distanceEdges.push_back(dc);
+    }
+
+    SetData(triangleFem);
+
+}
+
 // overrides
 std::unique_ptr<BaseInteraction> FemWidget::createInteraction() {
     return std::make_unique<FemInteraction>(this);

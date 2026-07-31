@@ -3,12 +3,15 @@
 #include "compute_buffer_manager.h"
 #include "activate_context.h"
 #include "compute_shader.h"
+#include "fem_binder.h"
 #include "fem_data.h"
 #include "opengl_context.h"
 #include "scalars_math.h"
 
 #include <memory>
 #include <vector>
+
+#include "mesh_widget.h"
 
 class Physics : public OpenglContext
 {
@@ -27,16 +30,19 @@ private:
 
     ComputeBufferManager bufferManager;
 
+    FemBinder femBinder;
+
 public:
 
     // Logic
     Physics(Application* app);
 
+
     bool progress(float progressDelta, int subSteps, aabb& bounds);
 
     int contextUpdate(float deltaTime) override;
 
-    bool AddBody(FemData& data);
+    bool AddBody(FemData& data, MeshWidget* meshWidget = nullptr);
 
     // Accessors
     int GetBodyCount();
@@ -50,4 +56,6 @@ public:
     std::vector<float3> getVelocities();
 
     std::vector<particleinfo> GetInfos();
+
+    GraphicsData GetGraphics();
 };

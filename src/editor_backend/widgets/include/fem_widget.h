@@ -3,6 +3,8 @@
 #include "fem_data.h"
 #include "graphics_data.h"
 #include "base_widget.h"
+#include "mesh_widget.h"
+#include "transform.h"
 
 #include <memory>
 #include <vector>
@@ -19,7 +21,7 @@ public:
     FemWidget(Transform* transform, int precedence, FemData* initialData = nullptr);
     // ~FemWidget() = default;, wont compile
     ~FemWidget();
-    
+    FemWidget(Transform* transform, MeshWidget* meshWidget);    
 
     void SetData(const FemData& newData);
     FemData GetPhysicsData() override;
@@ -35,5 +37,5 @@ protected:
 private:
 
     FemData data;
-
+    MeshWidget* meshWidget;
 };

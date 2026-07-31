@@ -2,10 +2,12 @@
 
 #include "app.h"
 #include "circle_renderer.h"
+#include "graphics_data.h"
 #include "grid_renderer.h"
 #include "interface_renderer.h"
 #include "line_renderer.h"
 #include "physics.h"
+#include "triangle_renderer.h"
 #include "window.h"
 #include "camera.h"
 
@@ -47,6 +49,7 @@ private:
     GridRenderer gridRenderer;
     LineRenderer lineRenderer;
     CircleRenderer circleRenderer;
+    TriangleRenderer triangleRenderer;
 
 private:
     float moveSpeed = 2.5f;

@@ -172,13 +172,28 @@ void Editor::update(UserInput* input, Camera* camera, GraphicsData* editorData, 
 
 
         for(std::unique_ptr<Transform>& transform : transforms){
+
             std::vector<std::unique_ptr<BaseWidget>>& widets = transform->getWidgets();
+
+            FemData femDatUpload;
             for(const std::unique_ptr<BaseWidget>& widget : widets){
-                FemData data = widget->GetPhysicsData();
-                if(!data.IsNull()){
-                    physics->AddBody(data);
+                FemWidget* femWidget = dynamic_cast<FemWidget*>(widget.get());
+                if(femWidget){
+                    femDatUpload = femWidget->GetPhysicsData();
+                    break;
                 }
             }
+
+            MeshWidget* meshWidgetUpload;
+            for(const std::unique_ptr<BaseWidget>& widget : widets){
+                MeshWidget* meshWidget = dynamic_cast<MeshWidget*>(widget.get());
+                if(meshWidget){
+                    meshWidgetUpload = meshWidget;
+                    break;
+                }
+            }
+
+            physics->AddBody(femDatUpload, meshWidgetUpload);
         }
     }
 
@@ -205,8 +220,9 @@ void Editor::update(UserInput* input, Camera* camera, GraphicsData* editorData, 
             USDMesh& mesh = meshes[i];
 
             float3 spacing = float3::X * 3;
-            Transform* t = AddTransform(meshes.size() / -2.0 * spacing + spacing * i);
-            BaseWidget* widget = t->addWidget<MeshWidget>(mesh);
+            Transform* t = AddTransform(meshes.size() / -2.0 * spacing + spacing * i + float3::Y * 2);
+            MeshWidget* meshWidget = (MeshWidget*)t->addWidget<MeshWidget>(mesh);
+            FemWidget* femWidget = (FemWidget*)t->addWidget<FemWidget>(meshWidget);
         }
     }
 }

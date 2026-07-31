@@ -43,6 +43,7 @@ add_library(corelibs
     src/compute_backend/src/compute_shader.cpp
     src/compute_backend/src/opengl_shader.cpp
     src/compute_backend/src/shader_parser.cpp
+    src/compute_backend/src/fem_binder.cpp
 
     # data and algorithms
     src/data/math/src/scalars.cpp

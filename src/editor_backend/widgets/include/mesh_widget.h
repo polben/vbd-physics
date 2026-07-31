@@ -15,7 +15,14 @@ public:
     FemData GetPhysicsData() override;
     std::vector<obb> GetOBBs() override;
 
+    const std::vector<float3>& GetVertices() const{
+        return vertices;
+    }
     
+    const std::vector<int>& GetTriangles() const{
+        return triangles;
+    }
+
 protected:
     GraphicsData onGetRenderData(UserInput* input) override;
     std::unique_ptr<BaseInteraction> createInteraction() override;
