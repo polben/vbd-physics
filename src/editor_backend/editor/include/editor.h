@@ -5,6 +5,7 @@
 #include "graphics_data.h"
 #include "physics.h"
 #include "scalars_math.h"
+#include "scene.h"
 #include "transform.h"
 
 #include <vector>
@@ -21,6 +22,9 @@ class EditorWindow;
 class Editor {
 
 public:
+    std::string sceneName = "/home/ben/scenes/scene.usdc";
+
+
     Editor(Application* app, EditorWindow* editorWindow);
 
     void update(UserInput* input, Camera* camera, GraphicsData* editorData, GraphicsData* debugData = nullptr);
@@ -38,8 +42,15 @@ public:
         return transforms.back().get();
     }
 
+    Scene* GetScene(){
+        return scene.get();
+    }
+    
 private:
     void updatePrecedence(Transform* transform, UserInput* input);
+
+    void loadScene(std::string filePath);
+    void loadSceneToPhysics();
 
 private:
     std::vector<std::unique_ptr<Transform>> transforms;
@@ -53,14 +64,14 @@ private:
 
     bool showWidgetBoundingBoxes = false;
 
-    Physics* physics;
     EditorWindow* editorWindow;
 
     Application* app;
 
     bool drawFemWidgets = true;
 
-    USDReader reader;
 
-    
+    std::unique_ptr<Scene> scene;
+    std::unique_ptr<Physics> physics;
+
 };

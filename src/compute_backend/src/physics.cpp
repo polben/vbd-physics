@@ -10,9 +10,10 @@
 #include <string>
 #include <vector>
 
-Physics::Physics(Application* app)
-    : OpenglContext(app), bufferManager(this), femBinder(this)
+Physics::Physics(Application* app, Editor* editor)
+    : OpenglContext(app), bufferManager(this), femBinder(std::make_unique<FemBinder>(this)), editorPointer(editor)
 {
+
     bufferManager.addBuffer(std::string(FemUploader::POSITION_BUFFER));
     bufferManager.addBuffer(std::string(FemUploader::VELOCITY_BUFFER));
     bufferManager.addBuffer(std::string(FemUploader::INFO_BUFFER));
@@ -161,10 +162,12 @@ Physics::Physics(Application* app)
     
 }
 
-   
-
-bool Physics::progress(float progressDelta, int subSteps, aabb& bounds)
+bool Physics::progress()
 {
+    float progressDelta = simSettings.deltaTime;
+    int subSteps = simSettings.substeps;
+    aabb bounds = simSettings.bounds;
+
     if (progressDelta <= 0.0f)
     {
         return true;
@@ -345,6 +348,8 @@ bool Physics::progress(float progressDelta, int subSteps, aabb& bounds)
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
     }
 
+    frameNumber++;
+
     return true;
 }
 
@@ -386,7 +391,7 @@ bool Physics::AddBody(FemData& data, MeshWidget* meshWidget){
 
     if(meshWidget){
         std::cout << "mesh widget is not null" << std::endl;
-        femBinder.AddMesh(bodyid, meshWidget);
+        femBinder->AddMesh(bodyid, meshWidget);
     }
 
     return true;
@@ -412,6 +417,7 @@ int Physics::getTotalParticleCount() const
     return count;
 }
 
+
 GraphicsData Physics::GetGraphics(){
     GraphicsData g;
 
@@ -422,7 +428,5 @@ GraphicsData Physics::GetGraphics(){
         g.addCircle(positions[i], infos[i].radius);
     }
     
-    femBinder.DrawMeshes(&g);
-
     return g;
 }

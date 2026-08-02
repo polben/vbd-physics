@@ -21,7 +21,7 @@ public:
         Application* app,
         int width = 1200,
         int height = 980,
-        const std::string& title = "EditorWindow"
+        const std::string& title = "Editor View"
     );
 
     

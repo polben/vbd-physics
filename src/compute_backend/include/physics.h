@@ -12,6 +12,9 @@
 #include <vector>
 
 #include "mesh_widget.h"
+#include "simulation_settings.h"
+
+class Editor;
 
 class Physics : public OpenglContext
 {
@@ -30,15 +33,14 @@ private:
 
     ComputeBufferManager bufferManager;
 
-    FemBinder femBinder;
+    std::unique_ptr<FemBinder> femBinder;
 
 public:
 
     // Logic
-    Physics(Application* app);
+    Physics(Application* app, Editor* editor);
 
-
-    bool progress(float progressDelta, int subSteps, aabb& bounds);
+    bool progress();
 
     int contextUpdate(float deltaTime) override;
 
@@ -58,4 +60,29 @@ public:
     std::vector<particleinfo> GetInfos();
 
     GraphicsData GetGraphics();
+
+    FemBinder* GetFemBinder(){
+        return femBinder.get();
+    }
+
+    SimulationSettings* GetGlobalSettings(){
+        return &simSettings;
+    }
+
+    Editor* GetEditorPointer(){
+        return editorPointer;
+    }
+    
+    void SetGlobalSettings(SimulationSettings& simSettings){
+        this->simSettings = simSettings;
+    }
+
+    int GetFrameNumber(){
+        return frameNumber;
+    }
+
+private:
+    int frameNumber = 1;
+    SimulationSettings simSettings;
+    Editor* editorPointer; 
 };

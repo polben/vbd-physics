@@ -48,6 +48,8 @@ add_library(corelibs
     # data and algorithms
     src/data/math/src/scalars.cpp
 
+
+
     # algorithms
     src/editor_backend/algorithms/src/algorithm_utils.cpp
     src/editor_backend/algorithms/src/selection.cpp
@@ -86,6 +88,9 @@ add_library(corelibs
     src/editor_backend/tracing/src/tracable_tracer.cpp
     src/editor_backend/tracing/src/widget_tracer.cpp
 
+    # usd scenes
+    src/editor_backend/scene/src/scene.cpp
+    src/editor_backend/scene/src/poly_mesh.cpp
 
     # windowing
     src/windowing/input/src/user_input.cpp
@@ -139,7 +144,7 @@ target_include_directories(corelibs PUBLIC
 
     # data
     src/data/math/include
-    src/data/fem/include
+    src/data/3d/include
 
 
     # windowing
@@ -152,6 +157,9 @@ target_include_directories(corelibs PUBLIC
     # persistence
     src/persistence/usd/include
     
+    # usd scene
+    src/editor_backend/scene/include
+
 
     src/render_backend/shaders/debug/include
 

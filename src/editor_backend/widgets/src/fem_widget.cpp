@@ -28,7 +28,7 @@ FemWidget::FemWidget(Transform* transform, MeshWidget* meshWidget) : BaseWidget(
     this->meshWidget = meshWidget;
 
     const std::vector<float3>& vertices = meshWidget->GetVertices();
-    const std::vector<int>& triangleIndexes = meshWidget->GetTriangles();
+    const std::vector<int>& triangleIndexes = meshWidget->GetTriangleFans();
 
     FemData triangleFem;
 

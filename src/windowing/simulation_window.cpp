@@ -1,6 +1,7 @@
 #include "simulation_window.h"
 #include "app.h"
 #include "color_utils.h"
+#include "fem_binder.h"
 #include "graphics_data.h"
 #include "interface_renderer.h"
 #include "scalars_math.h"
@@ -8,18 +9,31 @@
 
 #include <vector>
 
-#include "imgui.h"
+#include "simulation_settings.h"
 #include "triangle_renderer.h"
+
+#include "editor.h"
 
 SimulationWindow::SimulationWindow( 
     Application* app,       
     int width,
     int height,
     const std::string& title
-    ) : Window(app, width, height, title), gridRenderer(this), lineRenderer(this), circleRenderer(this), triangleRenderer(this), physicsSimulation(app)
+    ) : Window(app, width, height, title), gridRenderer(this), lineRenderer(this), circleRenderer(this), triangleRenderer(this)
 {
     camera.resize(width, height);
+
+    std::cout << "Press space to start and pause the simulation" << std::endl;
+    getInput()->addKey("space");
+
 }
+
+SimulationWindow::~SimulationWindow(){
+    if(physicsPointer){
+        physicsPointer->GetEditorPointer()->GetScene()->Close();
+    }
+}
+
 
 static void drawAabb(
     LineRenderer& lineRenderer,
@@ -32,22 +46,86 @@ int SimulationWindow::onUpdate(float deltaTime)
     lineRenderer.clear();
     circleRenderer.clear();
 
-    float simDelta = 0.01f;
-    int subSteps = 3;
+    if(!physicsPointer){
+        std::cerr << "No physics instance associated with physics window" << std::endl;
+        return 1;
+    } 
    
-    aabb bounds = aabb(float3(-10, 0, -10), float3(10, 20, 10));
-    physicsSimulation.progress(simDelta, subSteps, bounds);
+    SimulationSettings* currentSettings = physicsPointer->GetGlobalSettings();
+    drawAabb(lineRenderer, currentSettings->bounds, Colors::White);
 
-    drawAabb(lineRenderer, bounds, Colors::White);
+    if(physicsPointer){
 
-    GraphicsData g = physicsSimulation.GetGraphics();
+        if(!stageInitialized){
+            Scene* currentScene = physicsPointer->GetEditorPointer()->GetScene();
 
-    lineRenderer.loadGraphicsData(g);
-    circleRenderer.loadGraphicsData(g);
-    triangleRenderer.loadGraphicsData(g);
+            currentScene->GetStagePointer()->SetStartTimeCode(1);
+            currentScene->GetStagePointer()->SetEndTimeCode(300);
+            currentScene->GetStagePointer()->SetTimeCodesPerSecond(100);
+
+            stageInitialized = true;
+        }
+
+        if(getInput()->isReleased("space")){
+            paused = !paused;
+        }
+
+        if(!paused){
+            physicsPointer->progress();
+        }
+
+        WriteMeshesToStage(physicsPointer, physicsPointer->GetEditorPointer());
+
+        GraphicsData physicsGraphics = physicsPointer->GetGraphics();
+
+        FemBinder* physicsBinder = physicsPointer->GetFemBinder();
+        physicsBinder->DrawMeshes(&physicsGraphics);
+
+        lineRenderer.loadGraphicsData(physicsGraphics);
+        circleRenderer.loadGraphicsData(physicsGraphics);
+        triangleRenderer.loadGraphicsData(physicsGraphics);
+        
+    }else{
+        std::cout << "Simulation View: No physics instance" << std::endl;
+        return 1;
+    }
     
 
     return 0;
+}
+
+void SimulationWindow::WriteMeshesToStage(Physics* physics, Editor* editor)
+{
+    FemBinder* femBinder = physics->GetFemBinder();
+    
+    std::vector<float3> positions = physics->getPositions();
+
+    for (const MeshBinding& binding : femBinder->GetMeshBindings())
+    {
+        const PolyMesh& polyMesh = binding.mesh->GetPolyMesh();
+
+        const auto& binds = binding.bindings;
+
+        std::vector<float3> newPositions;
+        newPositions.reserve(binds.size());
+
+        for (const VertexBind& bind : binds)
+        {
+            float3 world =
+                positions[bind.particleIndex] + bind.offset;
+
+            pxr::GfVec3d p(world.x, world.y, world.z);
+
+            pxr::GfVec3d local = polyMesh.GetWorldToLocal().Transform(p);
+
+            newPositions.push_back(float3(local[0], local[1],local[2]));
+        }
+
+        Scene* currentScene = editor->GetScene();
+        polyMesh.WriteAnimationFrame(currentScene->GetStagePointer(), physics->GetFrameNumber(), newPositions);
+
+        
+    }
 }
 
 static void drawAabb(

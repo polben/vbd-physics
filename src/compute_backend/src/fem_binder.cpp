@@ -6,6 +6,7 @@
 #include "fem_binder.h"
 #include "mesh_widget.h"
 #include "scalars_math.h"
+#include <pxr/usd/sdf/path.h>
 #include <vector>
 
 #include "transform.h"
@@ -26,7 +27,7 @@ bool FemBinder::AddMesh(bodyid& bodyId, MeshWidget* meshWidget)
 
     MeshBinding binding;
     binding.mesh = meshWidget;
-
+    binding.bodyId = bodyId;
     binding.bindings.reserve(meshVertices.size());
 
     Transform* widgetTransform = meshWidget->getParent();
@@ -68,7 +69,7 @@ void FemBinder::DrawMeshes(GraphicsData* graphics)
     for (const MeshBinding& binding : meshes)
     {
         const auto& binds = binding.bindings;
-        const auto& tris = binding.mesh->GetTriangles();
+        const auto& tris = binding.mesh->GetTriangleFans();
 
         for (size_t i = 0; i < tris.size(); i += 3)
         {
@@ -84,3 +85,5 @@ void FemBinder::DrawMeshes(GraphicsData* graphics)
         }
     }
 }
+
+

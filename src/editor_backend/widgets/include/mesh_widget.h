@@ -2,26 +2,28 @@
 
 
 #include "base_widget.h"
-#include "usd_reader.h"
+#include "poly_mesh.h"
 #include <vector>
 
 
 class MeshWidget : public BaseWidget{
 
 public:
-    MeshWidget(Transform* parentTransform, USDMesh& meshData);
+    MeshWidget(Transform* parentTransform, const PolyMesh& polyMesh);
 
+    const std::vector<float3>& GetVertices(){
+        return polyMesh.Vertices();
+    }
+    const std::vector<int>& GetTriangleFans() const{
+        return polyMesh.GetTriangleFans();
+    };
+
+    const PolyMesh& GetPolyMesh(){
+        return polyMesh;
+    }
 
     FemData GetPhysicsData() override;
     std::vector<obb> GetOBBs() override;
-
-    const std::vector<float3>& GetVertices() const{
-        return vertices;
-    }
-    
-    const std::vector<int>& GetTriangles() const{
-        return triangles;
-    }
 
 protected:
     GraphicsData onGetRenderData(UserInput* input) override;
@@ -29,7 +31,5 @@ protected:
 
 
 private:
-    std::vector<float3> vertices;
-    std::vector<int> triangles;
-
+    const PolyMesh&  polyMesh;
 };

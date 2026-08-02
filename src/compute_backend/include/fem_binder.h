@@ -19,6 +19,14 @@ public:
     float3 offset;
 };
 
+class MeshBinding
+{
+public:
+    MeshWidget* mesh;
+    std::vector<VertexBind> bindings;
+    bodyid bodyId;
+};
+
 class FemBinder{
 
 public:
@@ -27,14 +35,14 @@ public:
     bool AddMesh(bodyid& bodyId, MeshWidget* meshWidget);
 
     void DrawMeshes(GraphicsData* graphics);
+    void WriteMeshesToStage(pxr::UsdStageRefPtr& stage, int frameNumber);
 
+    std::vector<MeshBinding>& GetMeshBindings(){
+        return meshes;
+    }
 private:
 
-    struct MeshBinding
-    {
-        MeshWidget* mesh;
-        std::vector<VertexBind> bindings;
-    };
+    
 
     Physics* physics;
 
