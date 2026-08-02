@@ -3,6 +3,7 @@
 #include "activate_context.h"
 #include "opengl_context.h"
 #include "physics.h"
+#include <vector>
 
 namespace FemUploader {
 
@@ -23,6 +24,8 @@ bodyid Upload(
     }
 
     std::vector<float3> initialPositions = femData.Positions();
+    std::vector<float3> initialForces = std::vector<float3>(initialPositions.size());
+
     std::vector<particleinfo> infos = femData.Infos();
     std::vector<distanceconstraint> distances = femData.Distances();
     std::vector<volumeconstraint> volumes = femData.Volumes();
@@ -76,6 +79,11 @@ bodyid Upload(
     bufferManager->AppendData(
         std::string(POSITION_BUFFER),
         initialPositions
+    );
+
+    bufferManager->AppendData(
+        std::string(FORCE_BUFFER),
+        initialForces
     );
 
     bufferManager->AppendData(

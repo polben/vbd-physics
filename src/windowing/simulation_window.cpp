@@ -70,11 +70,9 @@ int SimulationWindow::onUpdate(float deltaTime)
             paused = !paused;
         }
 
-        if(!paused){
-            physicsPointer->progress();
-        }
+        physicsPointer->NewFrame();
 
-        WriteMeshesToStage(physicsPointer, physicsPointer->GetEditorPointer());
+        //WriteMeshesToStage(physicsPointer, physicsPointer->GetEditorPointer());
 
         GraphicsData physicsGraphics = physicsPointer->GetGraphics();
 

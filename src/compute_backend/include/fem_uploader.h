@@ -13,6 +13,7 @@ namespace FemUploader{
 
     static constexpr std::string_view POSITION_BUFFER = "positions";
     static constexpr std::string_view VELOCITY_BUFFER = "velocities";
+    static constexpr std::string_view FORCE_BUFFER = "forces";
     static constexpr std::string_view INFO_BUFFER    = "particleInfos";
     static constexpr std::string_view DISTANCE_BUFFER    = "distanceConstraints";
     static constexpr std::string_view FLOAT4_DELTA_BUFFER    = "float4DeltaBuffer";

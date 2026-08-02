@@ -28,6 +28,12 @@ private:
     std::unique_ptr<ComputeShader> collapseDeltaShader;
     std::unique_ptr<ComputeShader> collisionVelocityOverlap;
     
+    std::unique_ptr<ComputeShader> gravityForceShader;
+    std::unique_ptr<ComputeShader> intergratePositionForceShader;
+    std::unique_ptr<ComputeShader> zeroForcesShader;
+    std::unique_ptr<ComputeShader> groundForceShader;
+    std::unique_ptr<ComputeShader> springForceShader;
+    std::unique_ptr<ComputeShader> addDeltaToForceShader;
 
     std::vector<bodyid> managedBodies;
 
@@ -42,7 +48,9 @@ public:
 
     bool progress();
 
-    int contextUpdate(float deltaTime) override;
+    bool NewFrame();
+    
+    int contextUpdate(float deltaTime) override {return 0; };
 
     bool AddBody(FemData& data, MeshWidget* meshWidget = nullptr);
 
@@ -80,6 +88,19 @@ public:
     int GetFrameNumber(){
         return frameNumber;
     }
+
+    
+private:
+    bool validateFrameSettings(SimulationSettings& simSettings);
+
+    void calculateForces(SimulationSettings* settings);
+    void integrate(SimulationSettings* settings);
+    void zeroForces();
+    void collapseForceDeltas();
+
+    void gravity(SimulationSettings* settings);
+    void ground(SimulationSettings* settings);
+    void spring(SimulationSettings* settings);
 
 private:
     int frameNumber = 1;

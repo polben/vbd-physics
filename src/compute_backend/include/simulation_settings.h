@@ -5,7 +5,7 @@
 class SimulationSettings{
 
 public:
-    int substeps = 1;
+    int substeps = 10;
     float deltaTime = 0.01;
     aabb bounds = aabb(float3(-10, 0, -10), float3(10, 20, 10));
 

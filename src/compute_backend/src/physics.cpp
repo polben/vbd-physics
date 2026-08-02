@@ -6,6 +6,7 @@
 #include "graphics_data.h"
 #include "mesh_widget.h"
 #include "scalars_math.h"
+#include "simulation_settings.h"
 #include <memory>
 #include <string>
 #include <vector>
@@ -13,12 +14,112 @@
 Physics::Physics(Application* app, Editor* editor)
     : OpenglContext(app), bufferManager(this), femBinder(std::make_unique<FemBinder>(this)), editorPointer(editor)
 {
+    bufferManager.addBuffer(std::string(FemUploader::FORCE_BUFFER));
+
 
     bufferManager.addBuffer(std::string(FemUploader::POSITION_BUFFER));
     bufferManager.addBuffer(std::string(FemUploader::VELOCITY_BUFFER));
     bufferManager.addBuffer(std::string(FemUploader::INFO_BUFFER));
     bufferManager.addBuffer(std::string(FemUploader::DISTANCE_BUFFER));
     bufferManager.addBuffer(std::string(FemUploader::FLOAT4_DELTA_BUFFER));
+
+
+    gravityForceShader = std::make_unique<ComputeShader>(
+        "gravity_force.comp",
+        this,
+        bufferManager,
+        std::vector<std::string>{
+            std::string(FemUploader::FORCE_BUFFER),
+            std::string(FemUploader::INFO_BUFFER)
+        },
+        std::vector<std::string>{
+            "bodyParticleStart",
+            "bodyParticleEnd"
+        }
+    );
+
+    intergratePositionForceShader = std::make_unique<ComputeShader>(
+        "integrate_positions_force.comp",
+        this,
+        bufferManager,
+        std::vector<std::string>{
+            std::string(FemUploader::POSITION_BUFFER),
+            std::string(FemUploader::VELOCITY_BUFFER),
+            std::string(FemUploader::FORCE_BUFFER),
+            std::string(FemUploader::INFO_BUFFER)
+        },
+        std::vector<std::string>{
+            "deltaTime",
+            "subSteps",
+            "bodyParticleStart",
+            "bodyParticleEnd"
+        }
+    );
+
+    zeroForcesShader = std::make_unique<ComputeShader>(
+        "zero_forces.comp",
+        this,
+        bufferManager,
+        std::vector<std::string>{
+            std::string(FemUploader::FORCE_BUFFER)
+        },
+        std::vector<std::string>{
+            "particleStart",
+            "particleEnd"
+        }
+    );
+
+    groundForceShader = std::make_unique<ComputeShader>(
+        "ground_force.comp",
+        this,
+        bufferManager,
+        std::vector<std::string>{
+            std::string(FemUploader::POSITION_BUFFER),
+            std::string(FemUploader::VELOCITY_BUFFER),
+            std::string(FemUploader::FORCE_BUFFER),
+            std::string(FemUploader::INFO_BUFFER)
+        },
+        std::vector<std::string>{
+            "bodyParticleStart",
+            "bodyParticleEnd",
+            "groundHeight",
+            "stiffness",
+            "damping"
+        }
+    );
+
+    springForceShader = std::make_unique<ComputeShader>(
+        "spring_force.comp",
+        this,
+        bufferManager,
+        std::vector<std::string>{
+            std::string(FemUploader::POSITION_BUFFER),
+            std::string(FemUploader::VELOCITY_BUFFER),
+            std::string(FemUploader::INFO_BUFFER),
+            std::string(FemUploader::DISTANCE_BUFFER),
+            std::string(FemUploader::FLOAT4_DELTA_BUFFER)
+        },
+        std::vector<std::string>{
+            "distanceStart",
+            "distanceEnd",
+            "springForce",
+            "springDamping"
+        }
+    );
+
+    addDeltaToForceShader = std::make_unique<ComputeShader>(
+        "add_delta_to_force.comp",
+        this,
+        bufferManager,
+        std::vector<std::string>{
+            std::string(FemUploader::FORCE_BUFFER),
+            std::string(FemUploader::FLOAT4_DELTA_BUFFER)
+        },
+        std::vector<std::string>{
+            "particleStart",
+            "particleEnd"
+        }
+    );
 
     gravityShader = std::make_unique<ComputeShader>(
         "gravity_velocity.comp",
@@ -160,6 +261,204 @@ Physics::Physics(Application* app, Editor* editor)
         }
     );
     
+
+    
+}
+
+bool Physics::validateFrameSettings(SimulationSettings& simSettings){
+    if (simSettings.deltaTime <= 0.0f)
+    {
+        std::cerr << "Delta time is smaller than 0" << std::endl;
+        return false;;
+    }
+
+    if (simSettings.substeps <= 0)
+    {
+        std::cerr << "Simulation::progress failed: subSteps must be positive." << std::endl;
+        return false;
+    }
+
+
+    if (getTotalParticleCount() <= 0)
+    {
+        std::cerr << "No particles to simulate" << std::endl;
+        return false;
+    }
+
+
+    return true;
+}
+
+
+bool Physics::NewFrame(){
+    if(!validateFrameSettings(simSettings)){
+        return false;
+    }
+
+    ActivateContext active(this);
+
+    for(int substep = 0; substep < simSettings.substeps; substep++){
+        zeroForces();
+        calculateForces(&simSettings);
+        
+        
+        float deltaTime = simSettings.deltaTime / simSettings.substeps;
+        integrate(&simSettings);
+    }
+
+    frameNumber++;
+    return true;
+};
+
+void Physics::calculateForces(SimulationSettings* settings){
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+    gravity(settings);
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+    ground(settings);
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+    spring(settings);
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+    collapseForceDeltas();
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+}
+
+void Physics::gravity(SimulationSettings* settings){
+    for (bodyid& body : managedBodies)
+    {
+        const int bodyParticleCount = body.ParticleCount();
+
+        if (bodyParticleCount <= 0)
+        {
+            continue;
+        }
+
+        gravityForceShader->dispatch(
+            bodyParticleCount,
+            {
+                {"bodyParticleStart", body.particleRange.x},
+                {"bodyParticleEnd", body.particleRange.y}
+            }
+        );
+    }
+}
+
+void Physics::ground(SimulationSettings* settings)
+{
+    constexpr float groundHeight = 0.0f;
+    constexpr float stiffness = 5000.0f;
+    constexpr float damping = 50.0f;
+
+    for (bodyid& body : managedBodies)
+    {
+        const int particleCount = body.ParticleCount();
+
+        if (particleCount <= 0)
+            continue;
+
+        groundForceShader->dispatch(
+            particleCount,
+            {
+                {"bodyParticleStart", body.particleRange.x},
+                {"bodyParticleEnd", body.particleRange.y},
+                {"groundHeight", groundHeight},
+                {"stiffness", stiffness},
+                {"damping", damping}
+            });
+    }
+}
+
+void Physics::spring(SimulationSettings*)
+{
+    constexpr float damping = 1.0f;
+    constexpr float stiffness = 4000.0f;
+
+    for (bodyid& body : managedBodies)
+    {
+        const int distanceCount = body.DistanceCount();
+
+        if (distanceCount <= 0)
+            continue;
+
+        springForceShader->dispatch(
+            distanceCount,
+            {
+                {"distanceStart", body.distanceRange.x},
+                {"distanceEnd", body.distanceRange.y},
+                {"springForce", stiffness},
+                {"springDamping", damping}
+            }
+        );
+    }
+}
+
+void Physics::zeroForces()
+{
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+    for (bodyid& body : managedBodies)
+    {
+        const int particleCount = body.ParticleCount();
+
+        if (particleCount <= 0)
+        {
+            continue;
+        }
+
+        zeroForcesShader->dispatch(
+            particleCount,
+            {
+                {"particleStart", body.particleRange.x},
+                {"particleEnd", body.particleRange.y}
+            }
+        );
+    }
+
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+}
+
+void Physics::integrate(SimulationSettings* settings){
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+    for (bodyid& body : managedBodies)
+    {
+        const int bodyParticleCount = body.ParticleCount();
+
+        if (bodyParticleCount <= 0)
+        {
+            continue;
+        }
+
+        intergratePositionForceShader->dispatch(
+            bodyParticleCount,
+            {
+                {"deltaTime", settings->deltaTime},
+                {"subSteps", settings->substeps},
+                {"bodyParticleStart", body.particleRange.x},
+                {"bodyParticleEnd", body.particleRange.y}
+            }
+        );
+    }
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+}
+
+void Physics::collapseForceDeltas()
+{
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+
+    for (bodyid& body : managedBodies)
+    {
+        const int particleCount = body.ParticleCount();
+
+        if (particleCount <= 0)
+            continue;
+
+        addDeltaToForceShader->dispatch(
+            particleCount,
+            {
+                {"particleStart", body.particleRange.x},
+                {"particleEnd", body.particleRange.y}
+            });
+    }
+
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
 }
 
 bool Physics::progress()
@@ -351,11 +650,6 @@ bool Physics::progress()
     frameNumber++;
 
     return true;
-}
-
-int Physics::contextUpdate(float deltaTime)
-{
-    return 0;
 }
 
 std::vector<float3> Physics::getPositions()
