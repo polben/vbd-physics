@@ -57,7 +57,8 @@ public:
     {
 
         //init_freefall();
-        init(int3(1, 50, 1),0.5f,float3(0.0f, 50, 0.0f));
+        //init(int3(7, 2, 2),0.5f,float3(0.0f, 4, 0.0f));
+        initCubeWithChain(int3(4, 4, 4),0.5f,float3(0, 14, 0.0f), 10, 0.5, true, true, false);
 
     }
 
@@ -576,7 +577,61 @@ private:
     }
 
 
+    void initCubeWithChain(
+        const int3& dimensions,
+        float cubeSpacing,
+        const float3& center,
+        int chainLength,
+        float chainSpacing,
+        bool axisEdges = true,
+        bool faceDiagonals = true,
+        bool bodyDiagonals = false
+    )
+    {
+        // Build the cube exactly as before
+        init(
+            dimensions,
+            cubeSpacing,
+            center,
+            axisEdges,
+            faceDiagonals,
+            bodyDiagonals);
 
+        if (chainLength <= 0)
+            return;
+
+        // Attach to the corner (Nx-1, Ny-1, Nz-1)
+        const int corner =
+            (dimensions.x - 1)
+            + dimensions.x * (
+                (dimensions.y - 1)
+                + dimensions.y * (dimensions.z - 1));
+
+        const float3 direction(0.0f, -1.0f, 0.0f);
+
+        int previous = corner;
+
+        for (int i = 0; i < chainLength; ++i)
+        {
+            float3 position =
+                positions[corner]
+                + direction * ((i + 1) * chainSpacing);
+
+            positions.push_back(position);
+            velocities.push_back(float3::Zero);
+
+            int current =
+                static_cast<int>(positions.size()) - 1;
+
+            springs.push_back({
+                previous,
+                current,
+                chainSpacing
+            });
+
+            previous = current;
+        }
+    }
     
 
 
@@ -877,5 +932,6 @@ private:
         {
             springs.push_back(spring);
         }
+
     }
 };

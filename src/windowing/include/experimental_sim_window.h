@@ -8,6 +8,7 @@
 #include "explicit_euler.h"
 #include "grid_renderer.h"
 #include "gradient_integrator.h"
+#include "incremental_potential.h"
 #include "interface_renderer.h"
 #include "line_renderer.h"
 #include "camera.h"
@@ -45,7 +46,7 @@ public:
         circleRenderer(this)
     {
         camera.resize(width, height);
-        camera.setPosition(float3(0, 2, 7));
+        camera.setPosition(float3(0, 5, 10));
 
         IntegrationSettings rare(
             0.01, // 0.001
@@ -59,7 +60,7 @@ public:
 
         IntegrationSettings welldone(
             0.01,
-            1000000
+            100000
         );
         welldone.groundStiffness = welldone.springStiffness;
 
@@ -88,7 +89,7 @@ public:
         
         //integrators.push_back(std::make_unique<SubsteppedSemiImplicitEuler<20>>(welldone));
         //integrators.push_back(std::make_unique<SubsteppedSemiImplicitEuler<10>>(welldone));
-        integrators.push_back(std::make_unique<GradientIntegrator>(welldone));
+        integrators.push_back(std::make_unique<IncrementalPotential>(welldone));
         
 
 

@@ -18,6 +18,8 @@ list(APPEND CMAKE_PREFIX_PATH
 
 find_package(pxr REQUIRED)
 
+add_subdirectory(external/Eigen)
+
 
 add_library(corelibs
     external/glad/src/gl.c
@@ -189,6 +191,8 @@ target_link_libraries(corelibs PUBLIC
     # USD
     usd
     usdGeom
+
+    Eigen3::Eigen
 )
 
 
