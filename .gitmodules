@@ -4,3 +4,6 @@
 [submodule "external/OpenUSD"]
 	path = external/OpenUSD
 	url = https://github.com/PixarAnimationStudios/OpenUSD.git
+[submodule "external/Eigen"]
+	path = external/Eigen
+	url = https://gitlab.com/libeigen/eigen.git
