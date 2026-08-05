@@ -205,3 +205,5 @@ target_link_libraries(vbd_physics PRIVATE
 target_compile_definitions(corelibs PUBLIC
     PROJECT_ROOT_DIR="${CMAKE_SOURCE_DIR}"
 )
+
+target_compile_options(corelibs PRIVATE -Wno-deprecated)

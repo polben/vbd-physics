@@ -6,12 +6,13 @@
 
 #include <cmath>
 #include <string>
+#include <vector>
 
-class ImplicitIntegrator final
+class IncrementalPotential final
     : public BaseIntegrator {
 public:
 
-    explicit ImplicitIntegrator(
+    explicit IncrementalPotential(
         IntegrationSettings& settings
     )
         : BaseIntegrator(settings)
@@ -28,7 +29,18 @@ protected:
             return;
         }
 
+        std::vector<float3> oldVelocities = this->velocities;
+        std::vector<float3> oldPositions = this->positions;
 
+        std::vector<Spring>& sprigns = getSprings();
+        Spring s;
+        int a = s.particleA;
+        int b = s.particleB;
+        float restLen = s.restLength;
+
+        // masses are 1 everywhere, but include mass matrix
+
+        
     }
 
     std::string getName() override {
@@ -37,5 +49,8 @@ protected:
     }
 
 private:
+
+   
+    
     
 };

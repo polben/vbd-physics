@@ -19,14 +19,7 @@ class Editor;
 class Physics : public OpenglContext
 {
 private:
-    std::unique_ptr<ComputeShader> gravityShader;
-    std::unique_ptr<ComputeShader> integratePositionsShader;
-    std::unique_ptr<ComputeShader> boundsConstraintShader;
-    std::unique_ptr<ComputeShader> particleCollisionShader;
-    std::unique_ptr<ComputeShader> distanceShader;
-    std::unique_ptr<ComputeShader> zeroDeltaShader;
-    std::unique_ptr<ComputeShader> collapseDeltaShader;
-    std::unique_ptr<ComputeShader> collisionVelocityOverlap;
+    
     
     std::unique_ptr<ComputeShader> gravityForceShader;
     std::unique_ptr<ComputeShader> intergratePositionForceShader;
@@ -34,6 +27,7 @@ private:
     std::unique_ptr<ComputeShader> groundForceShader;
     std::unique_ptr<ComputeShader> springForceShader;
     std::unique_ptr<ComputeShader> addDeltaToForceShader;
+    std::unique_ptr<ComputeShader> edgeCollisionShader;
 
     std::vector<bodyid> managedBodies;
 
@@ -45,8 +39,6 @@ public:
 
     // Logic
     Physics(Application* app, Editor* editor);
-
-    bool progress();
 
     bool NewFrame();
     
@@ -66,6 +58,8 @@ public:
     std::vector<float3> getVelocities();
 
     std::vector<particleinfo> GetInfos();
+
+    std::vector<distanceconstraint> GetDistanceConstraints();
 
     GraphicsData GetGraphics();
 
@@ -101,6 +95,7 @@ private:
     void gravity(SimulationSettings* settings);
     void ground(SimulationSettings* settings);
     void spring(SimulationSettings* settings);
+    void edgeCollision(SimulationSettings* settings);
 
 private:
     int frameNumber = 1;

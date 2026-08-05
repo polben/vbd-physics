@@ -50,8 +50,8 @@ void Application::run()
         return;
     }
 
-    auto tmp = AddContext<EditorWindow>(this);
-    //auto tmp = AddContext<ExperimentalWindow>(this);
+    //auto tmp = AddContext<EditorWindow>(this);
+    auto tmp = AddContext<ExperimentalWindow>(this);
     
     constexpr double targetFPS = 60.0;
     constexpr double targetFrameTime = 1.0 / targetFPS;

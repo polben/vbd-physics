@@ -52,7 +52,3 @@ GraphicsData MeshWidget::onGetRenderData(UserInput* input)
 std::unique_ptr<BaseInteraction> MeshWidget::createInteraction() {
     return nullptr;
 };
-
-std::vector<int>& GetTriangles(){
-
-}

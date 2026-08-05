@@ -4,9 +4,10 @@
 #include "circle_renderer.h"
 #include "color_utils.h"
 #include "dual_integrator.h"
+#include "energy_integrator.h"
 #include "explicit_euler.h"
 #include "grid_renderer.h"
-#include "implicit_integrator.h"
+#include "gradient_integrator.h"
 #include "interface_renderer.h"
 #include "line_renderer.h"
 #include "camera.h"
@@ -31,7 +32,7 @@ class ExperimentalWindow : public Window {
 
 public:
     bool showPathHistory = true;
-    float simSpeed = 0.3;
+    float simSpeed = 1;
 
     ExperimentalWindow(
         Application* app,
@@ -58,7 +59,7 @@ public:
 
         IntegrationSettings welldone(
             0.01,
-            100000
+            1000000
         );
         welldone.groundStiffness = welldone.springStiffness;
 
@@ -86,7 +87,8 @@ public:
         // how weird that these two behave almost identical, with different number of substeps
         
         //integrators.push_back(std::make_unique<SubsteppedSemiImplicitEuler<20>>(welldone));
-        integrators.push_back(std::make_unique<SubsteppedSemiImplicitEuler<10>>(welldone));
+        //integrators.push_back(std::make_unique<SubsteppedSemiImplicitEuler<10>>(welldone));
+        integrators.push_back(std::make_unique<GradientIntegrator>(welldone));
         
 
 

@@ -60,8 +60,8 @@ int SimulationWindow::onUpdate(float deltaTime)
             Scene* currentScene = physicsPointer->GetEditorPointer()->GetScene();
 
             currentScene->GetStagePointer()->SetStartTimeCode(1);
-            currentScene->GetStagePointer()->SetEndTimeCode(300);
-            currentScene->GetStagePointer()->SetTimeCodesPerSecond(100);
+            currentScene->GetStagePointer()->SetEndTimeCode(100);
+            currentScene->GetStagePointer()->SetTimeCodesPerSecond(24);
 
             stageInitialized = true;
         }
@@ -72,7 +72,7 @@ int SimulationWindow::onUpdate(float deltaTime)
 
         physicsPointer->NewFrame();
 
-        //WriteMeshesToStage(physicsPointer, physicsPointer->GetEditorPointer());
+        // WriteMeshesToStage(physicsPointer, physicsPointer->GetEditorPointer());
 
         GraphicsData physicsGraphics = physicsPointer->GetGraphics();
 
