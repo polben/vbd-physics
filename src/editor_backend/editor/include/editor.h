@@ -72,6 +72,5 @@ private:
 
 
     std::unique_ptr<Scene> scene;
-    std::unique_ptr<Physics> physics;
 
 };

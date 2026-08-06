@@ -2,13 +2,11 @@
 
 #include "app.h"
 #include "circle_renderer.h"
-#include "graphics_data.h"
 #include "grid_renderer.h"
 #include "interface_renderer.h"
 #include "line_renderer.h"
 #include "physics.h"
-#include "scene.h"
-#include "simulation_settings.h"
+#include "simulation_container.h"
 #include "triangle_renderer.h"
 #include "window.h"
 #include "camera.h"
@@ -36,21 +34,17 @@ public:
     
     int onUpdate(float deltaTime) override;
 
-    void SetPhysics(Physics* physicsToVisualize){
-        this->physicsPointer = physicsToVisualize;
+    SimulationContainer* GetSimulationContainer(){
+        return simContainer.get();
     }
-
 
 private:
     std::vector<InterfaceRenderer*> get3DRenderers() override;
     Camera* getCamera() override;
     UserInput* updateInput(float deltaTime);
 
-    void WriteMeshesToStage(Physics* physics, Editor* editor);
-
-
 private:
-    Physics* physicsPointer;
+    std::unique_ptr<SimulationContainer> simContainer;
 
     Camera camera;
     GridRenderer gridRenderer;
@@ -58,7 +52,4 @@ private:
     CircleRenderer circleRenderer;
     TriangleRenderer triangleRenderer;
 
-
-    bool paused = true;
-    bool stageInitialized = false;
 };

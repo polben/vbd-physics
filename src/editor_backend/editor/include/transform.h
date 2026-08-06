@@ -49,14 +49,14 @@ public: // Getters
     std::vector<Transform*> getChildren();
     std::vector<std::unique_ptr<BaseWidget>>& getWidgets();
     std::vector<BaseWidget*>& getWidgetsToRemove();
-    float3 getPosition();
+    float3 getPosition() const;
     quaternion getRotation();
     void setPosition(float3 position);
     void setRotation(quaternion rotation);
-    float3 TransformPoint(float3 position);
-    float3 InverseTransformPoint(float3 position);
-    float3 TransformDirection(float3 dir);
-    float3 InverseTransformDirection(float3 dir);
+    float3 TransformPoint(float3 position) const;
+    float3 InverseTransformPoint(float3 position) const;
+    float3 TransformDirection(float3 dir) const;
+    float3 InverseTransformDirection(float3 dir) const;
     void TransformPointsPlace(std::vector<float3>& points);
     std::vector<float3> TransformPoints(const std::vector<float3>& points);
 

@@ -1,3 +1,5 @@
+/*
+
 #pragma once
 
 #include "compute_buffer_manager.h"
@@ -102,3 +104,5 @@ private:
     SimulationSettings simSettings;
     Editor* editorPointer; 
 };
+
+*/

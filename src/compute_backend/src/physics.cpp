@@ -1,9 +1,10 @@
+/*
+
 #include "physics.h"
 
 #include "color_utils.h"
 #include "compute_shader.h"
 #include "fem_binder.h"
-#include "fem_uploader.h"
 #include "graphics_data.h"
 #include "mesh_widget.h"
 #include "scalars_math.h"
@@ -477,3 +478,5 @@ GraphicsData Physics::GetGraphics(){
     
     return g;
 }
+
+*/

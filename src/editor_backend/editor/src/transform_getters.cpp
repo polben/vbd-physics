@@ -57,7 +57,7 @@ std::vector<BaseWidget*>& Transform::getWidgetsToRemove(){
     return widgetsToRemove;
 }
 
-float3 Transform::getPosition(){
+float3 Transform::getPosition() const{
     return position;
 }
 
@@ -73,19 +73,19 @@ void Transform::setRotation(quaternion rotation){
     this->rotation = rotation;
 }
 
-float3 Transform::TransformPoint(float3 position){
+float3 Transform::TransformPoint(float3 position) const{
     return rotation * position + this->position;
 }
 
-float3 Transform::InverseTransformPoint(float3 position){
+float3 Transform::InverseTransformPoint(float3 position) const{
     return quaternion::inverse(rotation) * (position - this->position);
 }
 
-float3 Transform::TransformDirection(float3 dir){
+float3 Transform::TransformDirection(float3 dir) const{
     return rotation * dir;
 }
 
-float3 Transform::InverseTransformDirection(float3 dir){
+float3 Transform::InverseTransformDirection(float3 dir) const{
     return quaternion::inverse(rotation) * dir;
 }
 

@@ -38,14 +38,22 @@ add_library(corelibs
     external/imgui/backends/imgui_impl_opengl3.cpp
 
     # compute backend
-    src/compute_backend/src/activate_context.cpp
-    src/compute_backend/src/fem_uploader.cpp
-    src/compute_backend/src/compute_buffer_manager.cpp
+    src/compute_backend/shader_utils/src/activate_context.cpp
+    src/compute_backend/shader_utils/src/compute_buffer_manager.cpp
+    src/compute_backend/shader_utils/src/compute_shader.cpp
+    src/compute_backend/shader_utils/src/opengl_shader.cpp
+    src/compute_backend/shader_utils/src/shader_parser.cpp
+
+    src/compute_backend/simulation/src/fem_binder.cpp
+    src/compute_backend/simulation/src/mesh_binder.cpp
+    src/compute_backend/simulation/src/fem_loader.cpp
+    src/compute_backend/simulation/src/simulation_container.cpp
+
+    src/compute_backend/solvers/src/ipc_solver.cpp
+    src/compute_backend/solvers/src/solver_base.cpp
+
     src/compute_backend/src/physics.cpp
-    src/compute_backend/src/compute_shader.cpp
-    src/compute_backend/src/opengl_shader.cpp
-    src/compute_backend/src/shader_parser.cpp
-    src/compute_backend/src/fem_binder.cpp
+
 
     # data and algorithms
     src/data/math/src/scalars.cpp
@@ -134,6 +142,12 @@ target_include_directories(corelibs PUBLIC
     external/imgui
     external/imgui/backends
 
+    # compute backend
+    src/compute_backend/shader_utils/include
+    src/compute_backend/simulation/include
+    src/compute_backend/solvers/include
+    src/compute_backend/include
+
     # editor
     src/editor_backend/algorithms/include
     src/editor_backend/editor/include
@@ -172,8 +186,6 @@ target_include_directories(corelibs PUBLIC
     src/render_backend/utils/include
 
     src/experimental_sims/include
-
-    src/compute_backend/include
 
 
     src/render_backend/renderers/include

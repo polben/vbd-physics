@@ -15,6 +15,7 @@
 #include "physics.h"
 #include "poly_mesh.h"
 #include "selection_click_trough.h"
+#include "simulation_container.h"
 #include "simulation_settings.h"
 #include "simulation_window.h"
 #include "base_widget.h"
@@ -29,6 +30,9 @@
 #include "widget_selection.h"
 
 #include "widget_tracer.h"
+
+#include "fem_loader.h"
+#include "mesh_binder.h"
 
 Editor::Editor(Application* app, EditorWindow* editorWindow) {
 
@@ -198,39 +202,46 @@ void Editor::loadScene(std::string filePath){
 void Editor::loadSceneToPhysics(){
 
     SimulationWindow* simWindow = (SimulationWindow*)app->AddContext<SimulationWindow>(app);
-
     simWindow->SetCameraView(editorWindow->getCamera());
 
-    this->physics = std::make_unique<Physics>(app, this);
-
-    SimulationSettings settings;
-    this->physics->SetGlobalSettings(settings);
-
-
-    simWindow->SetPhysics(this->physics.get());
+    SimulationContainer* simContainer = simWindow->GetSimulationContainer();
+    FemLoader* femLoader = simContainer->GetFemLoader();
+    MeshBinder* meshBinder = simContainer->GetMeshBinder();
 
     for(std::unique_ptr<Transform>& transform : transforms){
 
-        std::vector<std::unique_ptr<BaseWidget>>& widets = transform->getWidgets();
+        std::vector<std::unique_ptr<BaseWidget>>& transformWidgets = transform->getWidgets();
 
-        FemData femData;
-        for(const std::unique_ptr<BaseWidget>& widget : widets){
+        FemData widgetGeneratedFem; // todo: this should be stored some other way
+
+        for(const std::unique_ptr<BaseWidget>& widget : transformWidgets){
             FemWidget* femWidget = dynamic_cast<FemWidget*>(widget.get());
             if(femWidget){
-                femData = femWidget->GetPhysicsData();
+                widgetGeneratedFem = femWidget->GetPhysicsData();
                 break;
             }
         }
 
-        MeshWidget* meshWidgetUpload;
-        for(const std::unique_ptr<BaseWidget>& widget : widets){
-            MeshWidget* meshWidget = dynamic_cast<MeshWidget*>(widget.get());
-            if(meshWidget){
-                meshWidgetUpload = meshWidget;
-                break;
-            }
+        const FemData* femData;
+        if(widgetGeneratedFem.HasData()){
+            femData = &widgetGeneratedFem;
+        }else{
+            femData = nullptr;
         }
 
-        physics->AddBody(femData, meshWidgetUpload);
+        bodyid loadedBody;
+        bool loadSuccess = femLoader->TransferToSimulation(femData, &loadedBody);
+
+        if(loadSuccess){
+            for(const std::unique_ptr<BaseWidget>& widget : transformWidgets){
+
+                MeshWidget* meshWidget = widget->IsWidget<MeshWidget>();
+
+                if(meshWidget){
+                    meshBinder->CreateBinding(loadedBody, &meshWidget->GetPolyMesh(), meshWidget->getParent());
+                    break;
+                }
+            }
+        }
     }
 }

@@ -19,6 +19,12 @@ public:
 
     void Interact(UserInput* input);
     
+    template<typename WidgetType>
+    WidgetType* IsWidget(){
+        WidgetType* specificType = dynamic_cast<WidgetType*>(this);
+        return specificType;
+    }
+
 protected:
 
     virtual GraphicsData onGetRenderData(UserInput* userInput) = 0;

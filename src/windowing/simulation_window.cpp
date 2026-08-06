@@ -7,8 +7,10 @@
 #include "scalars_math.h"
 #include "physics.h"
 
+#include <memory>
 #include <vector>
 
+#include "simulation_container.h"
 #include "simulation_settings.h"
 #include "triangle_renderer.h"
 
@@ -23,15 +25,13 @@ SimulationWindow::SimulationWindow(
 {
     camera.resize(width, height);
 
-    std::cout << "Press space to start and pause the simulation" << std::endl;
     getInput()->addKey("space");
+
+    simContainer = std::make_unique<SimulationContainer>(app);
 
 }
 
 SimulationWindow::~SimulationWindow(){
-    if(physicsPointer){
-        physicsPointer->GetEditorPointer()->GetScene()->Close();
-    }
 }
 
 
@@ -46,84 +46,35 @@ int SimulationWindow::onUpdate(float deltaTime)
     lineRenderer.clear();
     circleRenderer.clear();
 
-    if(!physicsPointer){
-        std::cerr << "No physics instance associated with physics window" << std::endl;
-        return 1;
-    } 
-   
-    SimulationSettings* currentSettings = physicsPointer->GetGlobalSettings();
-    drawAabb(lineRenderer, currentSettings->bounds, Colors::White);
+    SimulationSettings defaultSettings;
 
-    if(physicsPointer){
-
-        if(!stageInitialized){
-            Scene* currentScene = physicsPointer->GetEditorPointer()->GetScene();
-
-            currentScene->GetStagePointer()->SetStartTimeCode(1);
-            currentScene->GetStagePointer()->SetEndTimeCode(100);
-            currentScene->GetStagePointer()->SetTimeCodesPerSecond(24);
-
-            stageInitialized = true;
-        }
-
-        if(getInput()->isReleased("space")){
-            paused = !paused;
-        }
-
-        physicsPointer->NewFrame();
-
-        // WriteMeshesToStage(physicsPointer, physicsPointer->GetEditorPointer());
-
-        GraphicsData physicsGraphics = physicsPointer->GetGraphics();
-
-        FemBinder* physicsBinder = physicsPointer->GetFemBinder();
-        physicsBinder->DrawMeshes(&physicsGraphics);
-
-        lineRenderer.loadGraphicsData(physicsGraphics);
-        circleRenderer.loadGraphicsData(physicsGraphics);
-        triangleRenderer.loadGraphicsData(physicsGraphics);
-        
-    }else{
-        std::cout << "Simulation View: No physics instance" << std::endl;
-        return 1;
+    if(simContainer){
+        simContainer->NextFrame(defaultSettings);
     }
+
+    GraphicsData physicsGraphics = simContainer->Visuals();
+
+    lineRenderer.loadGraphicsData(physicsGraphics);
+    circleRenderer.loadGraphicsData(physicsGraphics);
+    triangleRenderer.loadGraphicsData(physicsGraphics);
     
 
     return 0;
 }
 
-void SimulationWindow::WriteMeshesToStage(Physics* physics, Editor* editor)
+std::vector<InterfaceRenderer*> SimulationWindow::get3DRenderers()
 {
-    FemBinder* femBinder = physics->GetFemBinder();
-    
-    std::vector<float3> positions = physics->getPositions();
+    std::vector<InterfaceRenderer*> renderers;
+    renderers.push_back(&gridRenderer);
+    renderers.push_back(&lineRenderer);
+    renderers.push_back(&circleRenderer);
+    renderers.push_back(&triangleRenderer);
 
-    for (const MeshBinding& binding : femBinder->GetMeshBindings())
-    {
-        const PolyMesh& polyMesh = binding.mesh->GetPolyMesh();
+    return renderers;
+}
 
-        const auto& binds = binding.bindings;
-
-        std::vector<float3> newPositions;
-        newPositions.reserve(binds.size());
-
-        for (const VertexBind& bind : binds)
-        {
-            float3 world =
-                positions[bind.particleIndex] + bind.offset;
-
-            pxr::GfVec3d p(world.x, world.y, world.z);
-
-            pxr::GfVec3d local = polyMesh.GetWorldToLocal().Transform(p);
-
-            newPositions.push_back(float3(local[0], local[1],local[2]));
-        }
-
-        Scene* currentScene = editor->GetScene();
-        polyMesh.WriteAnimationFrame(currentScene->GetStagePointer(), physics->GetFrameNumber(), newPositions);
-
-        
-    }
+Camera* SimulationWindow::getCamera(){
+    return &camera;
 }
 
 static void drawAabb(
@@ -159,19 +110,4 @@ static void drawAabb(
     lineRenderer.addLine(p100, p110, color);
     lineRenderer.addLine(p101, p111, color);
     lineRenderer.addLine(p001, p011, color);
-}
-
-std::vector<InterfaceRenderer*> SimulationWindow::get3DRenderers()
-{
-    std::vector<InterfaceRenderer*> renderers;
-    renderers.push_back(&gridRenderer);
-    renderers.push_back(&lineRenderer);
-    renderers.push_back(&circleRenderer);
-    renderers.push_back(&triangleRenderer);
-
-    return renderers;
-}
-
-Camera* SimulationWindow::getCamera(){
-    return &camera;
 }

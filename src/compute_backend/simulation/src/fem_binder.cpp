@@ -1,3 +1,5 @@
+/*
+
 #include "color_utils.h"
 #include "graphics_data.h"
 #include "physics.h"
@@ -87,3 +89,4 @@ void FemBinder::DrawMeshes(GraphicsData* graphics)
 }
 
 
+*/
