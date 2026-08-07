@@ -14,8 +14,6 @@
 #include <map>
 #include "grid_data.h"
 #include "obb.h"
-#include "imgui.h"
-#include "fem_widget.h"
 
 
 class GridConnectionMode

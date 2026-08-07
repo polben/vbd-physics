@@ -20,7 +20,7 @@ public:
     SimulationContainer(Application* app);
     ~SimulationContainer();
 
-    GraphicsData Visuals();
+    GraphicsData GetGraphicsData();
 
     void NextFrame(SimulationSettings& stepSettings);
 

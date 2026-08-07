@@ -52,7 +52,7 @@ int SimulationWindow::onUpdate(float deltaTime)
         simContainer->NextFrame(defaultSettings);
     }
 
-    GraphicsData physicsGraphics = simContainer->Visuals();
+    GraphicsData physicsGraphics = simContainer->GetGraphicsData();
 
     lineRenderer.loadGraphicsData(physicsGraphics);
     circleRenderer.loadGraphicsData(physicsGraphics);

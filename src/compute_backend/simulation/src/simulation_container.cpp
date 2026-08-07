@@ -41,7 +41,7 @@ void SimulationContainer::NextFrame(SimulationSettings& stepSettings){
 }
 
 
-GraphicsData SimulationContainer::Visuals(){
+GraphicsData SimulationContainer::GetGraphicsData(){
     GraphicsData simulationVisuals = GraphicsData::Empty;
 
     const std::vector<float3>& positions = GetPositions();
