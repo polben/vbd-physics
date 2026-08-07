@@ -65,9 +65,15 @@ public:
     ComputeShader(
         std::string shaderName,
         OpenglContext* owningContext,
-        ComputeBufferManager& bufferManager,
+        ComputeBufferManager* bufferManager,
         std::vector<std::string> bufferNames,
-        std::vector<std::string> uniformNames);
+        std::vector<std::string> uniformNames
+    );
+
+    ComputeShader(        
+        OpenglContext* owningContext,
+        ComputeBufferManager* bufferManager
+    );
 
     bool dispatch(int numThreads, std::vector<ShaderUniform> uniforms);
 
@@ -90,7 +96,7 @@ private:
 
 private:
     GLuint m_program = 0;
-    ComputeBufferManager& bufferManager;
+    ComputeBufferManager* bufferManager;
 
     std::vector<std::string> bufferNames;
     std::vector<std::string> uniformNames;

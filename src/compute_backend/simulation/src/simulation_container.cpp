@@ -24,6 +24,7 @@ SimulationContainer::SimulationContainer(Application* app) : OpenglContext(app){
     bufferManager->addBuffer(std::string(VELOCITY_BUFFER));
     bufferManager->addBuffer(std::string(INFO_BUFFER));
     bufferManager->addBuffer(std::string(DISTANCE_BUFFER));
+    bufferManager->addBuffer(std::string(GRADIENT_BUFFER));
 }
 
 SimulationContainer::~SimulationContainer(){
@@ -61,6 +62,14 @@ std::vector<float3> SimulationContainer::GetPositions(){
     std::vector<float3> positions;
     bufferManager->getData(std::string(POSITION_BUFFER), positions);
     return positions;
+
+}
+
+std::vector<float3> SimulationContainer::GetGradients(){
+
+    std::vector<float3> gradients;
+    bufferManager->getData(std::string(GRADIENT_BUFFER), gradients);
+    return gradients;
 
 }
 

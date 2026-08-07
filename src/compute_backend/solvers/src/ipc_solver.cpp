@@ -1,4 +1,6 @@
 #include "ipc_solver.h"
+#include "compute_operand.h"
+#include "compute_operator.h"
 #include "scalars_math.h"
 #include "simulation_container.h"
 #include <vector>
@@ -7,84 +9,39 @@
 
 IpcSolver::IpcSolver(SimulationContainer* simContainer) : SolverBase(simContainer){
     this->simContainer = simContainer;
-
 }
 
 void IpcSolver::Integrate(SimulationSettings& stepSettings) {
 
-    std::vector<float3> positions;
-    simContainer->GetBufferManager()->getData(std::string(simContainer->POSITION_BUFFER), positions);
-
-    std::vector<float3> velocities;
-    simContainer->GetBufferManager()->getData(std::string(simContainer->VELOCITY_BUFFER), velocities);
-
-    auto oldPositions = positions;
-    auto oldVelocities = positions;
-
-    Eigen::VectorXd x = packPositions(positions);
-
-    // Current velocity
-    Eigen::VectorXd v = packVelocities(velocities);
+   
+    ComputeOperator* scalarAdd = ComputeOperator::GetOperator("scalar_add.comp", simContainer);
 
     
-    // Predicted position using inertia only
-    Eigen::VectorXd y = x + stepSettings.deltaTime * v;
+    ComputeOperand operand(simContainer->GetNumParticles());
+
     
-    Eigen::Vector3d g(0.0, -9.81, 0.0);
+    operand.AddBuffer(simContainer->POSITION_BUFFER);
 
-    for (size_t i = 0; i < positions.size(); ++i)
-    {
-        y.segment<3>(3*i) += stepSettings.deltaTime * stepSettings.deltaTime
-            * g;
-    }
+    operand.AddUniform(Uniform("scalarValue", float3::One));
+    operand.AddUniform(Uniform("maxElements", simContainer->GetNumParticles()));
 
-    // This will eventually become the Newton iterate
-    Eigen::VectorXd xNew = y;
-
-
-
-
-    int iterationsDone = 0;
-
-    constexpr int MaxNewtonIterations = 100;
-    constexpr double GradientTolerance = 1e-6;
-    constexpr double StepTolerance = 1e-8;
-
-    for (int i = 0; i < MaxNewtonIterations; ++i)
-    {
-        Eigen::VectorXd g = gradient(xNew, y, stepSettings.deltaTime);
-
-        if (g.norm() < GradientTolerance)
-            break;
-
-
-        xNew = xNew - g * 0.1;
-
-        iterationsDone++;
-
-    }
-
-    std::cout << "fame: " << simContainer->GetFrameNumber() << " it: " << iterationsDone << std::endl;
-
-
-    std::vector<float3> newPositions(oldPositions.size());
-    unpackPositions(xNew, newPositions);
-
-    Eigen::VectorXd vNew = (xNew - x) / stepSettings.deltaTime;
-
-    std::vector<float3> newVelocities(oldPositions.size());
-    unpackVelocities(vNew, newVelocities);
-
-    simContainer->GetBufferManager()->setData(std::string(simContainer->POSITION_BUFFER), newPositions);
-    simContainer->GetBufferManager()->setData(std::string(simContainer->VELOCITY_BUFFER), newVelocities);
+    
+    scalarAdd->Dispatch(simContainer->GetBufferManager(), operand);
+    
+  
 
 }
+
+
 
 Eigen::VectorXd IpcSolver::gradient(
     const Eigen::VectorXd& x,
     const Eigen::VectorXd& y,
     double dt) const
 {
+
+
+
     return inertialGradient(x, y)
         + dt * dt *
         (elasticGradient(x)

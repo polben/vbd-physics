@@ -28,6 +28,7 @@ bool FemLoader::TransferToSimulation(const FemData* femData, bodyid* outLoadedBo
 
     std::vector<float3> initialPositions = femData->Positions();
     std::vector<float3> initialVelocities(initialPositions.size());
+    std::vector<float3> initialGradients(initialPositions.size());
     std::vector<particleinfo> infos = femData->Infos();
     std::vector<distanceconstraint> edges = femData->Distances();
 
@@ -74,6 +75,11 @@ bool FemLoader::TransferToSimulation(const FemData* femData, bodyid* outLoadedBo
     bufferManager->AppendData(
         std::string(simContainer->DISTANCE_BUFFER),
         edges
+    );
+
+    bufferManager->AppendData(
+        std::string(simContainer->GRADIENT_BUFFER),
+        initialGradients
     );
 
     bodyid result;

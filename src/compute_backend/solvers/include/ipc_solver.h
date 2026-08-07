@@ -1,6 +1,7 @@
 #pragma once
 
 
+#include "compute_shader.h"
 #include "scalars_math.h"
 #include "simulation_container.h"
 #include "simulation_settings.h"
@@ -19,7 +20,12 @@ public:
 
 private:
 
+    std::unique_ptr<ComputeShader> gradientShader;
+
+
     Eigen::VectorXd gradient(const Eigen::VectorXd& x,const Eigen::VectorXd& y, double dt) const;
+
+
     Eigen::VectorXd inertialGradient(const Eigen::VectorXd& x, const Eigen::VectorXd& y) const;
     Eigen::VectorXd elasticGradient(const Eigen::VectorXd& x) const;
     Eigen::VectorXd groundGradient(const Eigen::VectorXd& x) const;
@@ -46,6 +52,17 @@ private:
         for (size_t i = 0; i < positions.size(); ++i)
         {
             x.segment<3>(3 * i) = toEigen(positions[i]);
+        }
+
+        return x;
+    }
+
+    Eigen::VectorXd float3eigen(std::vector<float3> floats){
+        Eigen::VectorXd x(3 * floats.size());
+
+        for (size_t i = 0; i < floats.size(); ++i)
+        {
+            x.segment<3>(3 * i) = toEigen(floats[i]);
         }
 
         return x;

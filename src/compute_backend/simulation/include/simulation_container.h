@@ -3,6 +3,7 @@
 
 #include "app.h"
 #include "compute_buffer_manager.h"
+#include "compute_operator.h"
 #include "graphics_data.h"
 #include "opengl_context.h"
 #include "scalars_math.h"
@@ -47,10 +48,17 @@ public:
         return loadedBodies;
     }
 
+    int GetNumParticles(){
+        return bufferManager->NumElements(std::string(POSITION_BUFFER));
+    }
+
+    std::vector<float3> GetGradients();
+
     static constexpr std::string_view POSITION_BUFFER = "positions";
     static constexpr std::string_view VELOCITY_BUFFER = "velocities";
     static constexpr std::string_view INFO_BUFFER    = "particleInfos";
     static constexpr std::string_view DISTANCE_BUFFER    = "distanceConstraints";
+    static constexpr std::string_view GRADIENT_BUFFER    = "gradients";
 
     std::vector<float3> GetPositions();
     std::vector<distanceconstraint> GetEdges();

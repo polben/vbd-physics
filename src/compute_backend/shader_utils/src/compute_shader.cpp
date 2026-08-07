@@ -13,10 +13,32 @@ ComputeShader::~ComputeShader()
     }
 }
 
+
+ComputeShader::ComputeShader(
+    OpenglContext* owningContext,
+    ComputeBufferManager* bufferManager
+) : bufferManager(bufferManager), ownerContext(owningContext){
+
+    ActivateContext active(ownerContext);
+
+    if (ownerContext == nullptr)
+    {
+        std::cerr << "ComputeShader received null OpenglContext" << std::endl;
+        return;
+    }
+
+    if (bufferManager == nullptr)
+    {
+        std::cerr << "ComputeShader received null buffer manager" << std::endl;
+        return;
+    }
+};
+
+
 ComputeShader::ComputeShader(
     std::string shaderName,
     OpenglContext* owningContext,
-    ComputeBufferManager& bufferManager,
+    ComputeBufferManager* bufferManager,
     std::vector<std::string> bufferNames,
     std::vector<std::string> uniformNames)
     :
@@ -146,7 +168,7 @@ bool ComputeShader::dispatch(int numThreads, std::vector<ShaderUniform> uniforms
 
         GLuint bindingBufferId = 0;
 
-        if (!bufferManager.getBufferId(bindingBufferName, bindingBufferId))
+        if (!bufferManager->getBufferId(bindingBufferName, bindingBufferId))
         {
             std::cerr << bindingBufferName
                         << " does not exist." << std::endl;
@@ -410,7 +432,7 @@ bool ComputeShader::checkBufferNames()
         const std::string& constructorBufferName = bufferNames[i];
         const ShaderBufferInfo& shaderBuffer = shaderBuffers[i];
 
-        if (!bufferManager.hasBuffer(constructorBufferName))
+        if (!bufferManager->hasBuffer(constructorBufferName))
         {
             std::cerr << "Buffer not found in ComputeBufferManager: "
                         << constructorBufferName << std::endl;

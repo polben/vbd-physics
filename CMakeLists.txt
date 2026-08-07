@@ -44,6 +44,9 @@ add_library(corelibs
     src/compute_backend/shader_utils/src/opengl_shader.cpp
     src/compute_backend/shader_utils/src/shader_parser.cpp
 
+    src/compute_backend/compute_operators/src/compute_operator.cpp
+    src/compute_backend/compute_operators/src/compute_operator_sequence.cpp
+
     src/compute_backend/simulation/src/fem_binder.cpp
     src/compute_backend/simulation/src/mesh_binder.cpp
     src/compute_backend/simulation/src/fem_loader.cpp
@@ -147,6 +150,10 @@ target_include_directories(corelibs PUBLIC
     src/compute_backend/simulation/include
     src/compute_backend/solvers/include
     src/compute_backend/include
+
+    src/compute_backend/compute_operators/include
+
+
 
     # editor
     src/editor_backend/algorithms/include
