@@ -1,4 +1,5 @@
 #include "ipc_solver.h"
+#include "activate_context.h"
 #include "compute_dispatcher.h"
 #include "dispatch_config.h"
 #include "parallel_math.h"
@@ -26,6 +27,8 @@ IpcSolver::IpcSolver(SimulationContainer* simContainer) : SolverBase(simContaine
 }
 
 void IpcSolver::Integrate(SimulationSettings& stepSettings) {
+
+    ActivateContext guard(simContainer);
 
     ensureBufferSizes();
 
@@ -56,28 +59,15 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings) {
     // position iterate = inertia prediction
     Paralell::Copy(std::string(simContainer->POSITION_BUFFER), POSITION_ITERATE, numElements, dispatcher);
 
-    int maxIterations = 300;
-    float stopEpsilon = 0.0001;
-
-    float maxError = -1.0;
-
-    // gradient = 0
-    Paralell::SetValue(GRADIENT, float3::Zero, numElements, dispatcher);
-
+    int maxIterations = 200;
+    float stopEpsilon = 0.00001;
     int iterationNum = 0;
 
-    do{
+    float sumLengthOfGradient;
+    float maxError;
+
+    while(iterationNum < maxIterations){
         iterationNum++;
-
-        if(iterationNum >= maxIterations){
-            std::cerr << "failed to converge" << std::endl;
-            return;
-        }
-
-        float alpha = 0.1;
-        Paralell::Copy(GRADIENT, SCRATCH1, numElements, dispatcher);
-        Paralell::Multiply(SCRATCH1, alpha, numElements, dispatcher);
-        Paralell::Subtract(SCRATCH1, POSITION_ITERATE, numElements, dispatcher);
 
             // gradient = 0
             Paralell::SetValue(GRADIENT, float3::Zero, numElements, dispatcher);
@@ -127,21 +117,27 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings) {
             Paralell::Add(SCRATCH1, GRADIENT, numElements, dispatcher);
 
 
-        // gradient descent step
-        std::vector<float3> gradient;
-        simContainer->GetBufferManager()->getData(GRADIENT, gradient);
-
-        maxError = -1;
-        for(int i = 0; i < gradient.size(); i++){
-            float gLen = float3::length(gradient[i]);
-            if(gLen > maxError){
-                maxError = gLen;
-            }
+        sumLengthOfGradient = Paralell::SumLength(GRADIENT, SCRATCH1, numElements, dispatcher);
+        maxError = Paralell::MaxLength(GRADIENT, SCRATCH1, numElements, dispatcher);
+        if(maxError < stopEpsilon){
+            break;
         }
+
+        float alpha = 0.1;
+        Paralell::Copy(GRADIENT, SCRATCH1, numElements, dispatcher);
+        Paralell::Multiply(SCRATCH1, alpha, numElements, dispatcher);
+        Paralell::Subtract(SCRATCH1, POSITION_ITERATE, numElements, dispatcher);
         
-    }while(maxError > stopEpsilon);
+        
+    };
+
+    if(iterationNum >= maxIterations){
+        std::cerr << "failed to converge" << std::endl;
+        return;
+    }
 
     std::cout << "Iterations done: " << iterationNum << std::endl;
+    std::cout << "Potential energy: " << sumLengthOfGradient << std::endl;
 
     // reconstruct velocity
     Paralell::Copy(POSITION_ITERATE, SCRATCH1, numElements, dispatcher);

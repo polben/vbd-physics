@@ -17,7 +17,9 @@ public:
     }
 
     bool Dispatch(const std::string& shaderFileName, const DispatchConfig& dispatchConfig);
-
+    ComputeBufferManager* GetBufferManager (){
+        return bufferManager;
+    }
 
 private:
 

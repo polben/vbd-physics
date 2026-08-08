@@ -3,6 +3,7 @@
 #include "compute_dispatcher.h"
 #include "dispatch_config.h"
 #include <string>
+#include "compute_buffer_manager.h"
 
 namespace Paralell {
 
@@ -117,5 +118,87 @@ namespace Paralell {
         config.Uniform("maxElements", numElements);
 
         dispatcher->Dispatch("copy.comp", config);
+    }
+
+    static float MaxLength(
+        const std::string& values,
+        const std::string& maximum,
+        int numElements,
+        std::unique_ptr<ComputeDispatcher>& dispatcher)
+    {
+        DispatchConfig config(64);
+
+        config.Buffer(values);
+        config.Buffer(maximum);
+
+        config.Uniform("maxElements", numElements);
+
+        dispatcher->Dispatch("max_length.comp", config);
+
+        ComputeBufferManager* bufferManagerDispatcher = dispatcher->GetBufferManager();
+        GLuint maximumBufferId = 0;
+
+        if (!bufferManagerDispatcher->getBufferId(maximum, maximumBufferId))
+        {
+            std::cerr << maximum << " does not exist." << std::endl;
+            return 0.0f;
+        }
+
+        float result = 0.0f;
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, maximumBufferId);
+
+        glGetBufferSubData(
+            GL_SHADER_STORAGE_BUFFER,
+            0,
+            sizeof(float),
+            &result
+        );
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+
+        return result;
+    }
+
+    static float SumLength(
+        const std::string& values,
+        const std::string& sum,
+        int numElements,
+        std::unique_ptr<ComputeDispatcher>& dispatcher)
+    {
+        DispatchConfig config(64);
+
+        config.Buffer(values);
+        config.Buffer(sum);
+
+        config.Uniform("maxElements", numElements);
+
+        dispatcher->Dispatch("sum_length.comp", config);
+
+        ComputeBufferManager* bufferManagerDispatcher =
+            dispatcher->GetBufferManager();
+
+        GLuint sumBufferId = 0;
+
+        if (!bufferManagerDispatcher->getBufferId(sum, sumBufferId))
+        {
+            std::cerr << sum << " does not exist." << std::endl;
+            return 0.0f;
+        }
+
+        float result = 0.0f;
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, sumBufferId);
+
+        glGetBufferSubData(
+            GL_SHADER_STORAGE_BUFFER,
+            0,
+            sizeof(float),
+            &result
+        );
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+
+        return result;
     }
 }

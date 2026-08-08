@@ -1,4 +1,5 @@
 #include "simulation_container.h"
+#include "activate_context.h"
 #include "app.h"
 #include "compute_buffer_manager.h"
 #include "fem_loader.h"
@@ -33,6 +34,8 @@ SimulationContainer::~SimulationContainer(){
 void SimulationContainer::NextFrame(SimulationSettings& stepSettings){
     frameNumber++;
 
+    ActivateContext guard(this);
+    
     solver->Integrate(stepSettings);
 
     
