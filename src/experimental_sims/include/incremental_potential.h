@@ -312,9 +312,7 @@ private:
         double dt) const
     {
         return inertialGradient(x, y)
-            + dt * dt *
-            (elasticGradient(x)
-            + groundGradient(x));
+            + dt * dt * (elasticGradient(x) + groundGradient(x));
     }
 
     Eigen::VectorXd elasticGradient(

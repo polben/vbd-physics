@@ -3,7 +3,6 @@
 #include "app.h"
 #include "camera.h"
 #include "graphics_data.h"
-#include "physics.h"
 #include "scalars_math.h"
 #include "scene.h"
 #include "transform.h"

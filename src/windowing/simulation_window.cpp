@@ -1,11 +1,9 @@
 #include "simulation_window.h"
 #include "app.h"
-#include "color_utils.h"
 #include "fem_binder.h"
 #include "graphics_data.h"
 #include "interface_renderer.h"
 #include "scalars_math.h"
-#include "physics.h"
 
 #include <memory>
 #include <vector>
@@ -13,8 +11,6 @@
 #include "simulation_container.h"
 #include "simulation_settings.h"
 #include "triangle_renderer.h"
-
-#include "editor.h"
 
 SimulationWindow::SimulationWindow( 
     Application* app,       

@@ -44,8 +44,8 @@ add_library(corelibs
     src/compute_backend/shader_utils/src/opengl_shader.cpp
     src/compute_backend/shader_utils/src/shader_parser.cpp
 
-    src/compute_backend/compute_operators/src/compute_operator.cpp
-    src/compute_backend/compute_operators/src/compute_operator_sequence.cpp
+    src/compute_backend/dispatch_utilities/src/compute_dispatcher.cpp
+    src/compute_backend/dispatch_utilities/src/dispatch_config.cpp
 
     src/compute_backend/simulation/src/fem_binder.cpp
     src/compute_backend/simulation/src/mesh_binder.cpp
@@ -54,8 +54,6 @@ add_library(corelibs
 
     src/compute_backend/solvers/src/ipc_solver.cpp
     src/compute_backend/solvers/src/solver_base.cpp
-
-    src/compute_backend/src/physics.cpp
 
 
     # data and algorithms
@@ -149,9 +147,8 @@ target_include_directories(corelibs PUBLIC
     src/compute_backend/shader_utils/include
     src/compute_backend/simulation/include
     src/compute_backend/solvers/include
-    src/compute_backend/include
 
-    src/compute_backend/compute_operators/include
+    src/compute_backend/dispatch_utilities/include
 
 
 

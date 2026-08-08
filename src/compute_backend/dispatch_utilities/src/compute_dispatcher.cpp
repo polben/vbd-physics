@@ -1,45 +1,44 @@
-#include "compute_operator.h"
-#include "compute_operand.h"
+#include "compute_dispatcher.h"
+#include "dispatch_config.h"
 #include "opengl_context.h"
 #include <vector>
 
 
-ComputeOperator::ComputeOperator(OpenglContext* context, const std::string& shaderFileName)
+ComputeDispatcher::ComputeDispatcher(OpenglContext* context, ComputeBufferManager* bufferManager)
 {   
     this->openglContext = context;
-    this->shaderFileName = shaderFileName;
-    this->firstDispatch = true;
+    this->bufferManager = bufferManager;
 }
 
 
-bool ComputeOperator::Dispatch(ComputeBufferManager* bufferManager, const ComputeOperand& operand)
+bool ComputeDispatcher::Dispatch(const std::string& shaderFileName, const DispatchConfig& dispatchConfig)
 {
     ActivateContext active(openglContext);
 
-    if(firstDispatch){
-        firstDispatch = false;
 
-        if(!loadShaderByName(shaderFileName)){
+    GLuint shaderProgram;
+
+    auto it = loadedShaders.find(shaderFileName);
+
+    if(it == loadedShaders.end()){
+        if(!loadShaderByName(shaderFileName, shaderProgram)){
             std::cerr << "could not load shader file: " << shaderFileName << std::endl;
-            dispatchable = false;
-        }else{
-            dispatchable = true;
+            return false;
         }
 
+        loadedShaders.emplace(shaderFileName, shaderProgram);
+
+    }else{
+        shaderProgram = it->second;
     }
 
-    if(!dispatchable){
-        std::cerr << "cannot dispatch compute operator" << std::endl;
-        return false;
-    }
 
-    
     glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
 
 
-    for (std::size_t i = 0; i < operand.bufferNames.size(); i++)
+    for (std::size_t i = 0; i < dispatchConfig.bufferNames.size(); i++)
     {
-        const std::string& bindingBufferName = operand.bufferNames[i];
+        const std::string& bindingBufferName = dispatchConfig.bufferNames[i];
 
         GLuint bindingBufferId = 0;
 
@@ -47,7 +46,6 @@ bool ComputeOperator::Dispatch(ComputeBufferManager* bufferManager, const Comput
         {
             std::cerr << bindingBufferName
                         << " does not exist." << std::endl;
-            dispatchable = false;
             return false;
         }
 
@@ -58,20 +56,19 @@ bool ComputeOperator::Dispatch(ComputeBufferManager* bufferManager, const Comput
         );
     }
 
-    glUseProgram(m_program);
+    glUseProgram(shaderProgram);
 
 
-    for (const Uniform& uniform : operand.uniforms)
+    for (const ComputeUniform& uniform : dispatchConfig.uniforms)
     {
         GLuint location = glGetUniformLocation(
-            m_program,
+            shaderProgram,
             uniform.name.c_str()
         );
 
         if(location == -1){
             std::cerr << "uniform: " << uniform.name << " was not found in shader code" << std::endl;
             glUseProgram(0);
-            dispatchable = false;
             return false;
         }
 
@@ -97,7 +94,6 @@ bool ComputeOperator::Dispatch(ComputeBufferManager* bufferManager, const Comput
             default:
                 std::cerr << "Unkown uniform type" << std::endl;
                 glUseProgram(0);
-                dispatchable = false;
                 return false;
         }
     }
@@ -105,7 +101,7 @@ bool ComputeOperator::Dispatch(ComputeBufferManager* bufferManager, const Comput
     int groupSize = shaderParser.getLocalSizeX();
 
     const unsigned int groupCount =
-            (operand.numThreads + groupSize - 1) / groupSize;
+            (dispatchConfig.numThreads + groupSize - 1) / groupSize;
             
     glDispatchCompute(groupCount, 1, 1);
 
@@ -122,7 +118,7 @@ bool ComputeOperator::Dispatch(ComputeBufferManager* bufferManager, const Comput
 }
 
 
-bool ComputeOperator::loadShaderByName(std::string& shaderFileName){
+bool ComputeDispatcher::loadShaderByName(const std::string& shaderFileName, GLuint& outProgramId){
     std::string operatorShaderName = shaderFileName;
 
     std::string shaderCode;
@@ -151,27 +147,28 @@ bool ComputeOperator::loadShaderByName(std::string& shaderFileName){
         return false;
     }
 
-    m_program = glCreateProgram();
-    glAttachShader(m_program, shader);
-    glLinkProgram(m_program);
+    GLuint program = glCreateProgram();
+    glAttachShader(program, shader);
+    glLinkProgram(program);
 
     glDeleteShader(shader);
 
-    if (!checkProgram(m_program, operatorShaderName))
+    if (!checkProgram(program, operatorShaderName))
     {
-        if (m_program != 0)
+        if (program != 0)
         {
-            glDeleteProgram(m_program);
-            m_program = 0;
+            glDeleteProgram(program);
+            program = 0;
         }
         return false;
     }
 
-    return true;
+    outProgramId = program;
 
+    return true;
 }
 
-bool ComputeOperator::checkShader(GLuint shader, const std::string& path)
+bool ComputeDispatcher::checkShader(GLuint shader, const std::string& path)
 {
     GLint success = 0;
     glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
@@ -195,7 +192,7 @@ bool ComputeOperator::checkShader(GLuint shader, const std::string& path)
     return false;
 }
 
-bool ComputeOperator::checkProgram(GLuint program, const std::string& path)
+bool ComputeDispatcher::checkProgram(GLuint program, const std::string& path)
 {
     GLint success = 0;
     glGetProgramiv(program, GL_LINK_STATUS, &success);

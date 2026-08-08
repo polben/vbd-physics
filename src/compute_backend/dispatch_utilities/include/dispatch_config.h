@@ -11,21 +11,21 @@ enum UniformType{
     FLOAT3 = 2,
 };
 
-class Uniform{
+class ComputeUniform{
 public:
-    Uniform(std::string name, int value){
+    ComputeUniform(std::string name, int value){
         this->intValue = value;
         this->name = name;
         this->type = UniformType::INT;
     }
 
-    Uniform(std::string name, float value){
+    ComputeUniform(std::string name, float value){
         this->floatValue = value;
         this->name = name;
         this->type = UniformType::FLOAT;
     }
 
-    Uniform(std::string name, float3 value){
+    ComputeUniform(std::string name, float3 value){
         this->float3Value = value;
         this->name = name;
         this->type = UniformType::FLOAT3;
@@ -46,27 +46,39 @@ private:
 };
 
 
-class ComputeOperand{
+class DispatchConfig{
 
 public:
-    ComputeOperand(int numThreads){
+    DispatchConfig(int numThreads){
         this->numThreads = numThreads;
     }
 
-    void AddBuffer(const std::string& bufferName){
+    void Buffer(const std::string& bufferName){
         bufferNames.push_back(bufferName);
     }
 
-    void AddBuffer(const std::string_view& bufferName){
+    void Buffer(const std::string_view& bufferName){
         bufferNames.push_back(std::string(bufferName));
     }
 
-    void AddUniform(const Uniform& uniform){
-        uniforms.push_back(uniform);
+    template<typename type>
+    void Uniform(std::string& name, type t){
+        uniforms.push_back(ComputeUniform(name, t));
     }
 
+    template<typename type>
+    void Uniform(const char* name, type t){
+        uniforms.push_back(ComputeUniform(std::string(name), t));
+    }
+
+    void Clear(int newNumThreads){
+        bufferNames.clear();
+        uniforms.clear();
+        numThreads = newNumThreads;
+    }
+    
     std::vector<std::string> bufferNames;
-    std::vector<Uniform> uniforms;
+    std::vector<ComputeUniform> uniforms;
     int numThreads;
 
 };

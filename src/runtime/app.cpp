@@ -43,6 +43,9 @@ Application::~Application()
 void Application::run()
 {
     
+    // Must happen before glfwInit()/context creation.
+    //setenv("__NV_PRIME_RENDER_OFFLOAD", "1", 1);
+    //setenv("__GLX_VENDOR_LIBRARY_NAME", "nvidia", 1);
 
     if (!startup)
     {

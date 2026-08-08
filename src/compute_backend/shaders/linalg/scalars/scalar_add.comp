@@ -20,7 +20,7 @@ float3 fv3(vec3 v)
 }
 
 uniform int maxElements;
-uniform vec3 scalarValue;
+uniform vec3 valueAdd;
 
 layout(std430,binding=0) buffer ValueBuffer
 {
@@ -38,9 +38,9 @@ void main()
 
     float3 value = valueBuffer[threadIndex];
     
-    value.x += scalarValue.x;
-    value.y += scalarValue.y;
-    value.z += scalarValue.z;
+    value.x += valueAdd.x;
+    value.y += valueAdd.y;
+    value.z += valueAdd.z;
 
     valueBuffer[threadIndex] = value;
 }

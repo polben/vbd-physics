@@ -5,7 +5,6 @@
 #include "grid_renderer.h"
 #include "interface_renderer.h"
 #include "line_renderer.h"
-#include "physics.h"
 #include "simulation_container.h"
 #include "triangle_renderer.h"
 #include "window.h"
