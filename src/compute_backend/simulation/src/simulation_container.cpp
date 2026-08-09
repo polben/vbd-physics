@@ -20,7 +20,7 @@ SimulationContainer::SimulationContainer(Application* app) : OpenglContext(app){
     bufferManager = std::make_unique<ComputeBufferManager>(this);
     meshBinder = std::make_unique<MeshBinder>(this);
     femLoader = std::make_unique<FemLoader>(this);
-    solver = std::make_unique<CpuICP>(this);
+    solver = std::make_unique<IpcSolver>(this);
 
 }
 

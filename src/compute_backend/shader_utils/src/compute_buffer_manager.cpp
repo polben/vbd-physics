@@ -59,7 +59,7 @@ bool ComputeBufferManager::getBufferId(std::string bufferName, GLuint& idOut){
 
 int ComputeBufferManager::NumElements(const std::string& bufferName){
     if(!hasBuffer(bufferName)){
-        std::cout << "No size for unknown buffer name" << std::endl;
+        std::cout << "No size for unknown buffer name: " << bufferName << std::endl;
         return -1;
     }
 

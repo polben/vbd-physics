@@ -46,6 +46,7 @@ vec3 fv3(float3 value)
 
 uniform int maxElements;
 uniform float springStiffness;
+uniform float deltaTime;
 
 layout(std430, binding = 0) buffer PositionBuffer
 {
@@ -152,6 +153,6 @@ void main()
 
     // Accumulate atomically because multiple springs
     // can affect the same particle.
-    AccumulateForce(indexA, gradientA);
-    AccumulateForce(indexB, gradientB);
+    AccumulateForce(indexA, gradientA * deltaTime * deltaTime);
+    AccumulateForce(indexB, gradientB * deltaTime * deltaTime);
 }

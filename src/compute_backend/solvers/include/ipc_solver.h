@@ -16,27 +16,39 @@ public:
 
 
     void Integrate(SimulationSettings& stepSettings) override;
+    
+    int NumElements(){
+        return simContainer->GetPositions().size();
+    }
 
-private:
-    void ensureBufferSizes();
-    void expandIfNeeded(std::string& bufferName, int maxValue);
+    int NumEdges(){
+        return simContainer->GetEdges().size();
+    }
+
+    std::unique_ptr<ComputeDispatcher> dispatcher;
+
+public:
+
+    std::string POSITION_BUFFER = "position";
+    std::string VELOCITY_BUFFER = "velocity";
+    std::string EDGES = "edges";
+    std::string INFOS = "infos";
+
+    std::string NEW_POSITIONS = "positionIterate";
+    std::string INERTA_PREDICTION = "inertaPrediction";
+    std::string GRADIENT = "gradient";
+    std::string MASSES = "masses";
+    std::string PLACEHOLDER1 = "placeholder1";
+
 
 private:
 
     SimulationContainer* simContainer;
-    std::unique_ptr<ComputeDispatcher> dispatcher;
 
     void computeInertaGradient(std::string gradientBuffer, std::string inertialPrediction, std::string positionFixedPoint);
+    bool integratePositions(SimulationSettings& stepSettings);
 
-    
+    void CpuToGpu();
+    void GpuToCpu();
 
-private:
-    std::string SCRATCH1 = "scratch1";
-    std::string SCRATCH2 = "scratch2";
-    std::string SCRATCH3 = "scratch3";
-
-    std::string INERTA_PREDICTION = "inertaPrediction";
-    std::string GRADIENT = "gradient";
-    std::string POSITION_ITERATE = "positionIterate";
-  
 };

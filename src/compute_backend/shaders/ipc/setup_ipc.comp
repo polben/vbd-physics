@@ -58,15 +58,27 @@ layout(std430, binding = 1) buffer VelocityBuffer
     float3 velocity[];
 };
 
-layout(std430, binding = 2) buffer InertiaPredictionBuffer
+layout(std430, binding = 2) buffer InfoBuffer
+{
+    particleinfo particleInfos[];
+};
+
+layout(std430, binding = 3) buffer InertiaPredictionBuffer
 {
     float3 inertiaPrediction[];
 };
 
-layout(std430, binding = 3) buffer InfoBuffer
+layout(std430, binding = 4) buffer NewPositions
 {
-    particleinfo particleInfos[];
+    float3 newPositions[];
 };
+
+layout(std430, binding = 5) buffer Masses
+{
+    float masses[];
+};
+
+
 
 void main()
 {
@@ -92,4 +104,6 @@ void main()
         currentVelocity * deltaTime;
 
     inertiaPrediction[index] = fv3out(prediction);
+    newPositions[index] = position[index];
+    masses[index] = info.mass;
 }

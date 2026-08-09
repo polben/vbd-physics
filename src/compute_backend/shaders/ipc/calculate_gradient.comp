@@ -1,0 +1,166 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+struct float3
+{
+    float x;
+    float y;
+    float z;
+};
+
+struct particleinfo
+{
+    float radius;
+    int flag;
+    int bodyIndex;
+    float mass;
+
+    float3 locality;
+};
+
+const int DynamicMask = 1 << 0;
+
+bool hasFlag(particleinfo info, int mask)
+{
+    return (info.flag & mask) != 0;
+}
+
+bool getDynamic(particleinfo info)
+{
+    return hasFlag(info, DynamicMask);
+}
+
+vec3 fv3(float3 value)
+{
+    return vec3(value.x, value.y, value.z);
+}
+
+float3 fv3out(vec3 value)
+{
+    float3 result;
+    result.x = value.x;
+    result.y = value.y;
+    result.z = value.z;
+    return result;
+}
+
+uniform int maxElements;
+uniform float deltaTime;
+uniform vec3 gravity;
+uniform vec3 boundsMin;
+uniform vec3 boundsMax;
+uniform float boundaryStiffness;
+
+layout(std430, binding = 0) buffer PositionBuffer
+{
+    float3 position[];
+};
+
+layout(std430, binding = 1) buffer VelocityBuffer
+{
+    float3 velocity[];
+};
+
+layout(std430, binding = 2) buffer InfoBuffer
+{
+    particleinfo particleInfos[];
+};
+
+layout(std430, binding = 3) buffer InertiaPredictionBuffer
+{
+    float3 inertiaPrediction[];
+};
+
+layout(std430, binding = 4) buffer NewPositions
+{
+    float3 newPositions[];
+};
+
+layout(std430, binding = 5) buffer Masses
+{
+    float masses[];
+};
+
+layout(std430, binding = 6) buffer Gradient
+{
+    float3 gradients[];
+};
+
+
+
+void main(){
+    int index = int(gl_GlobalInvocationID.x);
+
+    if (index >= maxElements){
+        return;
+    }
+
+    particleinfo info = particleInfos[index];
+
+    vec3 gradient = vec3(0);
+
+    if (!getDynamic(info))
+    {
+        gradients[index] = fv3out(gradient);
+        return;
+    }
+
+
+    // inerta
+    vec3 position = fv3(newPositions[index]);
+    vec3 prediction = fv3(inertiaPrediction[index]);
+    vec3 inertiaGradient = position - prediction;
+
+    gradient += inertiaGradient * info.mass;
+
+    // gravity
+    vec3 gravityGradient = info.mass * -gravity;
+
+    gradient += gravityGradient * deltaTime * deltaTime;
+
+    // boundary
+    vec3 boundaryGradient = vec3(0.0);
+
+    // X
+    if (position.x < boundsMin.x)
+    {
+        float penetration = boundsMin.x - position.x;
+        boundaryGradient.x -= boundaryStiffness * penetration;
+    }
+    else if (position.x > boundsMax.x)
+    {
+        float penetration = position.x - boundsMax.x;
+        boundaryGradient.x += boundaryStiffness * penetration;
+    }
+
+    // Y
+    if (position.y < boundsMin.y)
+    {
+        float penetration = boundsMin.y - position.y;
+        boundaryGradient.y -= boundaryStiffness * penetration;
+    }
+    else if (position.y > boundsMax.y)
+    {
+        float penetration = position.y - boundsMax.y;
+        boundaryGradient.y += boundaryStiffness * penetration;
+    }
+
+    // Z
+    if (position.z < boundsMin.z)
+    {
+        float penetration = boundsMin.z - position.z;
+        boundaryGradient.z -= boundaryStiffness * penetration;
+    }
+    else if (position.z > boundsMax.z)
+    {
+        float penetration = position.z - boundsMax.z;
+        boundaryGradient.z += boundaryStiffness * penetration;
+    }
+
+    gradient += boundaryGradient * deltaTime * deltaTime;
+
+    
+    // final gradient
+    gradients[index] = fv3out(gradient);
+}

@@ -13,183 +13,217 @@
 
 #include <Eigen/Core>
 
+
+
 IpcSolver::IpcSolver(SimulationContainer* simContainer) : SolverBase(simContainer){
+    ActivateContext guard(simContainer);
+
+    
     this->simContainer = simContainer;
     this->dispatcher = std::make_unique<ComputeDispatcher>(simContainer, simContainer->GetBufferManager());
 
-    simContainer->GetBufferManager()->addBuffer(SCRATCH1);
-    simContainer->GetBufferManager()->addBuffer(SCRATCH2);
-    simContainer->GetBufferManager()->addBuffer(SCRATCH3);
-
+    simContainer->GetBufferManager()->addBuffer(POSITION_BUFFER);
+    simContainer->GetBufferManager()->addBuffer(VELOCITY_BUFFER);
     simContainer->GetBufferManager()->addBuffer(INERTA_PREDICTION);
     simContainer->GetBufferManager()->addBuffer(GRADIENT);
-    simContainer->GetBufferManager()->addBuffer(POSITION_ITERATE);
+    simContainer->GetBufferManager()->addBuffer(NEW_POSITIONS);
+    simContainer->GetBufferManager()->addBuffer(EDGES);
+    simContainer->GetBufferManager()->addBuffer(INFOS);
+    simContainer->GetBufferManager()->addBuffer(MASSES);
+    simContainer->GetBufferManager()->addBuffer(PLACEHOLDER1);
 }
 
 void IpcSolver::Integrate(SimulationSettings& stepSettings) {
-
     ActivateContext guard(simContainer);
 
-    ensureBufferSizes();
 
-    int numElements = simContainer->GetNumParticles();
-
-    auto start = std::chrono::high_resolution_clock::now();
-
-    // --------------------------------------------------
-    // Inertia prediction
-    //
-    // x_hat = x_n + v_n * dt
-    // --------------------------------------------------
-
-    DispatchConfig predictionConfig(numElements);
-
-    predictionConfig.Buffer(std::string(simContainer->POSITION_BUFFER));
-    predictionConfig.Buffer(std::string(simContainer->VELOCITY_BUFFER));
-    predictionConfig.Buffer(INERTA_PREDICTION);
-    predictionConfig.Buffer(std::string(simContainer->INFO_BUFFER));
-
-    predictionConfig.Uniform("maxElements", numElements);
-    predictionConfig.Uniform("deltaTime", stepSettings.deltaTime);
-
-    dispatcher->Dispatch("inerta_prediction.comp", predictionConfig);
-
+    CpuToGpu();
     
-
-    int maxIterations = 400;
-    float stopEpsilon = 0.00001;
-    int iterationNum = 0;
-
-    float sumLengthOfGradient;
-    float maxError;
-
-// start position iterate (either inerta prediction or last position // for collision, it needs to be last (valid) position)
-    Paralell::Copy(std::string(simContainer->POSITION_BUFFER), POSITION_ITERATE, numElements, dispatcher);
-
-    while(iterationNum < maxIterations){
-        iterationNum++;
+    int numElements = NumElements();
 
 
-// inerta gradient (no dt^2)
-            DispatchConfig inertiaConfig(numElements);
-
-            inertiaConfig.Buffer(POSITION_ITERATE);
-            inertiaConfig.Buffer(std::string(simContainer->INFO_BUFFER));
-            inertiaConfig.Buffer(INERTA_PREDICTION);
-            inertiaConfig.Buffer(GRADIENT);
-
-            inertiaConfig.Uniform("maxElements", numElements);
-
-            dispatcher->Dispatch("inerta_gradient.comp", inertiaConfig);
-
-// gravity gradient
-            DispatchConfig gravityConfig(numElements);
-
-            gravityConfig.Buffer(std::string(simContainer->INFO_BUFFER));
-            gravityConfig.Buffer(SCRATCH1);
-
-            gravityConfig.Uniform("maxElements", numElements);
-            gravityConfig.Uniform("gravityValue", float3(0, -9.81, 0));
-
-            dispatcher->Dispatch("gravity_gradient.comp", gravityConfig);
-            
-            Paralell::Multiply(SCRATCH1, stepSettings.deltaTime * stepSettings.deltaTime, numElements, dispatcher);
-            Paralell::Add(SCRATCH1, GRADIENT, numElements, dispatcher);
-
-// ground gradient (and other gradients too, like spring and collision, need dt^2)
-            DispatchConfig boundConfig(numElements);
-
-            boundConfig.Buffer(POSITION_ITERATE);
-            boundConfig.Buffer(SCRATCH1);
-
-            boundConfig.Uniform("maxElements", numElements);
-            boundConfig.Uniform("minBounds", stepSettings.bounds.min);
-            //boundConfig.Uniform("maxBounds", stepSettings.bounds.max);
-            boundConfig.Uniform("groundStiffness", 10000.0f);
-            
-            dispatcher->Dispatch("ground_gradient.comp", boundConfig);
-
-            Paralell::Multiply(SCRATCH1, stepSettings.deltaTime * stepSettings.deltaTime, numElements, dispatcher);
-            Paralell::Add(SCRATCH1, GRADIENT, numElements, dispatcher);
-
-// spring gradient
-            int numSprings = simContainer->GetBufferManager()->NumElements(std::string(simContainer->DISTANCE_BUFFER));
-            
-            Paralell::SetValue(SCRATCH1, float3::Zero, numElements, dispatcher);
-            
-            DispatchConfig springConfig(numSprings);
-
-            springConfig.Buffer(POSITION_ITERATE);
-            springConfig.Buffer(std::string(simContainer->INFO_BUFFER));
-            springConfig.Buffer(SCRATCH1);
-            springConfig.Buffer(std::string(simContainer->DISTANCE_BUFFER));
-
-            springConfig.Uniform("maxElements", numSprings);
-            springConfig.Uniform("springStiffness", 10000.0f);
-            
-            dispatcher->Dispatch("spring_gradient.comp", springConfig);
-
-            Paralell::Multiply(SCRATCH1, stepSettings.deltaTime * stepSettings.deltaTime, numElements, dispatcher);
-            Paralell::Add(SCRATCH1, GRADIENT, numElements, dispatcher);
-
-
-        sumLengthOfGradient = Paralell::SumLength(GRADIENT, SCRATCH1, numElements, dispatcher);
-        maxError = Paralell::MaxLength(GRADIENT, SCRATCH1, numElements, dispatcher);
-        if(maxError < stopEpsilon){
-            break;
-        }
-
-        float alpha = 0.1;
-        Paralell::Copy(GRADIENT, SCRATCH1, numElements, dispatcher);
-        Paralell::Multiply(SCRATCH1, alpha, numElements, dispatcher);
-        Paralell::Subtract(SCRATCH1, POSITION_ITERATE, numElements, dispatcher);
-        
-        
-    };
-
-    if(iterationNum >= maxIterations){
-        std::cerr << "failed to converge" << std::endl;
+    // Calculate new positions
+    if(!integratePositions(stepSettings)){
         return;
     }
 
-    std::cout << "Iterations done: " << iterationNum << std::endl;
-    std::cout << "Potential energy: " << sumLengthOfGradient << std::endl;
 
-    // reconstruct velocity
-    Paralell::Copy(POSITION_ITERATE, SCRATCH1, numElements, dispatcher);
-    Paralell::Subtract(std::string(simContainer->POSITION_BUFFER), SCRATCH1, numElements, dispatcher);
-    Paralell::Multiply(SCRATCH1, 1.0 / stepSettings.deltaTime, numElements, dispatcher);
-    Paralell::Copy(SCRATCH1, std::string(simContainer->VELOCITY_BUFFER), numElements, dispatcher);
-    
+
+    // reconstruct new velocity
+    Paralell::Copy(NEW_POSITIONS, VELOCITY_BUFFER, numElements, dispatcher);
+    Paralell::Subtract(POSITION_BUFFER, VELOCITY_BUFFER, numElements, dispatcher);
+    Paralell::Multiply(VELOCITY_BUFFER, 1.0f / stepSettings.deltaTime, numElements, dispatcher);
+
     // set new positions
-    Paralell::Copy(POSITION_ITERATE, std::string(simContainer->POSITION_BUFFER), numElements, dispatcher);
+    Paralell::Copy(NEW_POSITIONS, POSITION_BUFFER, numElements, dispatcher);
 
+    GpuToCpu();
+    
 
-    auto end = std::chrono::high_resolution_clock::now();
-
-    auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(
-        end - start
-    );
-
-    //std::cout << "Took: " << duration.count() << " ms\n";
-
+    
 }
 
-void IpcSolver::ensureBufferSizes(){
-    int numPositions = simContainer->GetNumParticles();
+void IpcSolver::CpuToGpu(){
+    const std::vector<float3>& positions = simContainer->GetPositions();
+    simContainer->GetBufferManager()->setData(POSITION_BUFFER, positions);
 
-    expandIfNeeded(SCRATCH1, numPositions);
-    expandIfNeeded(SCRATCH2, numPositions);
-    expandIfNeeded(SCRATCH3, numPositions);
+    const std::vector<float3>& velocities = simContainer->GetVelocities();
+    simContainer->GetBufferManager()->setData(VELOCITY_BUFFER, velocities);
 
-    expandIfNeeded(GRADIENT, numPositions);
-    expandIfNeeded(INERTA_PREDICTION, numPositions);
-    expandIfNeeded(POSITION_ITERATE, numPositions);
-}
+    const std::vector<particleinfo>& infos = simContainer->GetInfos();
+    simContainer->GetBufferManager()->setData(INFOS, infos);
 
-void IpcSolver::expandIfNeeded(std::string& bufferName, int maxValue){
-    int numElements = simContainer->GetBufferManager()->NumElements(bufferName);
-    if(maxValue > numElements){
-        simContainer->GetBufferManager()->AppendData(bufferName, std::vector<float3>(maxValue - numElements));
+    const std::vector<distanceconstraint>& edges = simContainer->GetEdges();
+    simContainer->GetBufferManager()->setData(EDGES, edges);
+
+    int numElements = positions.size();
+    int oldElements = simContainer->GetBufferManager()->NumElements(NEW_POSITIONS);
+
+    if(numElements > oldElements){
+        simContainer->GetBufferManager()->AppendData(NEW_POSITIONS, std::vector<float3>(numElements - oldElements));
+        simContainer->GetBufferManager()->AppendData(GRADIENT, std::vector<float3>(numElements - oldElements));
+        simContainer->GetBufferManager()->AppendData(INERTA_PREDICTION, std::vector<float3>(numElements - oldElements));
+        simContainer->GetBufferManager()->AppendData(MASSES, std::vector<float>(numElements - oldElements));
+        simContainer->GetBufferManager()->AppendData(PLACEHOLDER1, std::vector<float>(numElements - oldElements));
     }
+
+}
+
+void IpcSolver::GpuToCpu(){
+    std::vector<float3> newPositions;
+    simContainer->GetBufferManager()->getData(POSITION_BUFFER, newPositions);
+    simContainer->SetPositions(newPositions);
+
+
+    std::vector<float3> newVelocities;
+    simContainer->GetBufferManager()->getData(VELOCITY_BUFFER, newVelocities);
+    simContainer->SetVelocities(newVelocities);
+}
+
+namespace{
+    void toEigen(
+        Eigen::MatrixXf& buffer,
+        const std::vector<float3>& values)
+    {
+        assert(sizeof(float3) == 3 * sizeof(float));
+
+        Eigen::Map<
+            const Eigen::Matrix<float, Eigen::Dynamic, 3, Eigen::RowMajor>
+        > mapped(
+            reinterpret_cast<const float*>(values.data()),
+            values.size(),
+            3
+        );
+
+        buffer = mapped;
+    }
+
+    void fromEigen(
+        const Eigen::MatrixXf& buffer,
+        std::vector<float3>& values)
+    {
+        assert(sizeof(float3) == 3 * sizeof(float));
+
+        values.resize(buffer.rows());
+
+        if (buffer.rows() == 0)
+            return;
+
+        Eigen::Map<
+            Eigen::Matrix<float, Eigen::Dynamic, 3, Eigen::RowMajor>
+        > mapped(
+            reinterpret_cast<float*>(values.data()),
+            buffer.rows(),
+            3
+        );
+
+        mapped = buffer;
+    }
+}
+
+namespace {
+    void setupIpc(IpcSolver* solver, SimulationSettings& stepSettings){
+        DispatchConfig inertaConfig(solver->NumElements());
+        inertaConfig.Buffer(solver->POSITION_BUFFER);
+        inertaConfig.Buffer(solver->VELOCITY_BUFFER);
+        inertaConfig.Buffer(solver->INFOS);
+        inertaConfig.Buffer(solver->INERTA_PREDICTION);
+        inertaConfig.Buffer(solver->NEW_POSITIONS);
+        inertaConfig.Buffer(solver->MASSES);
+
+        inertaConfig.Uniform("deltaTime", stepSettings.deltaTime);
+        inertaConfig.Uniform("maxElements", solver->NumElements());
+
+        solver->dispatcher->Dispatch("setup_ipc.comp", inertaConfig);
+    }
+
+    void calculateGradient(IpcSolver* solver, SimulationSettings& stepSettings){
+        DispatchConfig inertaConfig(solver->NumElements());
+        inertaConfig.Buffer(solver->POSITION_BUFFER);
+        inertaConfig.Buffer(solver->VELOCITY_BUFFER);
+        inertaConfig.Buffer(solver->INFOS);
+        inertaConfig.Buffer(solver->INERTA_PREDICTION);
+        inertaConfig.Buffer(solver->NEW_POSITIONS);
+        inertaConfig.Buffer(solver->MASSES);
+        inertaConfig.Buffer(solver->GRADIENT);
+
+        inertaConfig.Uniform("deltaTime", stepSettings.deltaTime);
+        inertaConfig.Uniform("maxElements", solver->NumElements());
+        inertaConfig.Uniform("gravity", float3(0, -9.81, 0));
+        inertaConfig.Uniform("boundsMin", stepSettings.bounds.min);
+        inertaConfig.Uniform("boundsMax", stepSettings.bounds.max);
+        inertaConfig.Uniform("boundaryStiffness", 10000.0f);
+
+        solver->dispatcher->Dispatch("calculate_gradient.comp", inertaConfig);
+    }
+
+    void addSpringGradient(IpcSolver* solver, SimulationSettings& stepSettings){
+        DispatchConfig springConfig(solver->NumEdges());
+        springConfig.Buffer(solver->NEW_POSITIONS);
+        springConfig.Buffer(solver->INFOS);
+        springConfig.Buffer(solver->GRADIENT);
+        springConfig.Buffer(solver->EDGES);
+
+        springConfig.Uniform("maxElements", solver->NumEdges());
+        springConfig.Uniform("springStiffness", 10000.0f);
+        springConfig.Uniform("deltaTime", stepSettings.deltaTime);
+
+        solver->dispatcher->Dispatch("spring_gradient.comp", springConfig);
+    }
+};
+
+bool IpcSolver::integratePositions(SimulationSettings& stepSettings){
+
+    setupIpc(this, stepSettings);
+
+    int maxIterations = 200;
+    int iterations = 0;
+    float convergenceEpsilon = 0.0001;
+    float alpha = 0.1;
+
+    while(iterations < maxIterations){
+        iterations++;
+        
+        calculateGradient(this, stepSettings);
+        addSpringGradient(this, stepSettings);
+
+        float maxGradient = Paralell::MaxLength(GRADIENT, PLACEHOLDER1, NumElements(), dispatcher);
+        if(maxGradient < convergenceEpsilon){
+            break;
+        }
+
+        Paralell::Multiply(GRADIENT, 0.1, NumElements(), dispatcher);
+        Paralell::Subtract(GRADIENT, NEW_POSITIONS, NumElements(), dispatcher);
+
+    }
+
+    if(iterations >= maxIterations){
+        std::cerr << "Failed to converge" << std::endl;
+        return false;
+    }
+
+    std::cout << "Iterations done: " << iterations << std::endl;
+
+
+    return true;
 }
