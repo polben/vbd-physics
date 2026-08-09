@@ -2,6 +2,7 @@
 #include "activate_context.h"
 #include "app.h"
 #include "compute_buffer_manager.h"
+#include "cpu_icp.h"
 #include "fem_loader.h"
 #include "fem_loader.h"
 #include "graphics_data.h"
@@ -19,12 +20,8 @@ SimulationContainer::SimulationContainer(Application* app) : OpenglContext(app){
     bufferManager = std::make_unique<ComputeBufferManager>(this);
     meshBinder = std::make_unique<MeshBinder>(this);
     femLoader = std::make_unique<FemLoader>(this);
-    solver = std::make_unique<IpcSolver>(this);
+    solver = std::make_unique<CpuICP>(this);
 
-    bufferManager->addBuffer(std::string(POSITION_BUFFER));
-    bufferManager->addBuffer(std::string(VELOCITY_BUFFER));
-    bufferManager->addBuffer(std::string(INFO_BUFFER));
-    bufferManager->addBuffer(std::string(DISTANCE_BUFFER));
 }
 
 SimulationContainer::~SimulationContainer(){
@@ -59,26 +56,48 @@ GraphicsData SimulationContainer::GetGraphicsData(){
     return simulationVisuals;
 }
 
-std::vector<float3> SimulationContainer::GetPositions(){
-
-    std::vector<float3> positions;
-    bufferManager->getData(std::string(POSITION_BUFFER), positions);
+const std::vector<float3>& SimulationContainer::GetPositions() const{
     return positions;
-
 }
-
-std::vector<distanceconstraint> SimulationContainer::GetEdges(){
-
-    std::vector<distanceconstraint> edges;
-    bufferManager->getData(std::string(DISTANCE_BUFFER), edges);
+const std::vector<float3>& SimulationContainer::GetVelocities(){
+    return velocities;
+}
+const std::vector<distanceconstraint>& SimulationContainer::GetEdges(){
     return edges;
-
+}
+const std::vector<particleinfo>& SimulationContainer::GetInfos(){
+    return infos;
 }
 
-std::vector<particleinfo> SimulationContainer::GetInfos(){
+void SimulationContainer::AppendPositions(std::vector<float3>& newPositions){
+    positions.insert(positions.end(), newPositions.begin(), newPositions.end());
+}
+void SimulationContainer::AppendVelocities(std::vector<float3>& newVelocities){
+    velocities.insert(velocities.end(), newVelocities.begin(), newVelocities.end());
+}
+void SimulationContainer::AppendEdges(std::vector<distanceconstraint>& newEdges){
+    edges.insert(edges.end(), newEdges.begin(), newEdges.end());
+}
+void SimulationContainer::AppendInfos(std::vector<particleinfo>& newInfos){
+    infos.insert(infos.end(), newInfos.begin(), newInfos.end());
+}
 
-    std::vector<particleinfo> infos;
-    bufferManager->getData(std::string(INFO_BUFFER), infos);
-    return infos;
+void SimulationContainer::SetPositions(std::vector<float3>& newPositions){
+    positions = newPositions;
+}
+void SimulationContainer::SetVelocities(std::vector<float3>& newVelocities){
+    velocities = newVelocities;
+}
+void SimulationContainer::SetEdges(std::vector<distanceconstraint>& newEdges){
+    edges = newEdges;
+}
+void SimulationContainer::SetInfos(std::vector<particleinfo>& newInfos){
+    infos = newInfos;
+}
 
+std::vector<float3>& SimulationContainer::WritablePositions(){
+    return positions;
+}
+std::vector<float3>& SimulationContainer::WritableVelocities(){
+    return velocities;
 }

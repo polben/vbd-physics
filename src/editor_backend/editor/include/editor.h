@@ -10,7 +10,6 @@
 #include <vector>
 #include <memory>
 #include "tracable_tracer.h"
-#include "usd_reader.h"
 #include "user_input.h"
 
 #include "widget_selector.h"
@@ -21,7 +20,7 @@ class EditorWindow;
 class Editor {
 
 public:
-    std::string sceneName = "/home/ben/scenes/scene.usdc";
+    std::string sceneName = "/home/ben/scenes/scene_smaller.usdc";
 
 
     Editor(Application* app, EditorWindow* editorWindow);

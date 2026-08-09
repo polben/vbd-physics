@@ -56,10 +56,23 @@ public:
     static constexpr std::string_view INFO_BUFFER    = "particleInfos";
     static constexpr std::string_view DISTANCE_BUFFER    = "distanceConstraints";
 
-    std::vector<float3> GetPositions();
-    std::vector<distanceconstraint> GetEdges();
-    std::vector<particleinfo> GetInfos();
+    const std::vector<float3>& GetPositions() const;
+    const std::vector<float3>& GetVelocities();
+    const std::vector<distanceconstraint>& GetEdges();
+    const std::vector<particleinfo>& GetInfos();
 
+    void AppendPositions(std::vector<float3>& newPositions);
+    void AppendVelocities(std::vector<float3>& newVelocities);
+    void AppendEdges(std::vector<distanceconstraint>& newEdges);
+    void AppendInfos(std::vector<particleinfo>& newInfos);
+
+    void SetPositions(std::vector<float3>& newPositions);
+    void SetVelocities(std::vector<float3>& newVelocities);
+    void SetEdges(std::vector<distanceconstraint>& newEdges);
+    void SetInfos(std::vector<particleinfo>& newInfos);
+
+    std::vector<float3>& WritablePositions();
+    std::vector<float3>& WritableVelocities();
     
 protected:
     int contextUpdate(float deltaTime) override {return 0; };
@@ -71,7 +84,13 @@ private:
     std::unique_ptr<SolverBase> solver;
     std::unique_ptr<ComputeBufferManager> bufferManager;
 
+private:
+
     std::vector<bodyid> loadedBodies;
+    std::vector<float3> positions;
+    std::vector<float3> velocities;
+    std::vector<distanceconstraint> edges;
+    std::vector<particleinfo> infos;
 
     int frameNumber = 0;
 };

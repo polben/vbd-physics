@@ -36,51 +36,67 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings) {
 
     auto start = std::chrono::high_resolution_clock::now();
 
-    // calculate inertia prediction
-    // inertia pred = positions
-    Paralell::Copy(std::string(simContainer->POSITION_BUFFER), INERTA_PREDICTION, numElements, dispatcher);
+    // --------------------------------------------------
+    // Inertia prediction
+    //
+    // x_hat = x_n + v_n * dt
+    // --------------------------------------------------
 
-    // scratch1 = velocities
-    // scratch1 *= dt;
-    // inertia pred += scratch1
-    Paralell::Copy(std::string(simContainer->VELOCITY_BUFFER), SCRATCH1, numElements, dispatcher);
-    Paralell::Multiply(SCRATCH1, stepSettings.deltaTime, numElements, dispatcher);
-    Paralell::Add(SCRATCH1, INERTA_PREDICTION, numElements, dispatcher);
+    DispatchConfig predictionConfig(numElements);
 
-    // scratch1 = gravity
-    // scratch1 *= dt^2
-    // inertia += scratch1
-    float3 gravity = float3(0, -9.81, 0);
-    Paralell::SetValue(SCRATCH1, gravity, numElements, dispatcher);
-    Paralell::Multiply(SCRATCH1, stepSettings.deltaTime * stepSettings.deltaTime, numElements, dispatcher);
-    Paralell::Add(SCRATCH1, INERTA_PREDICTION, numElements, dispatcher);
+    predictionConfig.Buffer(std::string(simContainer->POSITION_BUFFER));
+    predictionConfig.Buffer(std::string(simContainer->VELOCITY_BUFFER));
+    predictionConfig.Buffer(INERTA_PREDICTION);
+    predictionConfig.Buffer(std::string(simContainer->INFO_BUFFER));
 
-    // start position iterate
-    // position iterate = inertia prediction
-    Paralell::Copy(std::string(simContainer->POSITION_BUFFER), POSITION_ITERATE, numElements, dispatcher);
+    predictionConfig.Uniform("maxElements", numElements);
+    predictionConfig.Uniform("deltaTime", stepSettings.deltaTime);
 
-    int maxIterations = 200;
+    dispatcher->Dispatch("inerta_prediction.comp", predictionConfig);
+
+    
+
+    int maxIterations = 400;
     float stopEpsilon = 0.00001;
     int iterationNum = 0;
 
     float sumLengthOfGradient;
     float maxError;
 
+// start position iterate (either inerta prediction or last position // for collision, it needs to be last (valid) position)
+    Paralell::Copy(std::string(simContainer->POSITION_BUFFER), POSITION_ITERATE, numElements, dispatcher);
+
     while(iterationNum < maxIterations){
         iterationNum++;
 
-            // gradient = 0
-            Paralell::SetValue(GRADIENT, float3::Zero, numElements, dispatcher);
 
-            // inerta gradient
-            // scratch1 = position iterate
-            // scratch1 -= inertia prediction
-            // gradient += scratch1 (inertia gradient)
-            Paralell::Copy(POSITION_ITERATE, SCRATCH1, numElements, dispatcher);
-            Paralell::Subtract(INERTA_PREDICTION, SCRATCH1, numElements, dispatcher);
+// inerta gradient (no dt^2)
+            DispatchConfig inertiaConfig(numElements);
+
+            inertiaConfig.Buffer(POSITION_ITERATE);
+            inertiaConfig.Buffer(std::string(simContainer->INFO_BUFFER));
+            inertiaConfig.Buffer(INERTA_PREDICTION);
+            inertiaConfig.Buffer(GRADIENT);
+
+            inertiaConfig.Uniform("maxElements", numElements);
+
+            dispatcher->Dispatch("inerta_gradient.comp", inertiaConfig);
+
+// gravity gradient
+            DispatchConfig gravityConfig(numElements);
+
+            gravityConfig.Buffer(std::string(simContainer->INFO_BUFFER));
+            gravityConfig.Buffer(SCRATCH1);
+
+            gravityConfig.Uniform("maxElements", numElements);
+            gravityConfig.Uniform("gravityValue", float3(0, -9.81, 0));
+
+            dispatcher->Dispatch("gravity_gradient.comp", gravityConfig);
+            
+            Paralell::Multiply(SCRATCH1, stepSettings.deltaTime * stepSettings.deltaTime, numElements, dispatcher);
             Paralell::Add(SCRATCH1, GRADIENT, numElements, dispatcher);
 
-            // ground gradient
+// ground gradient (and other gradients too, like spring and collision, need dt^2)
             DispatchConfig boundConfig(numElements);
 
             boundConfig.Buffer(POSITION_ITERATE);
@@ -96,7 +112,7 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings) {
             Paralell::Multiply(SCRATCH1, stepSettings.deltaTime * stepSettings.deltaTime, numElements, dispatcher);
             Paralell::Add(SCRATCH1, GRADIENT, numElements, dispatcher);
 
-            // spring gradient
+// spring gradient
             int numSprings = simContainer->GetBufferManager()->NumElements(std::string(simContainer->DISTANCE_BUFFER));
             
             Paralell::SetValue(SCRATCH1, float3::Zero, numElements, dispatcher);

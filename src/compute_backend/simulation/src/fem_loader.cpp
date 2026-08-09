@@ -1,6 +1,5 @@
 #include "fem_loader.h"
 
-#include "compute_buffer_manager.h"
 #include "mesh_binder.h"
 #include "scalars_math.h"
 #include <iostream>
@@ -22,7 +21,6 @@ bool FemLoader::TransferToSimulation(const FemData* femData, bodyid* outLoadedBo
         return false;
     }
 
-    ComputeBufferManager* bufferManager = simContainer->GetBufferManager();
     MeshBinder* meshBinder = simContainer->GetMeshBinder();
 
 
@@ -34,11 +32,9 @@ bool FemLoader::TransferToSimulation(const FemData* femData, bodyid* outLoadedBo
     const int bodyIndex = simContainer->GetLoadedBodies().size();
 
 
-    const int particleStart =
-        bufferManager->NumElements(std::string(simContainer->POSITION_BUFFER));
+    const int particleStart = simContainer->GetPositions().size();
 
-    const int distanceStart =
-        bufferManager->NumElements(std::string(simContainer->DISTANCE_BUFFER));
+    const int distanceStart = simContainer->GetEdges().size();
 
     const int particleCount = static_cast<int>(initialPositions.size());
     const int distanceCount = static_cast<int>(edges.size());
@@ -49,32 +45,16 @@ bool FemLoader::TransferToSimulation(const FemData* femData, bodyid* outLoadedBo
     for (particleinfo& info : infos)
     {
         info.SetDynamic(true);
-
-        // Important when more than one body is uploaded.
         info.SetBodyIndex(bodyIndex);
+        info.SetMass(1);
     }
 
     GlobalizeEdgeIndices(edges, particleStart);
 
-    bufferManager->AppendData(
-        std::string(simContainer->POSITION_BUFFER),
-        initialPositions
-    );
-
-    bufferManager->AppendData(
-        std::string(simContainer->VELOCITY_BUFFER),
-        initialVelocities
-    );
-
-    bufferManager->AppendData(
-        std::string(simContainer->INFO_BUFFER),
-        infos
-    );
-
-    bufferManager->AppendData(
-        std::string(simContainer->DISTANCE_BUFFER),
-        edges
-    );
+    simContainer->AppendPositions(initialPositions);
+    simContainer->AppendVelocities(initialVelocities);
+    simContainer->AppendEdges(edges);
+    simContainer->AppendInfos(infos);
 
     bodyid result;
 
