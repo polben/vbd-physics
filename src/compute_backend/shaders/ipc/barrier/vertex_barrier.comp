@@ -1,0 +1,91 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+struct float3
+{
+    float x;
+    float y;
+    float z;
+};
+
+vec3 fv3(float3 value)
+{
+    return vec3(value.x, value.y, value.z);
+}
+
+float3 fv3out(vec3 value)
+{
+    float3 result;
+    result.x = value.x;
+    result.y = value.y;
+    result.z = value.z;
+    return result;
+}
+
+uniform int maxElements;
+uniform float dHat;
+
+layout(std430, binding = 0) buffer Positions
+{
+    float3 positions[];
+};
+
+layout(std430, binding = 1) buffer Distances
+{
+    float distances[];
+};
+
+layout(std430, binding = 2) buffer ClosestPoints
+{
+    float3 closestPoints[];
+};
+
+layout(std430, binding = 3) buffer Gradient
+{
+    float3 gradients[];
+};
+
+float barrierDerivative(float d, float dhat)
+{
+    if (d > 0.0 && d < dhat)
+    {
+        float diff = d - dhat;
+
+        return -2.0 * diff * log(d / dhat)
+               - (diff * diff) / d;
+    }
+
+    return 0.0;
+}
+
+void main(){
+
+    int index = int(gl_GlobalInvocationID.x);
+
+    if (index >= maxElements){
+        return;
+    }
+    vec3 position = fv3(positions[index]);
+    vec3 closest = fv3(closestPoints[index]);
+    vec3 delta = position - closest;
+
+    float d = distances[index];
+
+    float dB = barrierDerivative(d, dHat);
+
+    vec3 barrierGradient = vec3(0.0);
+
+    if (d > 0.0 && d < dHat)
+    {
+        // delta d / delta p
+        vec3 dd_dp = delta / d;
+
+        // delta B / delta p
+        barrierGradient = dB * dd_dp;
+    }
+
+    vec3 oldGradient = fv3(gradients[index]);
+
+    gradients[index] = fv3out(oldGradient + barrierGradient);
+}

@@ -111,8 +111,9 @@ void main()
 
     int springIndex = int(gl_GlobalInvocationID.x);
 
-    if (springIndex >= maxElements)
+    if (springIndex >= maxElements){
         return;
+    }
 
     distanceconstraint spring = distanceConstraints[springIndex];
 

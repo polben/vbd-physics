@@ -44,6 +44,11 @@ void SimulationContainer::NextFrame(SimulationSettings& stepSettings){
 GraphicsData SimulationContainer::GetGraphicsData(){
     GraphicsData simulationVisuals = GraphicsData::Empty;
 
+    if(debugGraphics.hasData()){
+        simulationVisuals.Add(debugGraphics);
+        debugGraphics.dropData();
+    }
+
     const std::vector<float3>& positions = GetPositions();
     for(int i = 0; i < positions.size(); i++){
         simulationVisuals.addCircle(positions[i], 0.1);

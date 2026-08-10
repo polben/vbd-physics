@@ -34,10 +34,17 @@ public:
     std::string EDGES = "edges";
     std::string INFOS = "infos";
 
-    std::string NEW_POSITIONS = "positionIterate";
+    std::string POSITION_ITERATE = "positionIterate";
     std::string INERTA_PREDICTION = "inertaPrediction";
     std::string GRADIENT = "gradient";
     std::string MASSES = "masses";
+
+    std::string DISTANCES = "distances";
+    std::string CLOSEST_POINTS = "closestPOints";
+    std::string TOIs = "timeOfImpacts";
+
+    std::string TRIAL_POSITIONS = "trialPositions";
+
     std::string PLACEHOLDER1 = "placeholder1";
 
 

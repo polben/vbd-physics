@@ -24,6 +24,9 @@ public:
 
     void NextFrame(SimulationSettings& stepSettings);
 
+    void AddDebugData(GraphicsData& debugData){
+        this->debugGraphics.Add(debugData);
+    }
 
 
 public:
@@ -93,4 +96,6 @@ private:
     std::vector<particleinfo> infos;
 
     int frameNumber = 0;
+
+    GraphicsData debugGraphics = GraphicsData::Empty;
 };

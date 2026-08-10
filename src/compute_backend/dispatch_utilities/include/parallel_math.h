@@ -160,6 +160,46 @@ namespace Paralell {
         return result;
     }
 
+    static float Min(
+        const std::string& values,
+        const std::string& minimumResult,
+        int numElements,
+        std::unique_ptr<ComputeDispatcher>& dispatcher)
+    {
+        DispatchConfig config(64);
+
+        config.Buffer(values);
+        config.Buffer(minimumResult);
+
+        config.Uniform("maxElements", numElements);
+
+        dispatcher->Dispatch("scalar_min.comp", config);
+
+        ComputeBufferManager* bufferManagerDispatcher = dispatcher->GetBufferManager();
+        GLuint minimumResultBufferId = 0;
+
+        if (!bufferManagerDispatcher->getBufferId(minimumResult, minimumResultBufferId))
+        {
+            std::cerr << minimumResult << " does not exist." << std::endl;
+            return 0.0f;
+        }
+
+        float result = 0.0f;
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, minimumResultBufferId);
+
+        glGetBufferSubData(
+            GL_SHADER_STORAGE_BUFFER,
+            0,
+            sizeof(float),
+            &result
+        );
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+
+        return result;
+    }
+
     static float SumLength(
         const std::string& values,
         const std::string& sum,

@@ -48,9 +48,6 @@ float3 fv3out(vec3 value)
 uniform int maxElements;
 uniform float deltaTime;
 uniform vec3 gravity;
-uniform vec3 boundsMin;
-uniform vec3 boundsMax;
-uniform float boundaryStiffness;
 
 layout(std430, binding = 0) buffer PositionBuffer
 {
@@ -102,7 +99,6 @@ void main(){
 
     if (!getDynamic(info))
     {
-        gradients[index] = fv3out(gradient);
         return;
     }
 
@@ -116,51 +112,10 @@ void main(){
 
     // gravity
     vec3 gravityGradient = info.mass * -gravity;
-
     gradient += gravityGradient * deltaTime * deltaTime;
 
-    // boundary
-    vec3 boundaryGradient = vec3(0.0);
-
-    // X
-    if (position.x < boundsMin.x)
-    {
-        float penetration = boundsMin.x - position.x;
-        boundaryGradient.x -= boundaryStiffness * penetration;
-    }
-    else if (position.x > boundsMax.x)
-    {
-        float penetration = position.x - boundsMax.x;
-        boundaryGradient.x += boundaryStiffness * penetration;
-    }
-
-    // Y
-    if (position.y < boundsMin.y)
-    {
-        float penetration = boundsMin.y - position.y;
-        boundaryGradient.y -= boundaryStiffness * penetration;
-    }
-    else if (position.y > boundsMax.y)
-    {
-        float penetration = position.y - boundsMax.y;
-        boundaryGradient.y += boundaryStiffness * penetration;
-    }
-
-    // Z
-    if (position.z < boundsMin.z)
-    {
-        float penetration = boundsMin.z - position.z;
-        boundaryGradient.z -= boundaryStiffness * penetration;
-    }
-    else if (position.z > boundsMax.z)
-    {
-        float penetration = position.z - boundsMax.z;
-        boundaryGradient.z += boundaryStiffness * penetration;
-    }
-
-    gradient += boundaryGradient * deltaTime * deltaTime;
 
     
     // final gradient
-    gradients[index] = fv3out(gradient);
+    gradients[index] = fv3out(fv3(gradients[index]) + gradient);
 }
