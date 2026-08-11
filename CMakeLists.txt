@@ -47,14 +47,13 @@ add_library(corelibs
     src/compute_backend/dispatch_utilities/src/compute_dispatcher.cpp
     src/compute_backend/dispatch_utilities/src/dispatch_config.cpp
 
-    src/compute_backend/simulation/src/fem_binder.cpp
     src/compute_backend/simulation/src/mesh_binder.cpp
     src/compute_backend/simulation/src/fem_loader.cpp
     src/compute_backend/simulation/src/simulation_container.cpp
 
     src/compute_backend/solvers/src/ipc_solver.cpp
-    src/compute_backend/solvers/src/cpu_icp.cpp
     src/compute_backend/solvers/src/solver_base.cpp
+    src/compute_backend/solvers/src/gipc.cpp
 
 
     # data and algorithms

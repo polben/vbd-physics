@@ -10,7 +10,7 @@
 class FemLoader{
 
 public:
-    FemLoader(SimulationContainer* simContainer);
+    FemLoader(SolverBase* solver);
 
     [[nodiscard]]
     bool TransferToSimulation(const FemData* femData, bodyid* outLoadedBody);
@@ -20,6 +20,6 @@ private:
     void GlobalizeEdgeIndices(std::vector<distanceconstraint>& constraints, int particleStart);
 
 private:
-    SimulationContainer* simContainer;
+    SolverBase* solver;
     
 };

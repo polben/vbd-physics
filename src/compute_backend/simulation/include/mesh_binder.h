@@ -31,7 +31,7 @@ public:
 class MeshBinder{
 
 public:
-    MeshBinder(SimulationContainer* simContainer);
+    MeshBinder(SolverBase* solver);
 
     void CreateBinding(const bodyid& bodyid, const PolyMesh* polyMesh, const Transform* meshTransform);
 
@@ -39,5 +39,5 @@ public:
 
 private:
     std::vector<MeshBinding> meshBindings;
-    SimulationContainer* simContainer;
+    SolverBase* solver;
 };

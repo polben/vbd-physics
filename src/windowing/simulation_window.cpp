@@ -1,6 +1,5 @@
 #include "simulation_window.h"
 #include "app.h"
-#include "fem_binder.h"
 #include "graphics_data.h"
 #include "interface_renderer.h"
 #include "scalars_math.h"

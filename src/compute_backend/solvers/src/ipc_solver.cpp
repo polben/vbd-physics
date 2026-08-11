@@ -4,6 +4,7 @@
 #include "compute_dispatcher.h"
 #include "dispatch_config.h"
 #include "graphics_data.h"
+#include "opengl_context.h"
 #include "parallel_math.h"
 #include "scalars_math.h"
 #include "simulation_container.h"
@@ -19,40 +20,35 @@
 
 
 
-IpcSolver::IpcSolver(SimulationContainer* simContainer) : SolverBase(simContainer){
-    ActivateContext guard(simContainer);
+IpcSolver::IpcSolver(OpenglContext* computeContext) : SolverBase(computeContext){
+    ActivateContext guard(computeContext);
 
     
-    this->simContainer = simContainer;
-    this->dispatcher = std::make_unique<ComputeDispatcher>(simContainer, simContainer->GetBufferManager());
+    this->dispatcher = std::make_unique<ComputeDispatcher>(computeContext, bufferManager.get());
 
-    simContainer->GetBufferManager()->addBuffer(POSITION_BUFFER);
-    simContainer->GetBufferManager()->addBuffer(VELOCITY_BUFFER);
-    simContainer->GetBufferManager()->addBuffer(INERTA_PREDICTION);
-    simContainer->GetBufferManager()->addBuffer(GRADIENT);
-    simContainer->GetBufferManager()->addBuffer(POSITION_ITERATE);
-    simContainer->GetBufferManager()->addBuffer(EDGES);
-    simContainer->GetBufferManager()->addBuffer(INFOS);
-    simContainer->GetBufferManager()->addBuffer(MASSES);
-    simContainer->GetBufferManager()->addBuffer(PLACEHOLDER_FLOAT1);
-    simContainer->GetBufferManager()->addBuffer(PLACEHOLDER_FLOAT3);
-    simContainer->GetBufferManager()->addBuffer(DISTANCES);
-    simContainer->GetBufferManager()->addBuffer(CLOSEST_POINTS);
-    simContainer->GetBufferManager()->addBuffer(TRIAL_POSITIONS);
-    simContainer->GetBufferManager()->addBuffer(TOIs);
-    simContainer->GetBufferManager()->addBuffer(DELTA_POSITION);
-    simContainer->GetBufferManager()->addBuffer(CG_RESIDUAL);
-    simContainer->GetBufferManager()->addBuffer(CG_DIRECTION);
-    simContainer->GetBufferManager()->addBuffer(CG_HESSIAN_AP);
+    bufferManager->addBuffer(INERTA_PREDICTION);
+    bufferManager->addBuffer(GRADIENT);
+    bufferManager->addBuffer(POSITION_ITERATE);
+    bufferManager->addBuffer(MASSES);
+    bufferManager->addBuffer(PLACEHOLDER_FLOAT1);
+    bufferManager->addBuffer(PLACEHOLDER_FLOAT3);
+    bufferManager->addBuffer(CLOSEST_POINTS);
+    bufferManager->addBuffer(TRIAL_POSITIONS);
+    bufferManager->addBuffer(TOIs);
+    bufferManager->addBuffer(DELTA_POSITION);
+    bufferManager->addBuffer(CG_RESIDUAL);
+    bufferManager->addBuffer(CG_DIRECTION);
+    bufferManager->addBuffer(CG_HESSIAN_AP);
+    bufferManager->addBuffer(CLOSEST_DISTANCE);
 }
 
 void IpcSolver::Integrate(SimulationSettings& stepSettings) {
-    ActivateContext guard(simContainer);
+    ActivateContext guard(computeContext);
 
 
-    CpuToGpu();
+    enusreBufferSize();
     
-    int numElements = NumElements();
+    int numVertices = NumVertices();
 
 
     // Calculate new positions
@@ -63,14 +59,13 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings) {
 
 
     // reconstruct new velocity
-    Paralell::Copy(POSITION_ITERATE, VELOCITY_BUFFER, numElements, dispatcher);
-    Paralell::Subtract(POSITION_BUFFER, VELOCITY_BUFFER, numElements, dispatcher);
-    Paralell::Multiply(VELOCITY_BUFFER, 1.0f / stepSettings.deltaTime, numElements, dispatcher);
+    Paralell::Copy(POSITION_ITERATE, VELOCITY, numVertices, dispatcher);
+    Paralell::Subtract(POSITION, VELOCITY, numVertices, dispatcher);
+    Paralell::Multiply(VELOCITY, 1.0f / stepSettings.deltaTime, numVertices, dispatcher);
 
     // set new positions
-    Paralell::Copy(POSITION_ITERATE, POSITION_BUFFER, numElements, dispatcher);
+    Paralell::Copy(POSITION_ITERATE, POSITION, numVertices, dispatcher);
 
-    GpuToCpu();
     
     
 }
@@ -80,45 +75,45 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings) {
 
 namespace {
     void setupIpc(IpcSolver* solver, SimulationSettings& stepSettings){
-        DispatchConfig inertaConfig(solver->NumElements());
-        inertaConfig.Buffer(solver->POSITION_BUFFER);
-        inertaConfig.Buffer(solver->VELOCITY_BUFFER);
-        inertaConfig.Buffer(solver->INFOS);
+        DispatchConfig inertaConfig(solver->NumVertices());
+        inertaConfig.Buffer(solver->POSITION);
+        inertaConfig.Buffer(solver->VELOCITY);
+        inertaConfig.Buffer(solver->INFO);
         inertaConfig.Buffer(solver->INERTA_PREDICTION);
         inertaConfig.Buffer(solver->POSITION_ITERATE);
         inertaConfig.Buffer(solver->MASSES);
 
         inertaConfig.Uniform("deltaTime", stepSettings.deltaTime);
-        inertaConfig.Uniform("maxElements", solver->NumElements());
+        inertaConfig.Uniform("maxElements", solver->NumVertices());
 
         solver->dispatcher->Dispatch("setup_ipc.comp", inertaConfig);
     }
 
     void addGravityInertaGradient(IpcSolver* solver, SimulationSettings& stepSettings){
-        DispatchConfig inertaConfig(solver->NumElements());
-        inertaConfig.Buffer(solver->POSITION_BUFFER);
-        inertaConfig.Buffer(solver->VELOCITY_BUFFER);
-        inertaConfig.Buffer(solver->INFOS);
+        DispatchConfig inertaConfig(solver->NumVertices());
+        inertaConfig.Buffer(solver->POSITION);
+        inertaConfig.Buffer(solver->VELOCITY);
+        inertaConfig.Buffer(solver->INFO);
         inertaConfig.Buffer(solver->INERTA_PREDICTION);
         inertaConfig.Buffer(solver->POSITION_ITERATE);
         inertaConfig.Buffer(solver->MASSES);
         inertaConfig.Buffer(solver->GRADIENT);
 
         inertaConfig.Uniform("deltaTime", stepSettings.deltaTime);
-        inertaConfig.Uniform("maxElements", solver->NumElements());
+        inertaConfig.Uniform("maxElements", solver->NumVertices());
         inertaConfig.Uniform("gravity", float3(0, -9.81, 0));
 
         solver->dispatcher->Dispatch("gravity_inerta.comp", inertaConfig);
     }
 
     void addSpringGradient(IpcSolver* solver, SimulationSettings& stepSettings){
-        DispatchConfig springConfig(solver->NumEdges());
+        DispatchConfig springConfig(solver->NumDistances());
         springConfig.Buffer(solver->POSITION_ITERATE);
-        springConfig.Buffer(solver->INFOS);
+        springConfig.Buffer(solver->INFO);
         springConfig.Buffer(solver->GRADIENT);
-        springConfig.Buffer(solver->EDGES);
+        springConfig.Buffer(solver->DISTANCE);
 
-        springConfig.Uniform("maxElements", solver->NumEdges());
+        springConfig.Uniform("maxElements", solver->NumDistances());
         springConfig.Uniform("springStiffness", 10000.0f);
         springConfig.Uniform("deltaTime", stepSettings.deltaTime);
 
@@ -126,13 +121,13 @@ namespace {
     }
 
     void vertexBarrier(IpcSolver* solver, SimulationSettings& stepSettings, float barrierSize){
-        DispatchConfig vertexWallConfig(solver->NumElements());
+        DispatchConfig vertexWallConfig(solver->NumVertices());
         vertexWallConfig.Buffer(solver->POSITION_ITERATE);
-        vertexWallConfig.Buffer(solver->DISTANCES);
+        vertexWallConfig.Buffer(solver->CLOSEST_DISTANCE);
         vertexWallConfig.Buffer(solver->CLOSEST_POINTS);
         vertexWallConfig.Buffer(solver->GRADIENT);
 
-        vertexWallConfig.Uniform("maxElements", solver->NumElements());
+        vertexWallConfig.Uniform("maxElements", solver->NumVertices());
         vertexWallConfig.Uniform("dHat", barrierSize);
 
         solver->dispatcher->Dispatch("vertex_barrier.comp", vertexWallConfig);
@@ -165,12 +160,12 @@ namespace {
     
 
     void closestPointVertex(IpcSolver* solver, SimulationSettings& stepSettings){
-        DispatchConfig vertexDistanceField(solver->NumElements());
+        DispatchConfig vertexDistanceField(solver->NumVertices());
         vertexDistanceField.Buffer(solver->POSITION_ITERATE);
-        vertexDistanceField.Buffer(solver->DISTANCES);
+        vertexDistanceField.Buffer(solver->CLOSEST_DISTANCE);
         vertexDistanceField.Buffer(solver->CLOSEST_POINTS);
 
-        vertexDistanceField.Uniform("maxVertices", solver->NumElements());
+        vertexDistanceField.Uniform("maxVertices", solver->NumVertices());
         vertexDistanceField.Uniform("minBounds", stepSettings.bounds.min);
         vertexDistanceField.Uniform("maxBounds", stepSettings.bounds.max);
 
@@ -178,18 +173,18 @@ namespace {
     }
 
     float vertexTOI(IpcSolver* solver, SimulationSettings& stepSettings){
-        DispatchConfig vertexTOIConfig(solver->NumElements());
+        DispatchConfig vertexTOIConfig(solver->NumVertices());
         vertexTOIConfig.Buffer(solver->TRIAL_POSITIONS);
         vertexTOIConfig.Buffer(solver->POSITION_ITERATE);
         vertexTOIConfig.Buffer(solver->TOIs);
 
-        vertexTOIConfig.Uniform("maxElements", solver->NumElements());
+        vertexTOIConfig.Uniform("maxElements", solver->NumVertices());
         vertexTOIConfig.Uniform("minBounds", stepSettings.bounds.min);
         vertexTOIConfig.Uniform("maxBounds", stepSettings.bounds.max);
 
         solver->dispatcher->Dispatch("vertex_wall_toi.comp", vertexTOIConfig);
 
-        float boundaryTOI = Paralell::Min(solver->TOIs, solver->PLACEHOLDER_FLOAT1, solver->NumElements(), solver->dispatcher);
+        float boundaryTOI = Paralell::Min(solver->TOIs, solver->PLACEHOLDER_FLOAT1, solver->NumVertices(), solver->dispatcher);
     
         return boundaryTOI;
     }
@@ -222,7 +217,7 @@ bool IpcSolver::integratePositions(SimulationSettings& stepSettings){
     while(iterations < maxIterations){
         iterations++;
         
-        Paralell::SetValue(GRADIENT, float3::Zero, NumElements(), dispatcher);
+        Paralell::SetValue(GRADIENT, float3::Zero, NumVertices(), dispatcher);
 
         addGravityInertaGradient(this, stepSettings);
         addSpringGradient(this, stepSettings);
@@ -232,7 +227,7 @@ bool IpcSolver::integratePositions(SimulationSettings& stepSettings){
         addBarrierGradient(this, stepSettings, barrierThickness);
 
         // gradient calculated
-        float maxGradient = Paralell::MaxLength(GRADIENT, PLACEHOLDER_FLOAT1, NumElements(), dispatcher);
+        float maxGradient = Paralell::MaxLength(GRADIENT, PLACEHOLDER_FLOAT1, NumVertices(), dispatcher);
         if(maxGradient < convergenceEpsilon){
             break;
         }
@@ -245,21 +240,21 @@ bool IpcSolver::integratePositions(SimulationSettings& stepSettings){
             Paralell::MaxLength(
                 DELTA_POSITION,
                 PLACEHOLDER_FLOAT1,
-                NumElements(),
+                NumVertices(),
                 dispatcher);
 
         //std::cout << "Newton step = " << maxStep << std::endl;
 
-        Paralell::Copy(DELTA_POSITION, TRIAL_POSITIONS, NumElements(), dispatcher);
-        Paralell::Add(POSITION_ITERATE, TRIAL_POSITIONS, NumElements(), dispatcher);
+        Paralell::Copy(DELTA_POSITION, TRIAL_POSITIONS, NumVertices(), dispatcher);
+        Paralell::Add(POSITION_ITERATE, TRIAL_POSITIONS, NumVertices(), dispatcher);
 
         
         // Gradient descent
         // Construct trial positions for ccd
-        // Paralell::Multiply(GRADIENT, -alpha, NumElements(), dispatcher);
+        // Paralell::Multiply(GRADIENT, -alpha, NumVertices(), dispatcher);
 
-        // Paralell::Copy(GRADIENT, TRIAL_POSITIONS, NumElements(), dispatcher);
-        // Paralell::Add(POSITION_ITERATE, TRIAL_POSITIONS, NumElements(), dispatcher);
+        // Paralell::Copy(GRADIENT, TRIAL_POSITIONS, NumVertices(), dispatcher);
+        // Paralell::Add(POSITION_ITERATE, TRIAL_POSITIONS, NumVertices(), dispatcher);
 
         // CCD
         float minTOI = safeStepSize(this, stepSettings);
@@ -269,13 +264,13 @@ bool IpcSolver::integratePositions(SimulationSettings& stepSettings){
             Paralell::Multiply(
                 DELTA_POSITION,
                 minTOI * 0.99f,
-                NumElements(),
+                NumVertices(),
                 dispatcher);
 
             Paralell::Add(
                 DELTA_POSITION,
                 POSITION_ITERATE,
-                NumElements(),
+                NumVertices(),
                 dispatcher);
 
             // break;
@@ -285,7 +280,7 @@ bool IpcSolver::integratePositions(SimulationSettings& stepSettings){
             Paralell::Add(
                 DELTA_POSITION,
                 POSITION_ITERATE,
-                NumElements(),
+                NumVertices(),
                 dispatcher);
         }
 
@@ -305,7 +300,7 @@ bool IpcSolver::integratePositions(SimulationSettings& stepSettings){
         return false;
     }
 
-    std::cout << "Iterations done: " << iterations << std::endl;
+    //std::cout << "Iterations done: " << iterations << std::endl;
 
 
     return true;
@@ -314,7 +309,7 @@ bool IpcSolver::integratePositions(SimulationSettings& stepSettings){
 void IpcSolver::ConjugateGradientHessians(
     SimulationSettings& settings)
 {
-    const int n = NumElements();
+    const int n = NumVertices();
 
     // r = -gradient
     Paralell::Copy(
@@ -403,18 +398,18 @@ void IpcSolver::ConjugateGradientHessians(
         // x = x + alpha p
         // ----------------------------------------------------
 
-        Paralell::Copy(CG_DIRECTION, PLACEHOLDER_FLOAT3, NumElements(), dispatcher);
-        Paralell::Multiply(PLACEHOLDER_FLOAT3, alpha, NumElements(), dispatcher);
-        Paralell::Add(PLACEHOLDER_FLOAT3, DELTA_POSITION, NumElements(), dispatcher);
+        Paralell::Copy(CG_DIRECTION, PLACEHOLDER_FLOAT3, NumVertices(), dispatcher);
+        Paralell::Multiply(PLACEHOLDER_FLOAT3, alpha, NumVertices(), dispatcher);
+        Paralell::Add(PLACEHOLDER_FLOAT3, DELTA_POSITION, NumVertices(), dispatcher);
         
 
         // ----------------------------------------------------
         // r = r - alpha Ap
         // ----------------------------------------------------
 
-        Paralell::Copy(CG_HESSIAN_AP, PLACEHOLDER_FLOAT3, NumElements(), dispatcher);
-        Paralell::Multiply(PLACEHOLDER_FLOAT3, alpha, NumElements(), dispatcher);
-        Paralell::Subtract(PLACEHOLDER_FLOAT3, CG_RESIDUAL, NumElements(), dispatcher);
+        Paralell::Copy(CG_HESSIAN_AP, PLACEHOLDER_FLOAT3, NumVertices(), dispatcher);
+        Paralell::Multiply(PLACEHOLDER_FLOAT3, alpha, NumVertices(), dispatcher);
+        Paralell::Subtract(PLACEHOLDER_FLOAT3, CG_RESIDUAL, NumVertices(), dispatcher);
 
         // ----------------------------------------------------
         // rho_new
@@ -436,7 +431,7 @@ void IpcSolver::ConjugateGradientHessians(
 
         // relative convergence
         if(sqrt(rhoNew) < 1e-4f * sqrt(rho0)){
-            std::cout << "CG: " << iteration << std::endl;
+            //std::cout << "CG: " << iteration << std::endl;
             break;
         }
 
@@ -469,7 +464,7 @@ void IpcSolver::ApplyHessian(
     std::string direction,
     std::string result)
 {
-    int n = NumElements();
+    int n = NumVertices();
 
     Paralell::SetValue(
             CG_HESSIAN_AP,
@@ -485,7 +480,7 @@ void IpcSolver::ApplyHessian(
 
     vertexConfig.Buffer(POSITION_ITERATE);
     vertexConfig.Buffer(MASSES);
-    vertexConfig.Buffer(DISTANCES);
+    vertexConfig.Buffer(CLOSEST_DISTANCE);
     vertexConfig.Buffer(CLOSEST_POINTS);
 
     vertexConfig.Buffer(direction);
@@ -509,18 +504,18 @@ void IpcSolver::ApplyHessian(
     // Springs
     // -----------------------------------------------
 
-    DispatchConfig springConfig(NumEdges());
+    DispatchConfig springConfig(NumDistances());
 
     springConfig.Buffer(POSITION_ITERATE);
     springConfig.Buffer(direction);
     springConfig.Buffer(result);
-    springConfig.Buffer(EDGES);
+    springConfig.Buffer(DISTANCE);
 
     springConfig.Uniform("deltaTime", settings.deltaTime);
 
     springConfig.Uniform(
         "maxElements",
-        NumEdges());
+        NumDistances());
 
     springConfig.Uniform(
         "springStiffness",
@@ -533,48 +528,26 @@ void IpcSolver::ApplyHessian(
 
 
 
-void IpcSolver::CpuToGpu(){
-    const std::vector<float3>& positions = simContainer->GetPositions();
-    simContainer->GetBufferManager()->setData(POSITION_BUFFER, positions);
+void IpcSolver::enusreBufferSize(){
+    int numVertices = NumVertices();
+    int oldElements = bufferManager->NumElements(POSITION_ITERATE);
 
-    const std::vector<float3>& velocities = simContainer->GetVelocities();
-    simContainer->GetBufferManager()->setData(VELOCITY_BUFFER, velocities);
-
-    const std::vector<particleinfo>& infos = simContainer->GetInfos();
-    simContainer->GetBufferManager()->setData(INFOS, infos);
-
-    const std::vector<distanceconstraint>& edges = simContainer->GetEdges();
-    simContainer->GetBufferManager()->setData(EDGES, edges);
-
-    int numElements = positions.size();
-    int oldElements = simContainer->GetBufferManager()->NumElements(POSITION_ITERATE);
-
-    if(numElements > oldElements){
-        simContainer->GetBufferManager()->AppendData(POSITION_ITERATE, std::vector<float3>(numElements - oldElements));
-        simContainer->GetBufferManager()->AppendData(GRADIENT, std::vector<float3>(numElements - oldElements));
-        simContainer->GetBufferManager()->AppendData(INERTA_PREDICTION, std::vector<float3>(numElements - oldElements));
-        simContainer->GetBufferManager()->AppendData(MASSES, std::vector<float>(numElements - oldElements));
-        simContainer->GetBufferManager()->AppendData(PLACEHOLDER_FLOAT1, std::vector<float>(numElements - oldElements));
-        simContainer->GetBufferManager()->AppendData(PLACEHOLDER_FLOAT3, std::vector<float3>(numElements - oldElements));
-        simContainer->GetBufferManager()->AppendData(DISTANCES, std::vector<float>(numElements - oldElements));
-        simContainer->GetBufferManager()->AppendData(TOIs, std::vector<float>(numElements - oldElements));
-        simContainer->GetBufferManager()->AppendData(TRIAL_POSITIONS, std::vector<float3>(numElements - oldElements));
-        simContainer->GetBufferManager()->AppendData(CLOSEST_POINTS, std::vector<float3>(numElements - oldElements));
-        simContainer->GetBufferManager()->AppendData(DELTA_POSITION, std::vector<float3>(numElements - oldElements));
-        simContainer->GetBufferManager()->AppendData(CG_RESIDUAL, std::vector<float3>(numElements - oldElements));
-        simContainer->GetBufferManager()->AppendData(CG_DIRECTION, std::vector<float3>(numElements - oldElements));
-        simContainer->GetBufferManager()->AppendData(CG_HESSIAN_AP, std::vector<float3>(numElements - oldElements));
+    if(numVertices > oldElements){
+        bufferManager->AppendData(POSITION_ITERATE, std::vector<float3>(numVertices - oldElements));
+        bufferManager->AppendData(GRADIENT, std::vector<float3>(numVertices - oldElements));
+        bufferManager->AppendData(INERTA_PREDICTION, std::vector<float3>(numVertices - oldElements));
+        bufferManager->AppendData(MASSES, std::vector<float>(numVertices - oldElements));
+        bufferManager->AppendData(PLACEHOLDER_FLOAT1, std::vector<float>(numVertices - oldElements));
+        bufferManager->AppendData(PLACEHOLDER_FLOAT3, std::vector<float3>(numVertices - oldElements));
+        bufferManager->AppendData(TOIs, std::vector<float>(numVertices - oldElements));
+        bufferManager->AppendData(TRIAL_POSITIONS, std::vector<float3>(numVertices - oldElements));
+        bufferManager->AppendData(CLOSEST_POINTS, std::vector<float3>(numVertices - oldElements));
+        bufferManager->AppendData(DELTA_POSITION, std::vector<float3>(numVertices - oldElements));
+        bufferManager->AppendData(CG_RESIDUAL, std::vector<float3>(numVertices - oldElements));
+        bufferManager->AppendData(CG_DIRECTION, std::vector<float3>(numVertices - oldElements));
+        bufferManager->AppendData(CG_HESSIAN_AP, std::vector<float3>(numVertices - oldElements));
+        bufferManager->AppendData(CLOSEST_DISTANCE, std::vector<float>(numVertices - oldElements));
     }
 
 }
 
-void IpcSolver::GpuToCpu(){
-    std::vector<float3> newPositions;
-    simContainer->GetBufferManager()->getData(POSITION_BUFFER, newPositions);
-    simContainer->SetPositions(newPositions);
-
-
-    std::vector<float3> newVelocities;
-    simContainer->GetBufferManager()->getData(VELOCITY_BUFFER, newVelocities);
-    simContainer->SetVelocities(newVelocities);
-}

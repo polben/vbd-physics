@@ -1,6 +1,7 @@
 #include "mesh_binder.h"
 #include "graphics_data.h"
 #include "poly_mesh.h"
+#include "solver_base.h"
 #include "transform.h"
 #include <vector>
 
@@ -51,8 +52,8 @@ namespace
     }
 }
 
-MeshBinder::MeshBinder(SimulationContainer* simContainer){
-    this->simContainer = simContainer;
+MeshBinder::MeshBinder(SolverBase* solver){
+    this->solver = solver;
 }
 
 void MeshBinder::Deform(
@@ -142,7 +143,9 @@ void MeshBinder::CreateBinding(
     const PolyMesh* polyMesh,
     const Transform* meshTransform)
 {
-    const std::vector<float3>& positions = simContainer->GetPositions();
+    std::vector<float3> positions;
+    solver->GetPositions(positions);
+
     const std::vector<float3>& meshVertices = polyMesh->Vertices();
 
     MeshBinding binding;
