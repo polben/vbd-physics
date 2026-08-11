@@ -241,4 +241,48 @@ namespace Paralell {
 
         return result;
     }
+
+    static float Dot(
+        const std::string& vector1,
+        const std::string& vector2,
+        const std::string& result,
+        int numElements,
+        std::unique_ptr<ComputeDispatcher>& dispatcher)
+    {
+        DispatchConfig config(64);
+
+        config.Buffer(vector1);
+        config.Buffer(vector2);
+        config.Buffer(result);
+
+        config.Uniform("maxElements", numElements);
+
+        dispatcher->Dispatch("dot.comp", config);
+
+        ComputeBufferManager* bufferManagerDispatcher =
+            dispatcher->GetBufferManager();
+
+        GLuint resultBufferId = 0;
+
+        if (!bufferManagerDispatcher->getBufferId(result, resultBufferId))
+        {
+            std::cerr << result << " does not exist." << std::endl;
+            return 0.0f;
+        }
+
+        float dotProduct = 0.0f;
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, resultBufferId);
+
+        glGetBufferSubData(
+            GL_SHADER_STORAGE_BUFFER,
+            0,
+            sizeof(float),
+            &dotProduct
+        );
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+
+        return dotProduct;
+    }
 }

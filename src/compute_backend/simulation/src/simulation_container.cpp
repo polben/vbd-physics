@@ -49,10 +49,10 @@ GraphicsData SimulationContainer::GetGraphicsData(){
         debugGraphics.dropData();
     }
 
-    const std::vector<float3>& positions = GetPositions();
+    /*const std::vector<float3>& positions = GetPositions();
     for(int i = 0; i < positions.size(); i++){
         simulationVisuals.addCircle(positions[i], 0.1);
-    }
+    }*/
 
     for(const bodyid& bodyid : GetLoadedBodies()){
         meshBinder->Deform(bodyid, positions, &simulationVisuals);
