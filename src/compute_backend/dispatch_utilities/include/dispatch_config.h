@@ -62,7 +62,7 @@ public:
     }
 
     template<typename type>
-    void Uniform(std::string& name, type t){
+    void Uniform(const std::string& name, type t){
         uniforms.push_back(ComputeUniform(name, t));
     }
 

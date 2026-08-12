@@ -1,0 +1,66 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+struct float3
+{
+    float x;
+    float y;
+    float z;
+};
+
+vec3 fv3(float3 value)
+{
+    return vec3(value.x, value.y, value.z);
+}
+
+float3 fv3out(vec3 value)
+{
+    float3 result;
+    result.x = value.x;
+    result.y = value.y;
+    result.z = value.z;
+    return result;
+}
+
+uniform int numVertices;
+uniform float alpha;
+
+layout(std430, binding = 0) buffer dX
+{
+    float3 dx[];
+};
+
+layout(std430, binding = 1) buffer Residual
+{
+    float3 r[];
+};
+
+layout(std430, binding = 2) buffer Direction
+{
+    float3 p[];
+};
+
+
+layout(std430, binding = 3) buffer Ap
+{
+    float3 ap[];
+};
+
+
+void main(){
+
+    int index = int(gl_GlobalInvocationID.x);
+
+    if (index >= numVertices){
+        return;
+    }
+
+    vec3 vxd = fv3(dx[index]);
+    dx[index] = fv3out(vxd + alpha * fv3(p[index]));
+
+    vec3 vr = fv3(r[index]);
+    r[index] = fv3out(vr - alpha * fv3(ap[index]));
+
+
+}

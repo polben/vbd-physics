@@ -1,8 +1,5 @@
 #pragma once
 
-
-#include "Eigen/Core"
-#include "Eigen/SparseCore"
 #include "compute_dispatcher.h"
 #include "opengl_context.h"
 #include "simulation_container.h"
@@ -17,6 +14,10 @@
 
 
 class IpcSolver : public SolverBase{
+
+public:
+        float springStiffness = 3000;
+        float barrierWidth = 0.1;
 
 public:
     IpcSolver(OpenglContext* computeContext);

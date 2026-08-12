@@ -67,7 +67,7 @@ bool ComputeDispatcher::Dispatch(const std::string& shaderFileName, const Dispat
         );
 
         if(location == -1){
-            std::cerr << "uniform: " << uniform.name << " was not found in shader code" << std::endl;
+            std::cerr << "uniform: " << uniform.name << " was not found in shader code: " << shaderFileName << std::endl;
             glUseProgram(0);
             return false;
         }

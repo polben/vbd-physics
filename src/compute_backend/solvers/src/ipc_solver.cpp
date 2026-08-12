@@ -1,9 +1,7 @@
 #include "ipc_solver.h"
 #include "activate_context.h"
-#include "color_utils.h"
 #include "compute_dispatcher.h"
 #include "dispatch_config.h"
-#include "graphics_data.h"
 #include "opengl_context.h"
 #include "parallel_math.h"
 #include "scalars_math.h"
@@ -114,7 +112,7 @@ namespace {
         springConfig.Buffer(solver->DISTANCE);
 
         springConfig.Uniform("maxElements", solver->NumDistances());
-        springConfig.Uniform("springStiffness", 10000.0f);
+        springConfig.Uniform("springStiffness", solver->springStiffness);
         springConfig.Uniform("deltaTime", stepSettings.deltaTime);
 
         solver->dispatcher->Dispatch("spring_gradient.comp", springConfig);
@@ -208,8 +206,7 @@ bool IpcSolver::integratePositions(SimulationSettings& stepSettings){
     int maxIterations = 100;
     int iterations = 0;
     float convergenceEpsilon = 0.0001;
-    float alpha = 0.1;
-    float barrierThickness = 0.1;
+    float barrierThickness = barrierWidth;
 
     auto start = std::chrono::system_clock::now();
   
@@ -493,7 +490,7 @@ void IpcSolver::ApplyHessian(
 
     vertexConfig.Uniform(
         "dHat",
-        0.1f);
+        barrierWidth);
 
     dispatcher->Dispatch(
         "vertex_hessian.comp",
@@ -519,7 +516,7 @@ void IpcSolver::ApplyHessian(
 
     springConfig.Uniform(
         "springStiffness",
-        10000.0f);
+        springStiffness);
 
     dispatcher->Dispatch(
         "spring_hessian.comp",
