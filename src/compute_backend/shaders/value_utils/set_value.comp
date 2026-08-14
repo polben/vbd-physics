@@ -2,19 +2,19 @@
 
 layout(local_size_x = 64) in;
 
-struct float3
+struct double3
 {
-    float x;
-    float y;
-    float z;
+    double x;
+    double y;
+    double z;
 };
 
 uniform int maxElements;
-uniform vec3 value;
+uniform dvec3 value;
 
 layout(std430, binding = 0) buffer TargetBuffer
 {
-    float3 target[];
+    double3 target[];
 };
 
 
@@ -26,10 +26,5 @@ void main()
         return;
     }
 
-    float3 setValue;
-    setValue.x = value.x;
-    setValue.y = value.y;
-    setValue.z = value.z;
-
-    target[threadIndex] = setValue;
+    target[threadIndex] = double3(value.x, value.y, value.z);
 }

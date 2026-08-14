@@ -57,12 +57,12 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings) {
 
 
     // reconstruct new velocity
-    Paralell::Copy(POSITION_ITERATE, VELOCITY, numVertices, dispatcher);
-    Paralell::Subtract(POSITION, VELOCITY, numVertices, dispatcher);
-    Paralell::Multiply(VELOCITY, 1.0f / stepSettings.deltaTime, numVertices, dispatcher);
+    Parallel::Copy(POSITION_ITERATE, VELOCITY, numVertices, dispatcher);
+    Parallel::Subtract(POSITION, VELOCITY, numVertices, dispatcher);
+    Parallel::Multiply(VELOCITY, 1.0f / stepSettings.deltaTime, numVertices, dispatcher);
 
     // set new positions
-    Paralell::Copy(POSITION_ITERATE, POSITION, numVertices, dispatcher);
+    Parallel::Copy(POSITION_ITERATE, POSITION, numVertices, dispatcher);
 
     
     
@@ -182,7 +182,7 @@ namespace {
 
         solver->dispatcher->Dispatch("vertex_wall_toi.comp", vertexTOIConfig);
 
-        float boundaryTOI = Paralell::Min(solver->TOIs, solver->PLACEHOLDER_FLOAT1, solver->NumVertices(), solver->dispatcher);
+        float boundaryTOI = Parallel::Min(solver->TOIs, solver->PLACEHOLDER_FLOAT1, solver->NumVertices(), solver->dispatcher);
     
         return boundaryTOI;
     }
@@ -214,7 +214,7 @@ bool IpcSolver::integratePositions(SimulationSettings& stepSettings){
     while(iterations < maxIterations){
         iterations++;
         
-        Paralell::SetValue(GRADIENT, float3::Zero, NumVertices(), dispatcher);
+        Parallel::SetValue(GRADIENT, float3::Zero, NumVertices(), dispatcher);
 
         addGravityInertaGradient(this, stepSettings);
         addSpringGradient(this, stepSettings);
@@ -224,7 +224,7 @@ bool IpcSolver::integratePositions(SimulationSettings& stepSettings){
         addBarrierGradient(this, stepSettings, barrierThickness);
 
         // gradient calculated
-        float maxGradient = Paralell::MaxLength(GRADIENT, PLACEHOLDER_FLOAT1, NumVertices(), dispatcher);
+        float maxGradient = Parallel::MaxLength(GRADIENT, PLACEHOLDER_FLOAT1, NumVertices(), dispatcher);
         if(maxGradient < convergenceEpsilon){
             break;
         }
@@ -234,7 +234,7 @@ bool IpcSolver::integratePositions(SimulationSettings& stepSettings){
         ConjugateGradientHessians(stepSettings);
 
         float maxStep =
-            Paralell::MaxLength(
+            Parallel::MaxLength(
                 DELTA_POSITION,
                 PLACEHOLDER_FLOAT1,
                 NumVertices(),
@@ -242,29 +242,29 @@ bool IpcSolver::integratePositions(SimulationSettings& stepSettings){
 
         //std::cout << "Newton step = " << maxStep << std::endl;
 
-        Paralell::Copy(DELTA_POSITION, TRIAL_POSITIONS, NumVertices(), dispatcher);
-        Paralell::Add(POSITION_ITERATE, TRIAL_POSITIONS, NumVertices(), dispatcher);
+        Parallel::Copy(DELTA_POSITION, TRIAL_POSITIONS, NumVertices(), dispatcher);
+        Parallel::Add(POSITION_ITERATE, TRIAL_POSITIONS, NumVertices(), dispatcher);
 
         
         // Gradient descent
         // Construct trial positions for ccd
-        // Paralell::Multiply(GRADIENT, -alpha, NumVertices(), dispatcher);
+        // Parallel::Multiply(GRADIENT, -alpha, NumVertices(), dispatcher);
 
-        // Paralell::Copy(GRADIENT, TRIAL_POSITIONS, NumVertices(), dispatcher);
-        // Paralell::Add(POSITION_ITERATE, TRIAL_POSITIONS, NumVertices(), dispatcher);
+        // Parallel::Copy(GRADIENT, TRIAL_POSITIONS, NumVertices(), dispatcher);
+        // Parallel::Add(POSITION_ITERATE, TRIAL_POSITIONS, NumVertices(), dispatcher);
 
         // CCD
         float minTOI = safeStepSize(this, stepSettings);
 
         if(minTOI < 1.0f)
         {
-            Paralell::Multiply(
+            Parallel::Multiply(
                 DELTA_POSITION,
                 minTOI * 0.99f,
                 NumVertices(),
                 dispatcher);
 
-            Paralell::Add(
+            Parallel::Add(
                 DELTA_POSITION,
                 POSITION_ITERATE,
                 NumVertices(),
@@ -274,7 +274,7 @@ bool IpcSolver::integratePositions(SimulationSettings& stepSettings){
         }
         else
         {
-            Paralell::Add(
+            Parallel::Add(
                 DELTA_POSITION,
                 POSITION_ITERATE,
                 NumVertices(),
@@ -309,33 +309,33 @@ void IpcSolver::ConjugateGradientHessians(
     const int n = NumVertices();
 
     // r = -gradient
-    Paralell::Copy(
+    Parallel::Copy(
         GRADIENT,
         CG_RESIDUAL,
         n,
         dispatcher);
 
-    Paralell::Multiply(
+    Parallel::Multiply(
         CG_RESIDUAL,
         -1.0f,
         n,
         dispatcher);
 
     // p = r
-    Paralell::Copy(
+    Parallel::Copy(
         CG_RESIDUAL,
         CG_DIRECTION,
         n,
         dispatcher);
 
     // x = 0
-    Paralell::SetValue(
+    Parallel::SetValue(
         DELTA_POSITION,
         float3::Zero,
         n,
         dispatcher);
 
-    float rho = Paralell::Dot(
+    float rho = Parallel::Dot(
         CG_RESIDUAL,
         CG_RESIDUAL,
         PLACEHOLDER_FLOAT1,
@@ -367,7 +367,7 @@ void IpcSolver::ConjugateGradientHessians(
         // alpha = rho / (p dot Ap)
         // ----------------------------------------------------
 
-        float pAp = Paralell::Dot(
+        float pAp = Parallel::Dot(
             CG_DIRECTION,
             CG_HESSIAN_AP,
             PLACEHOLDER_FLOAT1,
@@ -395,24 +395,24 @@ void IpcSolver::ConjugateGradientHessians(
         // x = x + alpha p
         // ----------------------------------------------------
 
-        Paralell::Copy(CG_DIRECTION, PLACEHOLDER_FLOAT3, NumVertices(), dispatcher);
-        Paralell::Multiply(PLACEHOLDER_FLOAT3, alpha, NumVertices(), dispatcher);
-        Paralell::Add(PLACEHOLDER_FLOAT3, DELTA_POSITION, NumVertices(), dispatcher);
+        Parallel::Copy(CG_DIRECTION, PLACEHOLDER_FLOAT3, NumVertices(), dispatcher);
+        Parallel::Multiply(PLACEHOLDER_FLOAT3, alpha, NumVertices(), dispatcher);
+        Parallel::Add(PLACEHOLDER_FLOAT3, DELTA_POSITION, NumVertices(), dispatcher);
         
 
         // ----------------------------------------------------
         // r = r - alpha Ap
         // ----------------------------------------------------
 
-        Paralell::Copy(CG_HESSIAN_AP, PLACEHOLDER_FLOAT3, NumVertices(), dispatcher);
-        Paralell::Multiply(PLACEHOLDER_FLOAT3, alpha, NumVertices(), dispatcher);
-        Paralell::Subtract(PLACEHOLDER_FLOAT3, CG_RESIDUAL, NumVertices(), dispatcher);
+        Parallel::Copy(CG_HESSIAN_AP, PLACEHOLDER_FLOAT3, NumVertices(), dispatcher);
+        Parallel::Multiply(PLACEHOLDER_FLOAT3, alpha, NumVertices(), dispatcher);
+        Parallel::Subtract(PLACEHOLDER_FLOAT3, CG_RESIDUAL, NumVertices(), dispatcher);
 
         // ----------------------------------------------------
         // rho_new
         // ----------------------------------------------------
 
-        float rhoNew = Paralell::Dot(
+        float rhoNew = Parallel::Dot(
             CG_RESIDUAL,
             CG_RESIDUAL,
             PLACEHOLDER_FLOAT1,
@@ -438,13 +438,13 @@ void IpcSolver::ConjugateGradientHessians(
         // p = r + beta p
         // ----------------------------------------------------
 
-        Paralell::Multiply(
+        Parallel::Multiply(
             CG_DIRECTION,
             beta,
             n,
             dispatcher);
 
-        Paralell::Add(
+        Parallel::Add(
             CG_RESIDUAL,
             CG_DIRECTION,
             n,
@@ -463,7 +463,7 @@ void IpcSolver::ApplyHessian(
 {
     int n = NumVertices();
 
-    Paralell::SetValue(
+    Parallel::SetValue(
             CG_HESSIAN_AP,
             float3::Zero,
             n,

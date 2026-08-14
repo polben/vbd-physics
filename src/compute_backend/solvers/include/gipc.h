@@ -11,8 +11,8 @@ public:
 
 private:
     //float3 gravity = float3(0, -9.81, 0);
-    float3 gravity = float3(0, 0, 0);
-    float springStiffness = 20.0f;
+    double3 gravity = double3(float3(0, 0, 0));
+    double springStiffness = 20.0;
 
 private:
 
@@ -27,7 +27,7 @@ private:
     std::string DX = "deltaX";
     std::string AP = "directionHessians";
 
-    std::string FLOAT1_BUFFER = "float1buffer";
+    std::string DOUBLE1_BUFFER = "double1buffer";
 
     std::unique_ptr<ComputeDispatcher> dispatcher;
 

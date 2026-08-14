@@ -2,28 +2,28 @@
 
 layout(local_size_x = 64) in;
 
-struct float3
+struct double3
 {
-    float x;
-    float y;
-    float z;
+    double x;
+    double y;
+    double z;
 };
 
 uniform int maxElements;
 
 layout(std430, binding = 0) buffer ValueBuffer
 {
-    float3 source[];
+    double3 source[];
 };
 
 layout(std430, binding = 1) buffer SumBuffer
 {
-    float target[];
+    double target[];
 };
 
-shared float sharedSum[64];
+shared double sharedSum[64];
 
-const float LARGE_SUM = 3.402823466e+38;
+const double LARGE_SUM = 1.7976931348623157e+308;
 
 void main()
 {
@@ -35,19 +35,19 @@ void main()
     int start = int(threadIndex) * elementsPerThread;
     int end = min(start + elementsPerThread, maxElements);
 
-    float localSum = 0.0;
+    double localSum = 0.0;
 
     // Calculate the sum of lengths for this thread's portion.
     for (int i = start; i < end; ++i)
     {
-        float3 value = source[i];
+        double3 value = source[i];
 
-        float lengthSquared =
+        double lengthSquared =
             value.x * value.x +
             value.y * value.y +
             value.z * value.z;
 
-        float valueLength = sqrt(lengthSquared);
+        double valueLength = sqrt(lengthSquared);
 
         // Any NaN or Inf is considered a numerical failure.
         if (isnan(valueLength) || isinf(valueLength))
@@ -75,8 +75,8 @@ void main()
     {
         if (threadIndex < stride)
         {
-            float a = sharedSum[threadIndex];
-            float b = sharedSum[threadIndex + stride];
+            double a = sharedSum[threadIndex];
+            double b = sharedSum[threadIndex + stride];
 
             if (isnan(a) || isnan(b) ||
                 isinf(a) || isinf(b))

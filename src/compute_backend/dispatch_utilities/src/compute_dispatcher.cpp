@@ -82,12 +82,25 @@ bool ComputeDispatcher::Dispatch(const std::string& shaderFileName, const Dispat
                 glUniform1f(location, uniform.floatValue);
                 break;
 
+            case UniformType::DOUBLE:
+                glUniform1d(location, uniform.doubleValue);
+                break;
+
             case UniformType::FLOAT3:
                 glUniform3f(
                     location,
                     uniform.float3Value.x,
                     uniform.float3Value.y,
                     uniform.float3Value.z
+                );
+                break;
+
+            case UniformType::DOUBLE3:
+                glUniform3d(
+                    location,
+                    uniform.double3Value.x,
+                    uniform.double3Value.y,
+                    uniform.double3Value.z
                 );
                 break;
 

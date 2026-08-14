@@ -2,21 +2,21 @@
 
 layout(local_size_x = 64) in;
 
-struct float3
+struct double3
 {
-    float x;
-    float y;
-    float z;
+    double x;
+    double y;
+    double z;
 };
 
-vec3 fv3(float3 value)
+dvec3 dv3(double3 value)
 {
-    return vec3(value.x, value.y, value.z);
+    return dvec3(value.x, value.y, value.z);
 }
 
-float3 fv3out(vec3 value)
+double3 dv3out(dvec3 value)
 {
-    float3 result;
+    double3 result;
     result.x = value.x;
     result.y = value.y;
     result.z = value.z;
@@ -27,47 +27,43 @@ uniform int numVertices;
 
 layout(std430, binding = 0) buffer Residual
 {
-    float3 r[];
+    double3 r[];
 };
 
 layout(std430, binding = 1) buffer Direction
 {
-    float3 p[];
+    double3 p[];
 };
 
 layout(std430, binding = 2) buffer Ap
 {
-    float3 ap[];
+    double3 ap[];
 };
 
 layout(std430, binding = 3) buffer Gradient
 {
-    float3 gradients[];
+    double3 gradients[];
 };
-
 
 layout(std430, binding = 4) buffer DX
 {
-    float3 dx[];
+    double3 dx[];
 };
 
 
-
-
-void main(){
-
+void main()
+{
     int index = int(gl_GlobalInvocationID.x);
 
-    if (index >= numVertices){
+    if (index >= numVertices)
+    {
         return;
     }
 
-    vec3 gradient = fv3(gradients[index]);
+    dvec3 gradient = dv3(gradients[index]);
 
-    r[index] = fv3out(-gradient);
-    p[index] = fv3out(-gradient);
-    ap[index] = float3(0,0,0);
-    dx[index] = float3(0,0,0);
-
-
+    r[index] = dv3out(-gradient);
+    p[index] = dv3out(-gradient);
+    ap[index] = double3(0.0, 0.0, 0.0);
+    dx[index] = double3(0.0, 0.0, 0.0);
 }

@@ -2,6 +2,13 @@
 
 layout(local_size_x = 64) in;
 
+struct double3
+{
+    double x;
+    double y;
+    double z;
+};
+
 struct float3
 {
     float x;
@@ -19,25 +26,11 @@ struct particleinfo
     float3 locality;
 };
 
-vec3 fv3(float3 value)
-{
-    return vec3(value.x, value.y, value.z);
-}
-
-float3 fv3out(vec3 value)
-{
-    float3 result;
-    result.x = value.x;
-    result.y = value.y;
-    result.z = value.z;
-    return result;
-}
-
 uniform int numVertices;
 
 layout(std430, binding = 0) buffer CurrentPositions
 {
-    float3 positions[];
+    double3 positions[];
 };
 
 layout(std430, binding = 1) buffer Infos
@@ -47,21 +40,18 @@ layout(std430, binding = 1) buffer Infos
 
 layout(std430, binding = 2) buffer Masses
 {
-    float masses[];
+    double masses[];
 };
 
 layout(std430, binding = 3) buffer X
 {
-    float3 x[];
+    double3 x[];
 };
-
 
 layout(std430, binding = 4) buffer DX
 {
-    float3 dx[];
+    double3 dx[];
 };
-
-
 
 
 void main()
@@ -73,9 +63,11 @@ void main()
 
     particleinfo info = infos[index];
 
-    vec3 currentPosition = fv3(positions[index]);
+    double3 currentPosition = positions[index];
 
-    x[index] = fv3out(currentPosition);
-    masses[index] = info.mass;
-    dx[index] = float3(0,0,0);
+    x[index] = currentPosition;
+
+    masses[index] = double(info.mass);
+
+    dx[index] = double3(0.0, 0.0, 0.0);
 }

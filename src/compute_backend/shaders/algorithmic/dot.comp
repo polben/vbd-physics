@@ -2,33 +2,33 @@
 
 layout(local_size_x = 64) in;
 
-struct float3
+struct double3
 {
-    float x;
-    float y;
-    float z;
+    double x;
+    double y;
+    double z;
 };
 
 uniform int maxElements;
 
 layout(std430, binding = 0) buffer Vector1Buffer
 {
-    float3 vector1[];
+    double3 vector1[];
 };
 
 layout(std430, binding = 1) buffer Vector2Buffer
 {
-    float3 vector2[];
+    double3 vector2[];
 };
 
 layout(std430, binding = 2) buffer ResultBuffer
 {
-    float target[];
+    double target[];
 };
 
-shared float sharedDot[64];
+shared double sharedDot[64];
 
-const float LARGE_SUM = 3.402823466e+38;
+const double LARGE_SUM = 1.7976931348623157e+308;
 
 void main()
 {
@@ -40,15 +40,15 @@ void main()
     int start = int(threadIndex) * elementsPerThread;
     int end = min(start + elementsPerThread, maxElements);
 
-    float localDot = 0.0;
+    double localDot = 0.0;
 
     // Calculate this thread's portion of the dot product.
     for (int i = start; i < end; ++i)
     {
-        float3 a = vector1[i];
-        float3 b = vector2[i];
+        double3 a = vector1[i];
+        double3 b = vector2[i];
 
-        float value =
+        double value =
             a.x * b.x +
             a.y * b.y +
             a.z * b.z;
@@ -85,8 +85,8 @@ void main()
     {
         if (threadIndex < stride)
         {
-            float a = sharedDot[threadIndex];
-            float b = sharedDot[threadIndex + stride];
+            double a = sharedDot[threadIndex];
+            double b = sharedDot[threadIndex + stride];
 
             if (isnan(a) || isnan(b) ||
                 isinf(a) || isinf(b))
@@ -95,7 +95,7 @@ void main()
             }
             else
             {
-                float sum = a + b;
+                double sum = a + b;
 
                 if (isinf(sum) || isnan(sum))
                 {

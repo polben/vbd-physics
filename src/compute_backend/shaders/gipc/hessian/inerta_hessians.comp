@@ -2,21 +2,21 @@
 
 layout(local_size_x = 64) in;
 
-struct float3
+struct double3
 {
-    float x;
-    float y;
-    float z;
+    double x;
+    double y;
+    double z;
 };
 
-vec3 fv3(float3 value)
+dvec3 dv3(double3 value)
 {
-    return vec3(value.x, value.y, value.z);
+    return dvec3(value.x, value.y, value.z);
 }
 
-float3 fv3out(vec3 value)
+double3 dv3out(dvec3 value)
 {
-    float3 result;
+    double3 result;
     result.x = value.x;
     result.y = value.y;
     result.z = value.z;
@@ -24,38 +24,41 @@ float3 fv3out(vec3 value)
 }
 
 uniform int numVertices;
-uniform float dt;
+uniform double dt;
 
 layout(std430, binding = 0) buffer MASS
 {
-    float masses[];
+    double masses[];
 };
 
 layout(std430, binding = 1) buffer P
 {
-    float3 p[];
+    double3 p[];
 };
 
 layout(std430, binding = 2) buffer AP
 {
-    float3 ap[];
+    double3 ap[];
 };
 
-void main(){
 
+void main()
+{
     int index = int(gl_GlobalInvocationID.x);
 
-    if (index >= numVertices){
+    if (index >= numVertices)
+    {
         return;
     }
 
-    vec3 p = fv3(p[index]);
-    float mass = masses[index];
+    dvec3 pValue = dv3(p[index]);
+    double mass = masses[index];
 
-    float invDt2 = 1.0 / (dt * dt);
+    double invDt2 = 1.0 / (dt * dt);
 
-    vec3 oldAp = fv3(ap[index]);
-    ap[index] = fv3out(oldAp + p * mass * invDt2);
+    dvec3 oldAp = dv3(ap[index]);
 
-
+    ap[index] = dv3out(
+        oldAp + pValue * mass * invDt2
+    );
 }

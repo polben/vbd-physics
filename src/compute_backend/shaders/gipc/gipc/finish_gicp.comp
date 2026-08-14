@@ -9,6 +9,13 @@ struct float3
     float z;
 };
 
+struct double3
+{
+    double x;
+    double y;
+    double z;
+};
+
 struct particleinfo
 {
     float radius;
@@ -19,14 +26,14 @@ struct particleinfo
     float3 locality;
 };
 
-vec3 fv3(float3 value)
+dvec3 dv3(double3 value)
 {
-    return vec3(value.x, value.y, value.z);
+    return dvec3(value.x, value.y, value.z);
 }
 
-float3 fv3out(vec3 value)
+double3 dv3out(dvec3 value)
 {
-    float3 result;
+    double3 result;
     result.x = value.x;
     result.y = value.y;
     result.z = value.z;
@@ -34,30 +41,27 @@ float3 fv3out(vec3 value)
 }
 
 uniform int numVertices;
-uniform float dt;
+uniform double dt;
 
 layout(std430, binding = 0) buffer Positions
 {
-    float3 positions[];
+    double3 positions[];
 };
 
 layout(std430, binding = 1) buffer Velocity
 {
-    float3 velocities[];
+    double3 velocities[];
 };
-
 
 layout(std430, binding = 2) buffer X
 {
-    float3 xs[];
+    double3 xs[];
 };
 
 layout(std430, binding = 3) buffer Infos
 {
     particleinfo infos[];
 };
-
-
 
 
 void main()
@@ -67,15 +71,13 @@ void main()
     if (index >= numVertices)
         return;
 
-    vec3 prevPosition = fv3(positions[index]);
-    vec3 newPosition = fv3(xs[index]);
+    dvec3 prevPosition = dv3(positions[index]);
+    dvec3 newPosition = dv3(xs[index]);
 
-    vec3 newVelocity = (newPosition - prevPosition) / dt;
+    dvec3 newVelocity = (newPosition - prevPosition) / dt;
 
     particleinfo info = infos[index];
 
-    
-    positions[index] = fv3out(newPosition);
-    velocities[index] = fv3out(newVelocity);
-
+    positions[index] = dv3out(newPosition);
+    velocities[index] = dv3out(newVelocity);
 }

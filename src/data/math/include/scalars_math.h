@@ -47,6 +47,7 @@
     constexpr float3& operator*=(float3& a, float s);
     constexpr float3& operator/=(float3& a, float s);
 
+    
     struct float3
     {
         float x = 0.0f;
@@ -62,6 +63,7 @@
         static const float3 X;
         static const float3 Y;
         static const float3 Z;
+
 
         [[nodiscard]] float length() const
         {
@@ -243,6 +245,25 @@
         return a;
     }
 
+    struct double3{
+        double x;
+        double y;
+        double z;
+
+    public:
+        double3(){
+            x = 0;
+            y = 0;
+            z = 0;
+        };
+
+        double3(const float3& fv3){
+            x = fv3.x;
+            y = fv3.y;
+            z = fv3.z;
+        }
+    };
+
     struct float4
     {
         float x = 0.0f;
@@ -295,11 +316,7 @@
         return float4(-v.x, -v.y, -v.z, -v.w);
     }
 
-    struct double3{
-        double x;
-        double y;
-        double z;
-    };
+    
     
     struct int3
     {

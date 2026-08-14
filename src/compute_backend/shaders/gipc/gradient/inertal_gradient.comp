@@ -38,20 +38,6 @@ bool getDynamic(particleinfo info)
     return hasFlag(info, DynamicMask);
 }
 
-vec3 fv3(float3 value)
-{
-    return vec3(value.x, value.y, value.z);
-}
-
-float3 fv3out(vec3 value)
-{
-    float3 result;
-    result.x = value.x;
-    result.y = value.y;
-    result.z = value.z;
-    return result;
-}
-
 dvec3 dv3(double3 value)
 {
     return dvec3(value.x, value.y, value.z);
@@ -67,7 +53,7 @@ double3 dv3out(dvec3 value)
 }
 
 uniform int numVertices;
-uniform float dt;
+uniform double dt;
 
 layout(std430, binding = 0) buffer SUMDX
 {
@@ -76,7 +62,7 @@ layout(std430, binding = 0) buffer SUMDX
 
 layout(std430, binding = 1) buffer V0
 {
-    float3 v0s[];
+    double3 v0s[];
 };
 
 layout(std430, binding = 2) buffer InfoBuffer
@@ -86,55 +72,37 @@ layout(std430, binding = 2) buffer InfoBuffer
 
 layout(std430, binding = 3) buffer Gradient
 {
-    float3 gradients[];
+    double3 gradients[];
 };
 
 
-void main(){
+void main()
+{
     int index = int(gl_GlobalInvocationID.x);
 
-    if (index >= numVertices){
+    if (index >= numVertices)
+    {
         return;
     }
 
     particleinfo info = infos[index];
 
-    /*vec3 v0 = fv3(v0s[index]);
+    double3 v0Value = v0s[index];
 
-    float invDt2 = 1.0 / (dt * dt);
-
-    dvec3 sumDx = dv3(sumDxs[index]);
-
-    vec3 fSumDx;
-    fSumDx.x = float(sumDx.x);
-    fSumDx.y = float(sumDx.y);
-    fSumDx.z = float(sumDx.z);
-
-    //vec3 inertalGradient = (x - x0 - v0 * dt) 
-    vec3 inertalGradient = (fSumDx - v0 * dt) 
-        * info.mass * invDt2 ;*/
-
-    float3 v0f = v0s[index];
-
-    dvec3 v0 = dvec3(
-        double(v0f.x),
-        double(v0f.y),
-        double(v0f.z)
-    );
+    dvec3 v0 = dv3(v0Value);
 
     dvec3 sumDx = dv3(sumDxs[index]);
 
-    double dtD = double(dt);
-    double invDt2 = 1.0 / (dtD * dtD);
+    double invDt2 = 1.0 / (dt * dt);
 
     dvec3 inertalGradientDouble =
-        (sumDx - v0 * dtD)
+        (sumDx - v0 * dt)
         * double(info.mass)
         * invDt2;
-    
-    vec3 inertalGradient = vec3(inertalGradientDouble);
 
+    double3 inertalGradient = dv3out(inertalGradientDouble);
 
-    vec3 oldGradient = fv3(gradients[index]);
-    gradients[index] = fv3out(oldGradient + inertalGradient);
+    gradients[index].x += inertalGradient.x;
+    gradients[index].y += inertalGradient.y;
+    gradients[index].z += inertalGradient.z;
 }
