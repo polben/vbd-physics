@@ -13,21 +13,25 @@ GIPC::GIPC(OpenglContext* solverContext) : SolverBase(solverContext){
     this->dispatcher = std::make_unique<ComputeDispatcher>(solverContext, bufferManager.get());
 
     bufferManager->addBuffer(GRADIENT);
-    bufferManager->addBuffer(MASS);
-    bufferManager->addBuffer(XSTAR);
+    bufferManager->addBuffer(X);
+    bufferManager->addBuffer(SUM_DX);
 
     bufferManager->addBuffer(R);
     bufferManager->addBuffer(P);
     bufferManager->addBuffer(DX);
     bufferManager->addBuffer(AP);
 
-    bufferManager->addBuffer(NUMERIC_DISPACEMENT);
-
-
+    bufferManager->addBuffer(MASS);
     bufferManager->addBuffer(FLOAT1_BUFFER);
 }
 
+bool failedToConverge = false;
+
 void GIPC::Integrate(SimulationSettings& stepSettings){
+    timestep++;
+
+    auto start = std::chrono::system_clock::now();
+
     matchNewestSizes();
 
     DispatchConfig initConfig(NumVertices());
@@ -35,18 +39,22 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
     initConfig.Buffer(INFO);
 
     initConfig.Buffer(MASS); // = info.mass
-    initConfig.Buffer(XSTAR); // = positions
+    initConfig.Buffer(X); // = positions
+    initConfig.Buffer(DX); // = 0
+
 
     initConfig.Uniform(NUM_VERTICES, NumVertices());
 
-    dispatcher->Dispatch("init.comp", initConfig);
+    dispatcher->Dispatch("init_gipc.comp", initConfig);
 
-
-    int maxIterations = 100;
+    int maxIterations = 10;
     int i = 0;
-    float convergenceEpsilon = 0.001;
+    float convergenceEpsilon = 0.0001;
 
-    Paralell::SetValue(NUMERIC_DISPACEMENT, float3::Zero, NumVertices(), dispatcher);
+
+    int totalCgIterations = 0;
+
+    Paralell::SetValue(SUM_DX, float3::Zero, NumVertices(), dispatcher);
 
     while(i < maxIterations){
         i++;
@@ -54,58 +62,97 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
         Paralell::SetValue(GRADIENT, float3::Zero, NumVertices(), dispatcher);
         inertalGradient(stepSettings);
         gravityGradient(stepSettings);
+        //springGradient(stepSettings);
 
-
+        
 
         // gradient calculated
         float maxGradient = Paralell::MaxLength(GRADIENT, FLOAT1_BUFFER, NumVertices(), dispatcher);
+        float sumGradient = Paralell::SumLength(GRADIENT, FLOAT1_BUFFER, NumVertices(), dispatcher);
+        
+        
+        if(failedToConverge){
+        std::cout
+            << "Newton " << i
+            << " gradient=" << maxGradient
+            << " sumGradients=" << sumGradient
+            << std::endl;
+        }
+        
         if(maxGradient <= convergenceEpsilon){
             break;
         }
         
+        newtonStep(stepSettings, &totalCgIterations);
 
-        newtonStep(stepSettings);
+        /*std::vector<float3> dx;
+        bufferManager->getData(DX, dx);
+        for(int i = 0; i < dx.size(); i++){
+            std::cout << "[" << dx[i].x << "," << dx[i].y << "," << dx[i].z << "]  ";
+        }
+        std::cout << std::endl;*/
 
-        Paralell::Add(DX, NUMERIC_DISPACEMENT, NumVertices(), dispatcher);
-        Paralell::Copy(POSITION, XSTAR, NumVertices(), dispatcher);
-        Paralell::Add(NUMERIC_DISPACEMENT, XSTAR, NumVertices(), dispatcher);
+        DispatchConfig finishNewtonConfig(NumVertices());
+        finishNewtonConfig.Buffer(X0);
+        finishNewtonConfig.Buffer(SUM_DX);
+        finishNewtonConfig.Buffer(DX);
+        finishNewtonConfig.Buffer(X);
 
-        /*
-        Paralell::Add(
-                DX,
-                XSTAR,
-                NumVertices(),
-                dispatcher);
-        */
-        
+        finishNewtonConfig.Uniform(NUM_VERTICES, NumVertices());
+
+        dispatcher->Dispatch("finish_newton.comp", finishNewtonConfig);
+
+
+        // Precision floor, sumdx is now double
+        /*Paralell::Add(DX, SUM_DX, NumVertices(), dispatcher);
+        Paralell::Copy(X0, X, NumVertices(), dispatcher);
+        Paralell::Add(SUM_DX, X, NumVertices(), dispatcher);*/
+
     }
+
 
     if(i >= maxIterations){
         std::cerr << "Failed to converge" << std::endl;
+        failedToConverge = true;
         return;
-    }else{
-        std::cout << "Newton iterations: " << i  << std::endl;
     }
 
-    finishIteration(stepSettings);
+    DispatchConfig finishConfig(NumVertices());
+    finishConfig.Buffer(X0);
+    finishConfig.Buffer(VELOCITY);
+    finishConfig.Buffer(X);
+    finishConfig.Buffer(INFO);
+
+    finishConfig.Uniform(NUM_VERTICES, NumVertices());
+    finishConfig.Uniform("dt", stepSettings.deltaTime);
+
+    dispatcher->Dispatch("finish_gicp.comp", finishConfig);
+
 
     CheckGlError("Integrate had GL error");
+
+
+    auto end = std::chrono::system_clock::now();
+    std::chrono::duration<double> elapsedSec = end - start;
+
+    std::cout << "GIPC: [timestep=" << timestep << ", elapsed=" << elapsedSec.count() << "s, newton=" << i << ", totalCg=" << totalCgIterations << "]" << std::endl;
+
+    
 }
 
-void GIPC::newtonStep(SimulationSettings& stepSettings){
+void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
+
     DispatchConfig initCG(NumVertices());
     initCG.Buffer(R);
     initCG.Buffer(P);
-    initCG.Buffer(DX);
     initCG.Buffer(AP);
     initCG.Buffer(GRADIENT);
-
+    initCG.Buffer(DX); // = 0
 
     initCG.Uniform(NUM_VERTICES, NumVertices());
 
     dispatcher->Dispatch("init_cg.comp", initCG);
 
-    
 
     float rho = Paralell::Dot(R, R, FLOAT1_BUFFER, NumVertices(), dispatcher);
     float rho0 = rho;
@@ -122,7 +169,10 @@ void GIPC::newtonStep(SimulationSettings& stepSettings){
     while(i < maxConjugateGradientiterations){
         i++;
 
-        CalculateApHessians(stepSettings);
+        Paralell::SetValue(AP, float3::Zero, NumVertices(), dispatcher);
+        inertaHessians(stepSettings);
+        gravityHessians();
+        //springHessians();
 
         float pAp = Paralell::Dot(P, AP, FLOAT1_BUFFER, NumVertices(), dispatcher);
         if(pAp <= 0.0f)
@@ -139,8 +189,8 @@ void GIPC::newtonStep(SimulationSettings& stepSettings){
         alphaUpdateConfig.Buffer(P);
         alphaUpdateConfig.Buffer(AP);
 
-        alphaUpdateConfig.Uniform("alpha", alpha);
         alphaUpdateConfig.Uniform(NUM_VERTICES, NumVertices());
+        alphaUpdateConfig.Uniform("alpha", alpha);
 
         dispatcher->Dispatch("cg_alpha_update.comp", alphaUpdateConfig);
 
@@ -163,14 +213,24 @@ void GIPC::newtonStep(SimulationSettings& stepSettings){
         rho = rhoNew;
     }
 
+    *totalCgIterations += i;
+
     if(i >= maxConjugateGradientiterations){
         std::cerr << "Conjugate gradient not fully converged" << std::endl;
     }
 }
 
-void GIPC::CalculateApHessians(SimulationSettings& settings){
-    inertaHessians(settings);
-    gravityHessians();
+void GIPC::springHessians(){
+    DispatchConfig springHessianConfig(NumDistances());
+    springHessianConfig.Buffer(X);
+    springHessianConfig.Buffer(P);
+    springHessianConfig.Buffer(AP);
+    springHessianConfig.Buffer(DISTANCE);
+
+    springHessianConfig.Uniform("numDistances", NumDistances());
+    springHessianConfig.Uniform("springStiffness", springStiffness);
+
+    dispatcher->Dispatch("spring_hessians.comp", springHessianConfig);
 }
 
 void GIPC::inertaHessians(SimulationSettings& settings){
@@ -195,32 +255,29 @@ void GIPC::matchNewestSizes(){
     int numGradients = bufferManager->NumElements(GRADIENT);
 
     if(numPositions > numGradients){
-        bufferManager->AppendData(MASS, std::vector<float>(numPositions - numGradients));
         bufferManager->AppendData(GRADIENT, std::vector<float3>(numPositions - numGradients));
-        bufferManager->AppendData(XSTAR, std::vector<float3>(numPositions - numGradients));
+        bufferManager->AppendData(X, std::vector<float3>(numPositions - numGradients));
+        bufferManager->AppendData(SUM_DX, std::vector<double3>(numPositions - numGradients));
+
         bufferManager->AppendData(R, std::vector<float3>(numPositions - numGradients));
         bufferManager->AppendData(P, std::vector<float3>(numPositions - numGradients));
         bufferManager->AppendData(AP, std::vector<float3>(numPositions - numGradients));
         bufferManager->AppendData(DX, std::vector<float3>(numPositions - numGradients));
 
-        bufferManager->AppendData(NUMERIC_DISPACEMENT, std::vector<float3>(numPositions - numGradients));
-
-        
+        bufferManager->AppendData(MASS, std::vector<float>(numPositions - numGradients));
         bufferManager->AppendData(FLOAT1_BUFFER, std::vector<float>(numPositions - numGradients));
     }
 }
 
 void GIPC::inertalGradient(SimulationSettings& stepSettings){
     DispatchConfig inertalConfig(NumVertices());
-    inertalConfig.Buffer(POSITION);
-    inertalConfig.Buffer(VELOCITY);
+    inertalConfig.Buffer(SUM_DX);
+    inertalConfig.Buffer(V0);
     inertalConfig.Buffer(INFO);
-    inertalConfig.Buffer(XSTAR);
     inertalConfig.Buffer(GRADIENT);
-    inertalConfig.Buffer(NUMERIC_DISPACEMENT);
 
-    inertalConfig.Uniform("dt", stepSettings.deltaTime);
     inertalConfig.Uniform(NUM_VERTICES, NumVertices());
+    inertalConfig.Uniform("dt", stepSettings.deltaTime);
 
 
     dispatcher->Dispatch("inertal_gradient.comp", inertalConfig);
@@ -239,7 +296,16 @@ void GIPC::gravityGradient(SimulationSettings& stepSettings){
 }
 
 void GIPC::springGradient(SimulationSettings& stepSettings){
+    DispatchConfig springGradientConfig(NumDistances());
+    springGradientConfig.Buffer(X);
+    springGradientConfig.Buffer(INFO);
+    springGradientConfig.Buffer(GRADIENT);
+    springGradientConfig.Buffer(DISTANCE);
 
+    springGradientConfig.Uniform("numDistances", NumDistances());
+    springGradientConfig.Uniform("springStiffness", springStiffness);
+
+    dispatcher->Dispatch("spring_gradient.comp", springGradientConfig);
 }
 
 void GIPC::barrierGradient(SimulationSettings& stepSettings){
@@ -247,15 +313,6 @@ void GIPC::barrierGradient(SimulationSettings& stepSettings){
 }
 
 void GIPC::finishIteration(SimulationSettings& stepSettings){
-    DispatchConfig finishConfig(NumVertices());
-    finishConfig.Buffer(POSITION);
-    finishConfig.Buffer(VELOCITY);
-    finishConfig.Buffer(XSTAR);
-
-    finishConfig.Uniform(NUM_VERTICES, NumVertices());
-    finishConfig.Uniform("dt", stepSettings.deltaTime);
-
-    dispatcher->Dispatch("finish_icp.comp", finishConfig);
 
 }
 

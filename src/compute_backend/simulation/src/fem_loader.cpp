@@ -2,14 +2,25 @@
 
 #include "scalars_math.h"
 #include "solver_base.h"
+#include <cstdlib>
 #include <iostream>
-#include <string>
 #include <vector>
 
 FemLoader::FemLoader(SolverBase* solver){
     this->solver = solver;
 }
 
+namespace{
+    float3 randomVelocity(float scale)
+    {
+        float r1 = rand() / (float)RAND_MAX - 0.5f;
+        float r2 = rand() / (float)RAND_MAX - 0.5f;
+        float r3 = rand() / (float)RAND_MAX - 0.5f;
+
+        return float3(r1, r2, r3) * scale * 2.0f;
+    }
+
+}
 bool FemLoader::TransferToSimulation(const FemData* femData, bodyid* outLoadedBody){
 
     if(femData == nullptr){
@@ -27,6 +38,11 @@ bool FemLoader::TransferToSimulation(const FemData* femData, bodyid* outLoadedBo
     std::vector<float3> initialVelocities(initialPositions.size());
     std::vector<particleinfo> infos = femData->Infos();
     std::vector<distanceconstraint> distances = femData->Distances();
+
+    float randomVelocityScale = 0.0f; 
+    for(int i = 0; i < initialVelocities.size(); i++){
+        initialVelocities[i] = randomVelocity(randomVelocityScale);
+    }
 
     const int bodyIndex = solver->GetLoadedBodies().size();
 
@@ -47,6 +63,7 @@ bool FemLoader::TransferToSimulation(const FemData* femData, bodyid* outLoadedBo
         info.SetBodyIndex(bodyIndex);
         info.SetMass(1);
     }
+    // infos[0].SetMass(1);
 
     GlobalizeEdgeIndices(distances, particleStart);
 

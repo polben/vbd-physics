@@ -53,7 +53,9 @@ void main(){
     float mass = masses[index];
 
     float invDt2 = 1.0 / (dt * dt);
-    ap[index] = fv3out(p * mass * invDt2);
+
+    vec3 oldAp = fv3(ap[index]);
+    ap[index] = fv3out(oldAp + p * mass * invDt2);
 
 
 }

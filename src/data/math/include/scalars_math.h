@@ -295,6 +295,12 @@
         return float4(-v.x, -v.y, -v.z, -v.w);
     }
 
+    struct double3{
+        double x;
+        double y;
+        double z;
+    };
+    
     struct int3
     {
         int x = 0;

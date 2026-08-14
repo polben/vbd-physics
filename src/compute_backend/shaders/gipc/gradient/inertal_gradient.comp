@@ -9,6 +9,13 @@ struct float3
     float z;
 };
 
+struct double3
+{
+    double x;
+    double y;
+    double z;
+};
+
 struct particleinfo
 {
     float radius;
@@ -45,17 +52,31 @@ float3 fv3out(vec3 value)
     return result;
 }
 
+dvec3 dv3(double3 value)
+{
+    return dvec3(value.x, value.y, value.z);
+}
+
+double3 dv3out(dvec3 value)
+{
+    double3 result;
+    result.x = value.x;
+    result.y = value.y;
+    result.z = value.z;
+    return result;
+}
+
 uniform int numVertices;
 uniform float dt;
 
-layout(std430, binding = 0) buffer PositionBuffer
+layout(std430, binding = 0) buffer SUMDX
 {
-    float3 positions[];
+    double3 sumDxs[];
 };
 
-layout(std430, binding = 1) buffer VelocityBuffer
+layout(std430, binding = 1) buffer V0
 {
-    float3 velocities[];
+    float3 v0s[];
 };
 
 layout(std430, binding = 2) buffer InfoBuffer
@@ -63,19 +84,9 @@ layout(std430, binding = 2) buffer InfoBuffer
     particleinfo infos[];
 };
 
-layout(std430, binding = 3) buffer XStar
-{
-    float3 xStars[];
-};
-
-layout(std430, binding = 4) buffer Gradient
+layout(std430, binding = 3) buffer Gradient
 {
     float3 gradients[];
-};
-
-layout(std430, binding = 5) buffer NumericDisplacement
-{
-    float3 displacements[];
 };
 
 
@@ -88,16 +99,42 @@ void main(){
 
     particleinfo info = infos[index];
 
-    vec3 initPosition = fv3(positions[index]);
-    vec3 initVelocity = fv3(velocities[index]);
-
-    vec3 xStar = fv3(xStars[index]);
+    /*vec3 v0 = fv3(v0s[index]);
 
     float invDt2 = 1.0 / (dt * dt);
 
-    // displacements replaces x* - x0, and we are starting from x* = x0 (collision)
-    vec3 inertalGradient = (fv3(displacements[index]) - initVelocity * dt) 
-        * info.mass * invDt2 ;
+    dvec3 sumDx = dv3(sumDxs[index]);
+
+    vec3 fSumDx;
+    fSumDx.x = float(sumDx.x);
+    fSumDx.y = float(sumDx.y);
+    fSumDx.z = float(sumDx.z);
+
+    //vec3 inertalGradient = (x - x0 - v0 * dt) 
+    vec3 inertalGradient = (fSumDx - v0 * dt) 
+        * info.mass * invDt2 ;*/
+
+    float3 v0f = v0s[index];
+
+    dvec3 v0 = dvec3(
+        double(v0f.x),
+        double(v0f.y),
+        double(v0f.z)
+    );
+
+    dvec3 sumDx = dv3(sumDxs[index]);
+
+    double dtD = double(dt);
+    double invDt2 = 1.0 / (dtD * dtD);
+
+    dvec3 inertalGradientDouble =
+        (sumDx - v0 * dtD)
+        * double(info.mass)
+        * invDt2;
     
-    gradients[index] = fv3out(inertalGradient);
+    vec3 inertalGradient = vec3(inertalGradientDouble);
+
+
+    vec3 oldGradient = fv3(gradients[index]);
+    gradients[index] = fv3out(oldGradient + inertalGradient);
 }

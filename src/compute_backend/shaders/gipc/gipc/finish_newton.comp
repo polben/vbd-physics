@@ -1,0 +1,100 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+struct float3
+{
+    float x;
+    float y;
+    float z;
+};
+
+struct double3
+{
+    double x;
+    double y;
+    double z;
+};
+
+
+
+
+vec3 fv3(float3 value)
+{
+    return vec3(value.x, value.y, value.z);
+}
+
+float3 fv3out(vec3 value)
+{
+    float3 result;
+    result.x = value.x;
+    result.y = value.y;
+    result.z = value.z;
+    return result;
+}
+
+dvec3 dv3(double3 value)
+{
+    return dvec3(value.x, value.y, value.z);
+}
+
+double3 dv3out(dvec3 value)
+{
+    double3 result;
+    result.x = value.x;
+    result.y = value.y;
+    result.z = value.z;
+    return result;
+}
+
+uniform int numVertices;
+
+layout(std430, binding = 0) buffer X0
+{
+    float3 x0s[];
+};
+
+layout(std430, binding = 1) buffer SUMDX
+{
+    double3 sumDxs[];
+};
+
+layout(std430, binding = 2) buffer DX
+{
+    float3 dxs[];
+};
+
+layout(std430, binding = 3) buffer X
+{
+    float3 x[];
+};
+
+
+void main(){
+    int index = int(gl_GlobalInvocationID.x);
+
+    if (index >= numVertices){
+        return;
+    }
+
+    dvec3 sumDx = dv3(sumDxs[index]);
+    vec3 dx = fv3(dxs[index]);
+
+    sumDx.x += double(dx.x);
+    sumDx.y += double(dx.y);
+    sumDx.z += double(dx.z);
+
+    sumDxs[index] = dv3out(sumDx);
+
+    vec3 x0 = fv3(x0s[index]);
+    
+    vec3 fSumDx;
+    fSumDx.x = float(sumDx.x);
+    fSumDx.y = float(sumDx.y);
+    fSumDx.z = float(sumDx.z);
+
+    x[index] = fv3out(x0 + fSumDx);
+
+
+
+}

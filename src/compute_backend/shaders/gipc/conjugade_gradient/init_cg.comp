@@ -35,20 +35,23 @@ layout(std430, binding = 1) buffer Direction
     float3 p[];
 };
 
-layout(std430, binding = 2) buffer DeltaX
-{
-    float3 dx[];
-};
-
-layout(std430, binding = 3) buffer Ap
+layout(std430, binding = 2) buffer Ap
 {
     float3 ap[];
 };
 
-layout(std430, binding = 4) buffer Gradient
+layout(std430, binding = 3) buffer Gradient
 {
     float3 gradients[];
 };
+
+
+layout(std430, binding = 4) buffer DX
+{
+    float3 dx[];
+};
+
+
 
 
 void main(){
@@ -62,9 +65,9 @@ void main(){
     vec3 gradient = fv3(gradients[index]);
 
     r[index] = fv3out(-gradient);
-    p[index] = r[index];
-    dx[index] = float3(0,0,0);
+    p[index] = fv3out(-gradient);
     ap[index] = float3(0,0,0);
+    dx[index] = float3(0,0,0);
 
 
 }

@@ -50,11 +50,16 @@ layout(std430, binding = 2) buffer Masses
     float masses[];
 };
 
-layout(std430, binding = 3) buffer XStar
+layout(std430, binding = 3) buffer X
 {
-    float3 xStars[];
+    float3 x[];
 };
 
+
+layout(std430, binding = 4) buffer DX
+{
+    float3 dx[];
+};
 
 
 
@@ -70,6 +75,7 @@ void main()
 
     vec3 currentPosition = fv3(positions[index]);
 
-    xStars[index] = fv3out(currentPosition);
+    x[index] = fv3out(currentPosition);
     masses[index] = info.mass;
+    dx[index] = float3(0,0,0);
 }

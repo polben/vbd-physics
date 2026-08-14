@@ -115,7 +115,7 @@ namespace {
         springConfig.Uniform("springStiffness", solver->springStiffness);
         springConfig.Uniform("deltaTime", stepSettings.deltaTime);
 
-        solver->dispatcher->Dispatch("spring_gradient.comp", springConfig);
+        solver->dispatcher->Dispatch("spring_gradient_old.comp", springConfig);
     }
 
     void vertexBarrier(IpcSolver* solver, SimulationSettings& stepSettings, float barrierSize){
@@ -519,7 +519,7 @@ void IpcSolver::ApplyHessian(
         springStiffness);
 
     dispatcher->Dispatch(
-        "spring_hessian.comp",
+        "spring_hessian_old.comp",
         springConfig);
 }
 

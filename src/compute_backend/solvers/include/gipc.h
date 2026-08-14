@@ -11,11 +11,15 @@ public:
 
 private:
     float3 gravity = float3(0, -9.81, 0);
-    
+    //float3 gravity = float3(0, 0.001, 0);
+    float springStiffness = 1000.0f;
+
 private:
+
     std::string GRADIENT = "gradient";
     std::string MASS = "mass";
-    std::string XSTAR = "xStar";
+    std::string X = "newtonPosition";
+    std::string SUM_DX = "summedNewtonDeltas"; // more float precision
 
     // Ax = b -> Hx = -grad
     std::string R = "residuals";
@@ -23,17 +27,20 @@ private:
     std::string DX = "deltaX";
     std::string AP = "directionHessians";
 
-    std::string NUMERIC_DISPACEMENT = "numericDispacement";
-
-
     std::string FLOAT1_BUFFER = "float1buffer";
 
     std::unique_ptr<ComputeDispatcher> dispatcher;
 
     const std::string NUM_VERTICES = "numVertices";
 
+private:
+    std::string X0 = POSITION; // alias
+    std::string V0 = VELOCITY; // alias
+
 
 private:
+    int timestep = 0;
+
     void matchNewestSizes();
     
     void init(SimulationSettings& stepSettings);
@@ -44,11 +51,11 @@ private:
     void springGradient(SimulationSettings& stepSettings);
     void barrierGradient(SimulationSettings& stepSettings);
 
-    void newtonStep(SimulationSettings& stepSettings);
-    void CalculateApHessians(SimulationSettings& settings);
+    void newtonStep(SimulationSettings& stepSettings, int* totalCgIterations);
 
     void inertaHessians(SimulationSettings& settings);
     void gravityHessians();
+    void springHessians();
 
     void finishIteration(SimulationSettings& stepSettings);
 

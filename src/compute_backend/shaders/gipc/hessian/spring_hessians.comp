@@ -1,0 +1,210 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+struct float3
+{
+    float x;
+    float y;
+    float z;
+};
+
+struct distanceconstraint
+{
+    int indexA;
+    int indexB;
+    float length;
+    float lambda;
+};
+
+vec3 fv3(float3 v)
+{
+    return vec3(v.x, v.y, v.z);
+}
+
+uniform int numDistances;
+uniform float springStiffness;
+
+layout(std430, binding = 0) buffer Positions
+{
+    float3 positions[];
+};
+
+layout(std430, binding = 1) buffer CGDirection
+{
+    float3 p[];
+};
+
+/*
+ * Use uint storage so we can perform the same
+ * float atomic-add CAS that you already use
+ * for the gradient.
+ */
+layout(std430, binding = 2) buffer HessianVectorUint
+{
+    uint ApUint[];
+};
+
+layout(std430, binding = 3) buffer Edges
+{
+    distanceconstraint distanceConstraints[];
+};
+
+
+void atomicAddFloat(
+    int index,
+    int component,
+    float value)
+{
+    int uintIndex = index * 3 + component;
+
+    uint oldBits = ApUint[uintIndex];
+
+    for (;;)
+    {
+        float oldValue = uintBitsToFloat(oldBits);
+        float newValue = oldValue + value;
+
+        uint newBits = floatBitsToUint(newValue);
+
+        uint observedBits = atomicCompSwap(
+            ApUint[uintIndex],
+            oldBits,
+            newBits
+        );
+
+        if (observedBits == oldBits)
+            return;
+
+        oldBits = observedBits;
+    }
+}
+
+
+void AccumulateHessianVector(
+    int index,
+    vec3 value)
+{
+    atomicAddFloat(index, 0, value.x);
+    atomicAddFloat(index, 1, value.y);
+    atomicAddFloat(index, 2, value.z);
+}
+
+
+void main()
+{
+    uint springIndex = gl_GlobalInvocationID.x;
+
+    if (springIndex >= uint(numDistances))
+        return;
+
+    distanceconstraint spring =
+        distanceConstraints[springIndex];
+
+    int indexA = spring.indexA;
+    int indexB = spring.indexB;
+
+    // ------------------------------------------------------------
+    // Current spring geometry
+    // ------------------------------------------------------------
+
+    vec3 positionA =
+        fv3(positions[indexA]);
+
+    vec3 positionB =
+        fv3(positions[indexB]);
+
+    // This matches the gradient shader:
+    //
+    // delta = B - A
+    //
+    vec3 delta =
+        positionB - positionA;
+
+    float distanceSquared =
+        dot(delta, delta);
+
+    if (distanceSquared < 1e-12)
+        return;
+
+    float distance =
+        sqrt(distanceSquared);
+
+    vec3 n =
+        delta / distance;
+
+
+    // ------------------------------------------------------------
+    // CG search direction
+    // ------------------------------------------------------------
+
+    vec3 pA =
+        fv3(p[indexA]);
+
+    vec3 pB =
+        fv3(p[indexB]);
+
+    // Relative search direction.
+    //
+    // Because the spring depends only on
+    // xB - xA, this is the vector that
+    // the spring Hessian operates on.
+    //
+    vec3 pRelative =
+        pB - pA;
+
+    vec3 pNormal =
+        n * dot(n, pRelative);
+
+    vec3 pTangent =
+        pRelative - pNormal;
+
+    // ------------------------------------------------------------
+    // Spring Hessian
+    //
+    // H = k * dt^2 *
+    //
+    //     [ (1 - l0/l) I
+    //       + (l0/l) n n^T ]
+    // ------------------------------------------------------------
+
+    float restLength =
+    spring.length;
+
+    float restOverCurrent =
+        restLength / distance;
+
+    
+    // PSD temporarily
+    float tangentialScale =
+        max(0.0, 1.0 - restOverCurrent);
+
+    float normalScale = 1.0;
+
+    vec3 HRelative =
+        springStiffness *
+        (
+            tangentialScale * pTangent
+            +
+            normalScale * pNormal
+        );
+
+
+    // ------------------------------------------------------------
+    // Scatter back to the two vertices
+    //
+    // A gets -HRelative
+    // B gets +HRelative
+    //
+    // This follows exactly the same orientation as
+    // the gradient shader.
+    // ------------------------------------------------------------
+
+    AccumulateHessianVector(
+        indexA,
+        -HRelative);
+
+    AccumulateHessianVector(
+        indexB,
+        HRelative);
+}
