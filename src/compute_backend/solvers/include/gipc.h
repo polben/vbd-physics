@@ -10,9 +10,9 @@ public:
     void Integrate(SimulationSettings& stepSettings) override;
 
 private:
-    float3 gravity = float3(0, -9.81, 0);
-    //float3 gravity = float3(0, 0.001, 0);
-    float springStiffness = 1000.0f;
+    //float3 gravity = float3(0, -9.81, 0);
+    float3 gravity = float3(0, 0, 0);
+    float springStiffness = 20.0f;
 
 private:
 

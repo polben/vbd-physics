@@ -62,7 +62,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
         Paralell::SetValue(GRADIENT, float3::Zero, NumVertices(), dispatcher);
         inertalGradient(stepSettings);
         gravityGradient(stepSettings);
-        //springGradient(stepSettings);
+        springGradient(stepSettings);
 
         
 
@@ -162,7 +162,7 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         return;
     }
 
-    int maxConjugateGradientiterations = 50;
+    int maxConjugateGradientiterations = 10;
     int i = 0;
 
 
@@ -172,7 +172,7 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         Paralell::SetValue(AP, float3::Zero, NumVertices(), dispatcher);
         inertaHessians(stepSettings);
         gravityHessians();
-        //springHessians();
+        springHessians();
 
         float pAp = Paralell::Dot(P, AP, FLOAT1_BUFFER, NumVertices(), dispatcher);
         if(pAp <= 0.0f)
