@@ -126,7 +126,7 @@ bool AtomicAddD3Helper(int index, dvec3 addValue)
         return false;
     }
 
-    memoryBarrierBuffer();
+    //memoryBarrierBuffer();
 
     dvec3 oldValue =
         dvec3(
@@ -137,7 +137,7 @@ bool AtomicAddD3Helper(int index, dvec3 addValue)
 
     gradients[index] = dv3out(oldValue + addValue);
 
-    memoryBarrierBuffer();
+    //memoryBarrierBuffer();
 
     atomicExchange(locks[index], 0u);
 

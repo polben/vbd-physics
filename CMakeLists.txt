@@ -51,7 +51,6 @@ add_library(corelibs
     src/compute_backend/simulation/src/fem_loader.cpp
     src/compute_backend/simulation/src/simulation_container.cpp
 
-    src/compute_backend/solvers/src/ipc_solver.cpp
     src/compute_backend/solvers/src/solver_base.cpp
     src/compute_backend/solvers/src/gipc.cpp
 
