@@ -53,9 +53,9 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
 
     dispatcher->Dispatch("init_gipc.comp", initConfig);
 
-    int maxIterations = 50;
+    int maxIterations = 200;
     int i = 0;
-    double convergenceEpsilon = 0.0001;
+    double convergenceEpsilon = 0.001;
 
 
     int totalCgIterations = 0;
@@ -156,7 +156,7 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         return;
     }
 
-    int maxConjugateGradientiterations = 50;
+    int maxConjugateGradientiterations = 200;
     int i = 0;
 
 
@@ -197,7 +197,7 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
 
         double rhoNew = Parallel::Dot(R, R, DOUBLE1_BUFFER, NumVertices(), dispatcher);
         // relative convergence
-        if(sqrt(rhoNew) < 1e-4 * sqrt(rho0)){
+        if(sqrt(rhoNew) < 0.001 * sqrt(rho0)){
             //std::cout << "cg converged" << std::endl;
             break;
         }
