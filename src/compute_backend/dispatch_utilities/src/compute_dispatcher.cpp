@@ -11,7 +11,7 @@ ComputeDispatcher::ComputeDispatcher(OpenglContext* context, ComputeBufferManage
 }
 
 
-bool ComputeDispatcher::Dispatch(const std::string& shaderFileName, const DispatchConfig& dispatchConfig)
+bool ComputeDispatcher::Dispatch(const std::string& shaderFileName, const DispatchConfig& dispatchConfig, double* outElapsed)
 {
     ActivateContext active(openglContext);
 
@@ -116,6 +116,8 @@ bool ComputeDispatcher::Dispatch(const std::string& shaderFileName, const Dispat
     const unsigned int groupCount =
             (dispatchConfig.numThreads + groupSize - 1) / groupSize;
             
+    auto start = std::chrono::high_resolution_clock::now();
+
     glDispatchCompute(groupCount, 1, 1);
 
 
@@ -124,8 +126,17 @@ bool ComputeDispatcher::Dispatch(const std::string& shaderFileName, const Dispat
         GL_BUFFER_UPDATE_BARRIER_BIT
     );
 
+    glFinish();
+
     glUseProgram(0);
 
+    auto end = std::chrono::high_resolution_clock::now();
+    std::chrono::duration<double> elapsed = end - start;
+
+    if(outElapsed){
+        *outElapsed = elapsed.count();
+    }
+    
     return true;
 
 }

@@ -27,6 +27,10 @@ GIPC::GIPC(OpenglContext* solverContext) : SolverBase(solverContext){
     bufferManager->addBuffer(MASS);
     bufferManager->addBuffer(DOUBLE1_BUFFER);
 
+    bufferManager->addBuffer(DOUBLE3_CONCURRENT);
+    bufferManager->addBuffer(LOCK_BUFFER);
+
+
 }
 
 bool failedToConverge = false;
@@ -37,6 +41,9 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
     auto start = std::chrono::system_clock::now();
 
     matchNewestSizes();
+
+    testParallelDouble3();
+    return;
 
     DispatchConfig initConfig(NumVertices());
     initConfig.Buffer(POSITION);
@@ -297,6 +304,9 @@ void GIPC::matchNewestSizes(){
 
         bufferManager->AppendData(FLOAT3_PARALLEL, std::vector<float3>(numPositions - numGradients));
 
+        bufferManager->AppendData(DOUBLE3_CONCURRENT, std::vector<double3>(numPositions - numGradients));
+        bufferManager->AppendData(LOCK_BUFFER, std::vector<unsigned int>(numPositions - numGradients));
+
     }
 }
 
@@ -446,4 +456,40 @@ void GIPC::printFloat3Buffer(std::string b, int numElements, int stride) {
     }
 
     std::cout << "\n";
+}
+
+
+void GIPC::testParallelDouble3(){
+    // doubles and locks are 0
+    std::vector<unsigned int> locks(NumVertices());
+    for(int i = 0; i < locks.size(); i++) {locks[i] = 0u;}
+    Parallel::SetValue(DOUBLE3_CONCURRENT, double3(), NumVertices(), dispatcher);
+
+    std::cout << "NUM ELEMENTS:" << NumVertices() << std::endl;
+
+
+    DispatchConfig testConfig(NumVertices());
+    testConfig.Buffer(LOCK_BUFFER);
+    testConfig.Buffer(DOUBLE3_CONCURRENT);
+
+    testConfig.Uniform("numElements", NumVertices());
+
+    
+    double elapsed;
+    dispatcher->Dispatch("parallel_double3_test.comp", testConfig, &elapsed);
+
+    std::cout << "took: " << elapsed << " seconds" << std::endl;
+
+
+    std::vector<double3> result;
+    bufferManager->getData(DOUBLE3_CONCURRENT, result);
+
+    std::cout << DOUBLE3_CONCURRENT << ": ";
+    for(int i = 0; i < result.size(); i++){
+        std::cout << "[" << result[i].x << ", " << result[i].y << ", " << result[i].z << "] ";
+    }
+
+    std::cout << std::endl;
+
+    return;
 }

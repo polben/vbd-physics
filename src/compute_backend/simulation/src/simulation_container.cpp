@@ -31,8 +31,9 @@ void SimulationContainer::NextFrame(SimulationSettings& stepSettings){
 
     ActivateContext guard(this);
     
-    solver->Integrate(stepSettings);
-
+    if(frameNumber <= 1){
+        solver->Integrate(stepSettings);
+    }
 
 }
 

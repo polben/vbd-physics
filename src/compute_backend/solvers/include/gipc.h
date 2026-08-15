@@ -32,6 +32,10 @@ private:
     std::string FLOAT3_PARALLEL = "float3Buffer";
 
 
+    std::string DOUBLE3_CONCURRENT = "concurrentDouble3s"; // double3
+    std::string LOCK_BUFFER = "locks"; // uint
+
+
     std::unique_ptr<ComputeDispatcher> dispatcher;
 
     const std::string NUM_VERTICES = "numVertices";
@@ -71,4 +75,6 @@ private:
     void CheckGlError(const char* caller);
     void printDouble3Buffer(std::string b, int numElements, int stride);
     void printFloat3Buffer(std::string b, int numElements, int stride);
+
+    void testParallelDouble3();
 };

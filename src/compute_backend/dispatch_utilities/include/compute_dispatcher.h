@@ -16,7 +16,7 @@ public:
     ~ComputeDispatcher(){
     }
 
-    bool Dispatch(const std::string& shaderFileName, const DispatchConfig& dispatchConfig);
+    bool Dispatch(const std::string& shaderFileName, const DispatchConfig& dispatchConfig, double* outElapsed = nullptr);
     ComputeBufferManager* GetBufferManager (){
         return bufferManager;
     }
