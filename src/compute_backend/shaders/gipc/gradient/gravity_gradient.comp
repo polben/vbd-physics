@@ -42,6 +42,7 @@ double3 dv3out(dvec3 value)
 
 uniform int numVertices;
 uniform dvec3 gravity;
+uniform double dt;
 
 layout(std430, binding = 0) buffer Gradients
 {
@@ -71,8 +72,9 @@ void main()
 
     dvec3 oldGradientDouble = dv3(oldGradient);
 
+    
     dvec3 newGradient =
-        oldGradientDouble + gravityGradient;
+        oldGradientDouble + gravityGradient * dt * dt;
 
     gradients[index] = dv3out(newGradient);
 }

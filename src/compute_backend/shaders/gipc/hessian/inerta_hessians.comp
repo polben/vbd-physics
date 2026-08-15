@@ -24,7 +24,6 @@ double3 dv3out(dvec3 value)
 }
 
 uniform int numVertices;
-uniform double dt;
 
 layout(std430, binding = 0) buffer MASS
 {
@@ -54,11 +53,10 @@ void main()
     dvec3 pValue = dv3(p[index]);
     double mass = masses[index];
 
-    double invDt2 = 1.0 / (dt * dt);
 
     dvec3 oldAp = dv3(ap[index]);
 
     ap[index] = dv3out(
-        oldAp + pValue * mass * invDt2
+        oldAp + pValue * mass
     );
 }

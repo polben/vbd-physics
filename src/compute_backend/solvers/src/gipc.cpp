@@ -2,9 +2,11 @@
 #include "compute_dispatcher.h"
 #include "dispatch_config.h"
 #include "parallel_math.h"
+#include "scalars_math.h"
 #include "simulation_settings.h"
 #include "solver_base.h"
 #include <memory>
+#include <string>
 #include <vector>
 
 
@@ -20,9 +22,11 @@ GIPC::GIPC(OpenglContext* solverContext) : SolverBase(solverContext){
     bufferManager->addBuffer(P);
     bufferManager->addBuffer(DX);
     bufferManager->addBuffer(AP);
+    bufferManager->addBuffer(FLOAT3_PARALLEL);
 
     bufferManager->addBuffer(MASS);
     bufferManager->addBuffer(DOUBLE1_BUFFER);
+
 }
 
 bool failedToConverge = false;
@@ -47,7 +51,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
 
     dispatcher->Dispatch("init_gipc.comp", initConfig);
 
-    int maxIterations = 10;
+    int maxIterations = 50;
     int i = 0;
     double convergenceEpsilon = 0.01;
 
@@ -60,22 +64,24 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
         i++;
 
         Parallel::SetValue(GRADIENT, double3(), NumVertices(), dispatcher);
+        
         inertalGradient(stepSettings);
+
         gravityGradient(stepSettings);
-        //springGradient(stepSettings);
+
+        springGradient(stepSettings);
 
 
         // gradient calculated
         double maxGradient = Parallel::MaxLength(GRADIENT, DOUBLE1_BUFFER, NumVertices(), dispatcher);
         double sumGradient = Parallel::SumLength(GRADIENT, DOUBLE1_BUFFER, NumVertices(), dispatcher);
         
-        
         if(failedToConverge){
-        std::cout
-            << "Newton " << i
-            << " gradient=" << maxGradient
-            << " sumGradients=" << sumGradient
-            << std::endl;
+            std::cout
+                << "Newton " << i
+                << " gradient=" << maxGradient
+                << " sumGradients=" << sumGradient
+                << std::endl;
         }
         
         if(maxGradient <= convergenceEpsilon){
@@ -83,13 +89,6 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
         }
         
         newtonStep(stepSettings, &totalCgIterations);
-
-        /*std::vector<float3> dx;
-        bufferManager->getData(DX, dx);
-        for(int i = 0; i < dx.size(); i++){
-            std::cout << "[" << dx[i].x << "," << dx[i].y << "," << dx[i].z << "]  ";
-        }
-        std::cout << std::endl;*/
 
         DispatchConfig finishNewtonConfig(NumVertices());
         finishNewtonConfig.Buffer(X0);
@@ -100,12 +99,6 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
         finishNewtonConfig.Uniform(NUM_VERTICES, NumVertices());
 
         dispatcher->Dispatch("finish_newton.comp", finishNewtonConfig);
-
-
-        // Precision floor, sumdx is now double
-        /*Parallel::Add(DX, SUM_DX, NumVertices(), dispatcher);
-        Parallel::Copy(X0, X, NumVertices(), dispatcher);
-        Parallel::Add(SUM_DX, X, NumVertices(), dispatcher);*/
 
     }
 
@@ -161,7 +154,7 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         return;
     }
 
-    int maxConjugateGradientiterations = 10;
+    int maxConjugateGradientiterations = 50;
     int i = 0;
 
 
@@ -169,9 +162,15 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         i++;
 
         Parallel::SetValue(AP, double3(), NumVertices(), dispatcher);
+        
+
         inertaHessians(stepSettings);
-        gravityHessians();
-        //springHessians();
+
+        gravityHessians(); // void, constant
+        
+        springHessians(stepSettings);
+
+
 
         double pAp = Parallel::Dot(P, AP, DOUBLE1_BUFFER, NumVertices(), dispatcher);
         if(pAp <= 0.0)
@@ -182,6 +181,7 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         }
 
         double alpha = rho / pAp;
+
         DispatchConfig alphaUpdateConfig(NumVertices());
         alphaUpdateConfig.Buffer(DX);
         alphaUpdateConfig.Buffer(R);
@@ -196,6 +196,7 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         double rhoNew = Parallel::Dot(R, R, DOUBLE1_BUFFER, NumVertices(), dispatcher);
         // relative convergence
         if(sqrt(rhoNew) < 1e-4 * sqrt(rho0)){
+            //std::cout << "cg converged" << std::endl;
             break;
         }
 
@@ -206,10 +207,15 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         betaUpdateConfig.Buffer(R);
 
         betaUpdateConfig.Uniform("beta", beta);
+        betaUpdateConfig.Uniform(NUM_VERTICES, NumVertices());
 
         dispatcher->Dispatch("cg_beta_update.comp", betaUpdateConfig);
 
         rho = rhoNew;
+
+
+
+
     }
 
     *totalCgIterations += i;
@@ -219,17 +225,41 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
     }
 }
 
-void GIPC::springHessians(){
+void GIPC::springHessians(SimulationSettings& settings)
+{
+    resetParallelFloat3Buffer(FLOAT3_PARALLEL);
+
     DispatchConfig springHessianConfig(NumDistances());
+
     springHessianConfig.Buffer(X);
     springHessianConfig.Buffer(P);
-    springHessianConfig.Buffer(AP);
+    springHessianConfig.Buffer(FLOAT3_PARALLEL);
     springHessianConfig.Buffer(DISTANCE);
 
-    springHessianConfig.Uniform("numDistances", NumDistances());
-    springHessianConfig.Uniform("springStiffness", springStiffness);
+    springHessianConfig.Uniform(
+        "numDistances",
+        NumDistances()
+    );
 
-    dispatcher->Dispatch("spring_hessians.comp", springHessianConfig);
+    springHessianConfig.Uniform(
+        "springStiffness",
+        springStiffness
+    );
+
+    springHessianConfig.Uniform(
+        "dt",
+        settings.deltaTime
+    );
+
+    dispatcher->Dispatch(
+        "spring_hessians.comp",
+        springHessianConfig
+    );
+
+    
+
+    applyParallelBuffer(FLOAT3_PARALLEL, AP);
+    
 }
 
 void GIPC::inertaHessians(SimulationSettings& settings){
@@ -239,7 +269,6 @@ void GIPC::inertaHessians(SimulationSettings& settings){
     inertraHessianConfig.Buffer(AP);
 
     inertraHessianConfig.Uniform(NUM_VERTICES, NumVertices());
-    inertraHessianConfig.Uniform("dt", settings.deltaTime);
 
     dispatcher->Dispatch("inerta_hessians.comp", inertraHessianConfig);
 }
@@ -265,6 +294,9 @@ void GIPC::matchNewestSizes(){
 
         bufferManager->AppendData(MASS, std::vector<double>(numPositions - numGradients));
         bufferManager->AppendData(DOUBLE1_BUFFER, std::vector<double>(numPositions - numGradients));
+
+        bufferManager->AppendData(FLOAT3_PARALLEL, std::vector<float3>(numPositions - numGradients));
+
     }
 }
 
@@ -289,22 +321,59 @@ void GIPC::gravityGradient(SimulationSettings& stepSettings){
 
     gravityConfig.Uniform(NUM_VERTICES, NumVertices());
     gravityConfig.Uniform("gravity", gravity);
+    gravityConfig.Uniform("dt", stepSettings.deltaTime);
 
     dispatcher->Dispatch("gravity_gradient.comp", gravityConfig);
 
 }
 
-void GIPC::springGradient(SimulationSettings& stepSettings){
+void GIPC::springGradient(SimulationSettings& stepSettings)
+{
+    resetParallelFloat3Buffer(FLOAT3_PARALLEL);
+    // printFloat3Buffer(FLOAT3_PARALLEL, 5, 2);
+    
     DispatchConfig springGradientConfig(NumDistances());
+
     springGradientConfig.Buffer(X);
     springGradientConfig.Buffer(INFO);
-    springGradientConfig.Buffer(GRADIENT);
+    springGradientConfig.Buffer(FLOAT3_PARALLEL);
     springGradientConfig.Buffer(DISTANCE);
 
-    springGradientConfig.Uniform("numDistances", NumDistances());
-    springGradientConfig.Uniform("springStiffness", springStiffness);
+    springGradientConfig.Uniform(
+        "numDistances",
+        NumDistances()
+    );
 
-    dispatcher->Dispatch("spring_gradient.comp", springGradientConfig);
+    springGradientConfig.Uniform(
+        "springStiffness",
+        springStiffness
+    );
+
+    springGradientConfig.Uniform(
+        "dt",
+        stepSettings.deltaTime
+    );
+
+    dispatcher->Dispatch(
+        "spring_gradient.comp",
+        springGradientConfig
+    );
+
+    /*std::vector<float3> dummyFloat3(NumVertices());
+    for(int i = 0; i < dummyFloat3.size(); i++){
+        dummyFloat3[i] = float3(1);
+    }
+    bufferManager->setData(FLOAT3_PARALLEL, dummyFloat3);*/
+
+    //printFloat3Buffer(FLOAT3_PARALLEL, 5, 2);
+    //printDouble3Buffer(GRADIENT, 5, 2);
+
+
+    applyParallelBuffer(FLOAT3_PARALLEL, GRADIENT);
+    // printDouble3Buffer(GRADIENT, 5, 2);
+
+    // appears to correctly accumulate into gradient
+    
 }
 
 void GIPC::barrierGradient(SimulationSettings& stepSettings){
@@ -331,3 +400,50 @@ void GIPC::CheckGlError(const char* caller)
 }
 
 
+void GIPC::applyParallelBuffer(const std::string& float3source, const std::string& double3destination){
+    DispatchConfig applyParallelConfig(NumVertices());
+    applyParallelConfig.Buffer(float3source);
+    applyParallelConfig.Buffer(double3destination);
+    applyParallelConfig.Uniform(NUM_VERTICES,NumVertices());
+    dispatcher->Dispatch("apply_parallel.comp", applyParallelConfig);
+}
+
+void GIPC::resetParallelFloat3Buffer(const std::string& float3target){
+    DispatchConfig resetFloat3(NumVertices());
+    resetFloat3.Buffer(float3target);
+    resetFloat3.Uniform(NUM_VERTICES, NumVertices());
+    dispatcher->Dispatch("reset_parallel.comp", resetFloat3);
+}
+
+#include <iomanip>
+
+void GIPC::printDouble3Buffer(std::string b, int numElements, int stride) {
+    std::vector<double3> d;
+    bufferManager->getData(b, d);
+
+    std::cout << std::setprecision(15);
+    std::cout << b << ": ";
+
+    for (int i = 0; i < numElements; i += stride) {
+        std::cout << "[" << d[i].x << ", "
+                  << d[i].y << ", "
+                  << d[i].z << "] ";
+    }
+
+    std::cout << "\n";
+}
+
+void GIPC::printFloat3Buffer(std::string b, int numElements, int stride) {
+    std::vector<float3> d;
+    bufferManager->getData(b, d);
+
+    std::cout << b << ": ";
+
+    for (int i = 0; i < numElements; i += stride) {
+        std::cout << "[" << d[i].x << ", "
+                  << d[i].y << ", "
+                  << d[i].z << "] ";
+    }
+
+    std::cout << "\n";
+}

@@ -9,6 +9,13 @@ struct float3
     float z;
 };
 
+struct double3
+{
+    double x;
+    double y;
+    double z;
+};
+
 struct particleinfo
 {
     float radius;
@@ -27,7 +34,7 @@ struct distanceconstraint
     float lambda;
 };
 
-const int DynamicMask  = 1 << 0;
+const int DynamicMask = 1 << 0;
 
 bool hasFlag(particleinfo info, int mask)
 {
@@ -39,17 +46,18 @@ bool getDynamic(particleinfo info)
     return hasFlag(info, DynamicMask);
 }
 
-vec3 fv3(float3 value)
+dvec3 dv3(double3 value)
 {
-    return vec3(value.x, value.y, value.z);
+    return dvec3(value.x, value.y, value.z);
 }
 
 uniform int numDistances;
-uniform float springStiffness;
+uniform double springStiffness;
+uniform double dt;
 
 layout(std430, binding = 0) buffer PositionBuffer
 {
-    float3 energyPosition[];
+    double3 currentPositions[];
 };
 
 layout(std430, binding = 1) buffer InfoBuffer
@@ -57,9 +65,14 @@ layout(std430, binding = 1) buffer InfoBuffer
     particleinfo particleInfos[];
 };
 
-layout(std430, binding = 2) buffer GradientBufferUint
+/*
+ * Physically float3[], viewed as uint[] so that
+ * the existing 32-bit floating-point CAS can
+ * perform the concurrent accumulation.
+ */
+layout(std430, binding = 2) coherent buffer GradientParallel
 {
-    uint gradientUint[];
+    uint gradientParallelUint[];
 };
 
 layout(std430, binding = 3) buffer EdgeBuffer
@@ -68,91 +81,177 @@ layout(std430, binding = 3) buffer EdgeBuffer
 };
 
 
-
-
-void atomicAddFloat(int index, int component, float value)
+void atomicAddFloat(
+    int index,
+    int component,
+    float value)
 {
-    int uintIndex = index * 3 + component;
+    int uintIndex =
+        index * 3 + component;
 
-    uint oldBits = gradientUint[uintIndex];
+    uint oldBits =
+        gradientParallelUint[uintIndex];
 
     for (;;)
     {
-        float oldValue = uintBitsToFloat(oldBits);
-        float newValue = oldValue + value;
+        float oldValue =
+            uintBitsToFloat(oldBits);
 
-        uint newBits = floatBitsToUint(newValue);
+        float newValue =
+            oldValue + value;
 
-        uint observedBits = atomicCompSwap(
-            gradientUint[uintIndex],
-            oldBits,
-            newBits
-        );
+        uint newBits =
+            floatBitsToUint(newValue);
+
+        uint observedBits =
+            atomicCompSwap(
+                gradientParallelUint[uintIndex],
+                oldBits,
+                newBits
+            );
 
         if (observedBits == oldBits)
+        {
             return;
+        }
 
         oldBits = observedBits;
     }
 }
 
-void AccumulateForce(int index, vec3 force)
+
+void AccumulateForce(
+    int index,
+    dvec3 force)
 {
-    atomicAddFloat(index, 0, force.x);
-    atomicAddFloat(index, 1, force.y);
-    atomicAddFloat(index, 2, force.z);
+    /*
+     * The force was calculated in double.
+     *
+     * Only the final concurrent accumulation
+     * is performed in float.
+     */
+    atomicAddFloat(
+        index,
+        0,
+        float(force.x)
+    );
+
+    atomicAddFloat(
+        index,
+        1,
+        float(force.y)
+    );
+
+    atomicAddFloat(
+        index,
+        2,
+        float(force.z)
+    );
 }
 
 
 void main()
 {
-    // negative spring force as the derivative of energy
+    // Negative spring force as the derivative of energy.
 
-    int springIndex = int(gl_GlobalInvocationID.x);
+    int springIndex =
+        int(gl_GlobalInvocationID.x);
 
-    if (springIndex >= numDistances){
+    if (springIndex >= numDistances)
+    {
         return;
     }
 
-    distanceconstraint spring = distanceConstraints[springIndex];
+    distanceconstraint spring =
+        distanceConstraints[springIndex];
 
-    int indexA = spring.indexA;
-    int indexB = spring.indexB;
+    int indexA =
+        spring.indexA;
 
-    // Read particle positions
-    vec3 positionA = fv3(energyPosition[indexA]);
-    vec3 positionB = fv3(energyPosition[indexB]);
+    int indexB =
+        spring.indexB;
 
-    // Direction from A -> B
-    vec3 delta = positionB - positionA;
 
-    float distanceSquared = dot(delta, delta);
+    // ------------------------------------------------------------
+    // Current positions
+    // ------------------------------------------------------------
 
-    // Avoid division by zero
+    dvec3 positionA =
+        dv3(currentPositions[indexA]);
+
+    dvec3 positionB =
+        dv3(currentPositions[indexB]);
+
+
+    // ------------------------------------------------------------
+    // Spring geometry
+    // ------------------------------------------------------------
+
+    dvec3 delta =
+        positionB - positionA;
+
+    double distanceSquared =
+        dot(delta, delta);
+
     if (distanceSquared < 1e-12)
+    {
         return;
+    }
 
-    float distance = sqrt(distanceSquared);
+    double distance =
+        sqrt(distanceSquared);
 
-    vec3 direction = delta / distance;
+    dvec3 direction =
+        delta / distance;
 
-    // Constraint:
+
+    // ------------------------------------------------------------
+    // Rest length remains float in the CPU/SSBO structure.
+    // Promote it to double for the calculation.
+    // ------------------------------------------------------------
+
+    double restLength =
+        double(spring.length);
+
+
     // C = currentLength - restLength
-    float constraint = distance - spring.length;
 
-    // Spring gradient magnitude
-    float magnitude = springStiffness * constraint;
+    double constraint =
+        distance - restLength;
 
-    // Gradient contribution:
+
+    // Spring gradient magnitude.
+
+    double magnitude =
+        springStiffness * constraint;
+
+
+    // ------------------------------------------------------------
+    // Gradient contribution
+    // ------------------------------------------------------------
+
+
+    dvec3 gradientA =
+        -magnitude * direction * dt * dt;
+
+    dvec3 gradientB =
+         magnitude * direction * dt * dt;
+
+
+    // ------------------------------------------------------------
+    // Concurrent accumulation.
     //
-    // A: -k * C * direction
-    // B: +k * C * direction
-    //
-    vec3 gradientA = -magnitude * direction;
-    vec3 gradientB =  magnitude * direction;
+    // Calculation is double.
+    // Accumulation is float/CAS.
+    // ------------------------------------------------------------
 
-    // Accumulate atomically because multiple springs
-    // can affect the same particle.
-    AccumulateForce(indexA, gradientA);
-    AccumulateForce(indexB, gradientB);
+    AccumulateForce(
+        indexA,
+        gradientA
+    );
+
+    AccumulateForce(
+        indexB,
+        gradientB
+    );
 }

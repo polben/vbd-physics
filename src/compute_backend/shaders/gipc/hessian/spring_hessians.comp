@@ -2,11 +2,11 @@
 
 layout(local_size_x = 64) in;
 
-struct float3
+struct double3
 {
-    float x;
-    float y;
-    float z;
+    double x;
+    double y;
+    double z;
 };
 
 struct distanceconstraint
@@ -17,32 +17,42 @@ struct distanceconstraint
     float lambda;
 };
 
-vec3 fv3(float3 v)
+dvec3 dv3(double3 v)
 {
-    return vec3(v.x, v.y, v.z);
+    return dvec3(v.x, v.y, v.z);
+}
+
+double3 dv3out(dvec3 v)
+{
+    double3 result;
+    result.x = v.x;
+    result.y = v.y;
+    result.z = v.z;
+    return result;
 }
 
 uniform int numDistances;
-uniform float springStiffness;
+uniform double springStiffness;
+uniform double dt;
 
 layout(std430, binding = 0) buffer Positions
 {
-    float3 positions[];
+    double3 positions[];
 };
 
 layout(std430, binding = 1) buffer CGDirection
 {
-    float3 p[];
+    double3 p[];
 };
 
 /*
- * Use uint storage so we can perform the same
- * float atomic-add CAS that you already use
- * for the gradient.
+ * AP_PARALLEL is physically float3[],
+ * but viewed as uint[] so we can perform
+ * 32-bit atomic CAS operations.
  */
-layout(std430, binding = 2) buffer HessianVectorUint
+layout(std430, binding = 2) coherent buffer HessianVectorUint
 {
-    uint ApUint[];
+    uint apParallelUint[];
 };
 
 layout(std430, binding = 3) buffer Edges
@@ -58,7 +68,7 @@ void atomicAddFloat(
 {
     int uintIndex = index * 3 + component;
 
-    uint oldBits = ApUint[uintIndex];
+    uint oldBits = apParallelUint[uintIndex];
 
     for (;;)
     {
@@ -68,13 +78,15 @@ void atomicAddFloat(
         uint newBits = floatBitsToUint(newValue);
 
         uint observedBits = atomicCompSwap(
-            ApUint[uintIndex],
+            apParallelUint[uintIndex],
             oldBits,
             newBits
         );
 
         if (observedBits == oldBits)
+        {
             return;
+        }
 
         oldBits = observedBits;
     }
@@ -83,11 +95,31 @@ void atomicAddFloat(
 
 void AccumulateHessianVector(
     int index,
-    vec3 value)
+    dvec3 value)
 {
-    atomicAddFloat(index, 0, value.x);
-    atomicAddFloat(index, 1, value.y);
-    atomicAddFloat(index, 2, value.z);
+    /*
+     * The Hessian calculation remains double.
+     *
+     * Only the final accumulation is converted
+     * to float, because AP_PARALLEL is float3.
+     */
+    atomicAddFloat(
+        index,
+        0,
+        float(value.x)
+    );
+
+    atomicAddFloat(
+        index,
+        1,
+        float(value.y)
+    );
+
+    atomicAddFloat(
+        index,
+        2,
+        float(value.z)
+    );
 }
 
 
@@ -96,7 +128,9 @@ void main()
     uint springIndex = gl_GlobalInvocationID.x;
 
     if (springIndex >= uint(numDistances))
+    {
         return;
+    }
 
     distanceconstraint spring =
         distanceConstraints[springIndex];
@@ -104,33 +138,32 @@ void main()
     int indexA = spring.indexA;
     int indexB = spring.indexB;
 
+
     // ------------------------------------------------------------
     // Current spring geometry
     // ------------------------------------------------------------
 
-    vec3 positionA =
-        fv3(positions[indexA]);
+    dvec3 positionA =
+        dv3(positions[indexA]);
 
-    vec3 positionB =
-        fv3(positions[indexB]);
+    dvec3 positionB =
+        dv3(positions[indexB]);
 
-    // This matches the gradient shader:
-    //
-    // delta = B - A
-    //
-    vec3 delta =
+    dvec3 delta =
         positionB - positionA;
 
-    float distanceSquared =
+    double distanceSquared =
         dot(delta, delta);
 
     if (distanceSquared < 1e-12)
+    {
         return;
+    }
 
-    float distance =
+    double distance =
         sqrt(distanceSquared);
 
-    vec3 n =
+    dvec3 n =
         delta / distance;
 
 
@@ -138,51 +171,40 @@ void main()
     // CG search direction
     // ------------------------------------------------------------
 
-    vec3 pA =
-        fv3(p[indexA]);
+    dvec3 pA =
+        dv3(p[indexA]);
 
-    vec3 pB =
-        fv3(p[indexB]);
+    dvec3 pB =
+        dv3(p[indexB]);
 
-    // Relative search direction.
-    //
-    // Because the spring depends only on
-    // xB - xA, this is the vector that
-    // the spring Hessian operates on.
-    //
-    vec3 pRelative =
+    dvec3 pRelative =
         pB - pA;
 
-    vec3 pNormal =
+    dvec3 pNormal =
         n * dot(n, pRelative);
 
-    vec3 pTangent =
+    dvec3 pTangent =
         pRelative - pNormal;
+
 
     // ------------------------------------------------------------
     // Spring Hessian
-    //
-    // H = k * dt^2 *
-    //
-    //     [ (1 - l0/l) I
-    //       + (l0/l) n n^T ]
     // ------------------------------------------------------------
 
-    float restLength =
-    spring.length;
+    double restLength =
+        double(spring.length);
 
-    float restOverCurrent =
+    double restOverCurrent =
         restLength / distance;
 
-    
-    // PSD temporarily
-    float tangentialScale =
+    double tangentialScale =
         max(0.0, 1.0 - restOverCurrent);
 
-    float normalScale = 1.0;
+    double normalScale = 1.0;
 
-    vec3 HRelative =
-        springStiffness *
+
+    dvec3 HRelative =
+        springStiffness * dt * dt *
         (
             tangentialScale * pTangent
             +
@@ -190,21 +212,21 @@ void main()
         );
 
 
+
     // ------------------------------------------------------------
-    // Scatter back to the two vertices
+    // Scatter to the two vertices.
     //
-    // A gets -HRelative
-    // B gets +HRelative
-    //
-    // This follows exactly the same orientation as
-    // the gradient shader.
+    // Calculation is double.
+    // Accumulation is float/CAS.
     // ------------------------------------------------------------
 
     AccumulateHessianVector(
         indexA,
-        -HRelative);
+        -HRelative
+    );
 
     AccumulateHessianVector(
         indexB,
-        HRelative);
+        HRelative
+    );
 }

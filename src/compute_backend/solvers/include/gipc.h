@@ -10,9 +10,9 @@ public:
     void Integrate(SimulationSettings& stepSettings) override;
 
 private:
-    //float3 gravity = float3(0, -9.81, 0);
-    double3 gravity = double3(float3(0, 0, 0));
-    double springStiffness = 20.0;
+    double3 gravity = double3(float3(0, -9.81, 0));
+    //double3 gravity = double3(float3(0, 0, 0));
+    double springStiffness = 100000.0;
 
 private:
 
@@ -28,6 +28,9 @@ private:
     std::string AP = "directionHessians";
 
     std::string DOUBLE1_BUFFER = "double1buffer";
+
+    std::string FLOAT3_PARALLEL = "float3Buffer";
+
 
     std::unique_ptr<ComputeDispatcher> dispatcher;
 
@@ -55,9 +58,17 @@ private:
 
     void inertaHessians(SimulationSettings& settings);
     void gravityHessians();
-    void springHessians();
+    void springHessians(SimulationSettings& settings);
 
     void finishIteration(SimulationSettings& stepSettings);
 
+
+    void applyParallelBuffer(const std::string& source, const std::string& target);
+    void resetParallelFloat3Buffer(const std::string& target);
+
+
+private:
     void CheckGlError(const char* caller);
+    void printDouble3Buffer(std::string b, int numElements, int stride);
+    void printFloat3Buffer(std::string b, int numElements, int stride);
 };

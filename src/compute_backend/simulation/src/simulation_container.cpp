@@ -25,14 +25,13 @@ SimulationContainer::~SimulationContainer(){
 
 }
 
+
 void SimulationContainer::NextFrame(SimulationSettings& stepSettings){
     frameNumber++;
 
     ActivateContext guard(this);
     
     solver->Integrate(stepSettings);
-
-    
 
 
 }

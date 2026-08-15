@@ -93,12 +93,10 @@ void main()
 
     dvec3 sumDx = dv3(sumDxs[index]);
 
-    double invDt2 = 1.0 / (dt * dt);
-
+    // instead, multiply forces by dt^2
     dvec3 inertalGradientDouble =
         (sumDx - v0 * dt)
-        * double(info.mass)
-        * invDt2;
+        * double(info.mass);
 
     double3 inertalGradient = dv3out(inertalGradientDouble);
 
