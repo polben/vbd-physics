@@ -35,92 +35,100 @@ uniform int numDistances;
 uniform double springStiffness;
 uniform double dt;
 
+
+// ------------------------------------------------------------
+// Buffers
+// ------------------------------------------------------------
+
 layout(std430, binding = 0) buffer Positions
 {
     double3 positions[];
 };
+
 
 layout(std430, binding = 1) buffer CGDirection
 {
     double3 p[];
 };
 
+
 /*
- * AP_PARALLEL is physically float3[],
- * but viewed as uint[] so we can perform
- * 32-bit atomic CAS operations.
+ * Per vertex lock.
+ *
+ * Used to emulate atomic double3 accumulation.
  */
-layout(std430, binding = 2) coherent buffer HessianVectorUint
+layout(std430, binding = 2) coherent buffer LockBuffer
 {
-    uint apParallelUint[];
+    uint locks[];
 };
 
-layout(std430, binding = 3) buffer Edges
+
+/*
+ * AP is physically double3[].
+ *
+ * The Hessian calculation and accumulation
+ * both remain double precision.
+ */
+layout(std430, binding = 3) coherent buffer HessianVector
+{
+    double3 AP[];
+};
+
+
+layout(std430, binding = 4) buffer Edges
 {
     distanceconstraint distanceConstraints[];
 };
 
 
-void atomicAddFloat(
-    int index,
-    int component,
-    float value)
+
+// ------------------------------------------------------------
+// Atomic double3 accumulation
+// ------------------------------------------------------------
+
+bool AtomicAddD3Helper(int index, dvec3 addValue)
 {
-    int uintIndex = index * 3 + component;
+    uint swapped = atomicCompSwap(locks[index],0u,1u);
+    
+    if(swapped != 0u){
+        return false;
+    }
 
-    uint oldBits = apParallelUint[uintIndex];
+    memoryBarrierBuffer();
 
-    for (;;)
-    {
-        float oldValue = uintBitsToFloat(oldBits);
-        float newValue = oldValue + value;
-
-        uint newBits = floatBitsToUint(newValue);
-
-        uint observedBits = atomicCompSwap(
-            apParallelUint[uintIndex],
-            oldBits,
-            newBits
+    dvec3 oldValue =
+        dvec3(
+            AP[index].x,
+            AP[index].y,
+            AP[index].z
         );
 
-        if (observedBits == oldBits)
-        {
-            return;
-        }
+    AP[index] = dv3out(oldValue + addValue);
 
-        oldBits = observedBits;
-    }
+    memoryBarrierBuffer();
+
+    atomicExchange(locks[index], 0u);
+
+    return true;
 }
 
 
-void AccumulateHessianVector(
+void AtomicAddD3(
     int index,
     dvec3 value)
 {
-    /*
-     * The Hessian calculation remains double.
-     *
-     * Only the final accumulation is converted
-     * to float, because AP_PARALLEL is float3.
-     */
-    atomicAddFloat(
-        index,
-        0,
-        float(value.x)
-    );
+    bool finished = false;
 
-    atomicAddFloat(
-        index,
-        1,
-        float(value.y)
-    );
-
-    atomicAddFloat(
-        index,
-        2,
-        float(value.z)
-    );
+    while(!finished)
+    {
+        finished =
+            AtomicAddD3Helper(
+                index,
+                value
+            );
+    }
 }
+
 
 
 void main()
@@ -217,15 +225,15 @@ void main()
     // Scatter to the two vertices.
     //
     // Calculation is double.
-    // Accumulation is float/CAS.
+    // Accumulation is double/lock.
     // ------------------------------------------------------------
 
-    AccumulateHessianVector(
+    AtomicAddD3(
         indexA,
         -HRelative
     );
 
-    AccumulateHessianVector(
+    AtomicAddD3(
         indexB,
         HRelative
     );

@@ -12,7 +12,7 @@ public:
 private:
     double3 gravity = double3(float3(0, -9.81, 0));
     //double3 gravity = double3(float3(0, 0, 0));
-    double springStiffness = 100000.0;
+    double springStiffness = 1000000.0;
 
 private:
 
@@ -29,10 +29,6 @@ private:
 
     std::string DOUBLE1_BUFFER = "double1buffer";
 
-    std::string FLOAT3_PARALLEL = "float3Buffer";
-
-
-    std::string DOUBLE3_CONCURRENT = "concurrentDouble3s"; // double3
     std::string LOCK_BUFFER = "locks"; // uint
 
 
@@ -76,5 +72,4 @@ private:
     void printDouble3Buffer(std::string b, int numElements, int stride);
     void printFloat3Buffer(std::string b, int numElements, int stride);
 
-    void testParallelDouble3();
 };

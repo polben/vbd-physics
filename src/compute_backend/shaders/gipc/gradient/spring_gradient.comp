@@ -51,103 +51,116 @@ dvec3 dv3(double3 value)
     return dvec3(value.x, value.y, value.z);
 }
 
+double3 dv3out(dvec3 value)
+{
+    double3 result;
+
+    result.x = value.x;
+    result.y = value.y;
+    result.z = value.z;
+
+    return result;
+}
+
+
 uniform int numDistances;
 uniform double springStiffness;
 uniform double dt;
+
+
+// ------------------------------------------------------------
+// Buffers
+// ------------------------------------------------------------
 
 layout(std430, binding = 0) buffer PositionBuffer
 {
     double3 currentPositions[];
 };
 
+
 layout(std430, binding = 1) buffer InfoBuffer
 {
     particleinfo particleInfos[];
 };
 
+
 /*
- * Physically float3[], viewed as uint[] so that
- * the existing 32-bit floating-point CAS can
- * perform the concurrent accumulation.
+ * Per particle lock.
+ *
+ * Used to emulate atomic double3 accumulation.
  */
-layout(std430, binding = 2) coherent buffer GradientParallel
+layout(std430, binding = 2) coherent buffer LockBuffer
 {
-    uint gradientParallelUint[];
+    uint locks[];
 };
 
-layout(std430, binding = 3) buffer EdgeBuffer
+
+/*
+ * Double precision gradient accumulation.
+ *
+ * Calculation and accumulation are both double.
+ */
+layout(std430, binding = 3) coherent buffer GradientBuffer
+{
+    double3 gradients[];
+};
+
+
+layout(std430, binding = 4) buffer EdgeBuffer
 {
     distanceconstraint distanceConstraints[];
 };
 
 
-void atomicAddFloat(
-    int index,
-    int component,
-    float value)
+
+// ------------------------------------------------------------
+// Atomic double3 accumulation
+// ------------------------------------------------------------
+
+
+bool AtomicAddD3Helper(int index, dvec3 addValue)
 {
-    int uintIndex =
-        index * 3 + component;
+    uint swapped = atomicCompSwap(locks[index],0u,1u);
+    
+    if(swapped != 0u){
+        return false;
+    }
 
-    uint oldBits =
-        gradientParallelUint[uintIndex];
+    memoryBarrierBuffer();
 
-    for (;;)
+    dvec3 oldValue =
+        dvec3(
+            gradients[index].x,
+            gradients[index].y,
+            gradients[index].z
+        );
+
+    gradients[index] = dv3out(oldValue + addValue);
+
+    memoryBarrierBuffer();
+
+    atomicExchange(locks[index], 0u);
+
+    return true;
+}
+
+
+void AtomicAddD3(
+    int index,
+    dvec3 value)
+{
+    bool finished = false;
+
+    while(!finished)
     {
-        float oldValue =
-            uintBitsToFloat(oldBits);
-
-        float newValue =
-            oldValue + value;
-
-        uint newBits =
-            floatBitsToUint(newValue);
-
-        uint observedBits =
-            atomicCompSwap(
-                gradientParallelUint[uintIndex],
-                oldBits,
-                newBits
+        finished =
+            AtomicAddD3Helper(
+                index,
+                value
             );
-
-        if (observedBits == oldBits)
-        {
-            return;
-        }
-
-        oldBits = observedBits;
     }
 }
 
-
-void AccumulateForce(
-    int index,
-    dvec3 force)
-{
-    /*
-     * The force was calculated in double.
-     *
-     * Only the final concurrent accumulation
-     * is performed in float.
-     */
-    atomicAddFloat(
-        index,
-        0,
-        float(force.x)
-    );
-
-    atomicAddFloat(
-        index,
-        1,
-        float(force.y)
-    );
-
-    atomicAddFloat(
-        index,
-        2,
-        float(force.z)
-    );
-}
 
 
 void main()
@@ -242,15 +255,15 @@ void main()
     // Concurrent accumulation.
     //
     // Calculation is double.
-    // Accumulation is float/CAS.
+    // Accumulation is double/lock.
     // ------------------------------------------------------------
 
-    AccumulateForce(
+    AtomicAddD3(
         indexA,
         gradientA
     );
 
-    AccumulateForce(
+    AtomicAddD3(
         indexB,
         gradientB
     );

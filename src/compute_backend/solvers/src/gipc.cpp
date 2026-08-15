@@ -22,12 +22,10 @@ GIPC::GIPC(OpenglContext* solverContext) : SolverBase(solverContext){
     bufferManager->addBuffer(P);
     bufferManager->addBuffer(DX);
     bufferManager->addBuffer(AP);
-    bufferManager->addBuffer(FLOAT3_PARALLEL);
 
     bufferManager->addBuffer(MASS);
     bufferManager->addBuffer(DOUBLE1_BUFFER);
 
-    bufferManager->addBuffer(DOUBLE3_CONCURRENT);
     bufferManager->addBuffer(LOCK_BUFFER);
 
 
@@ -41,9 +39,6 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
     auto start = std::chrono::system_clock::now();
 
     matchNewestSizes();
-
-    testParallelDouble3();
-    return;
 
     DispatchConfig initConfig(NumVertices());
     initConfig.Buffer(POSITION);
@@ -60,7 +55,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
 
     int maxIterations = 50;
     int i = 0;
-    double convergenceEpsilon = 0.01;
+    double convergenceEpsilon = 0.0001;
 
 
     int totalCgIterations = 0;
@@ -232,41 +227,32 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
     }
 }
 
-void GIPC::springHessians(SimulationSettings& settings)
+void GIPC::springHessians(
+    SimulationSettings& settings)
 {
-    resetParallelFloat3Buffer(FLOAT3_PARALLEL);
+    DispatchConfig lockConfig(NumVertices());
+    lockConfig.Buffer(LOCK_BUFFER);
+    lockConfig.Uniform("numElements", NumVertices());
+    dispatcher->Dispatch("lock_reset.comp", lockConfig);
+
 
     DispatchConfig springHessianConfig(NumDistances());
 
+
     springHessianConfig.Buffer(X);
     springHessianConfig.Buffer(P);
-    springHessianConfig.Buffer(FLOAT3_PARALLEL);
+    springHessianConfig.Buffer(LOCK_BUFFER);
+    springHessianConfig.Buffer(AP);
     springHessianConfig.Buffer(DISTANCE);
 
-    springHessianConfig.Uniform(
-        "numDistances",
-        NumDistances()
-    );
 
-    springHessianConfig.Uniform(
-        "springStiffness",
-        springStiffness
-    );
 
-    springHessianConfig.Uniform(
-        "dt",
-        settings.deltaTime
-    );
+    springHessianConfig.Uniform("numDistances",NumDistances());
+    springHessianConfig.Uniform("springStiffness",springStiffness);
+    springHessianConfig.Uniform("dt",settings.deltaTime);
 
-    dispatcher->Dispatch(
-        "spring_hessians.comp",
-        springHessianConfig
-    );
 
-    
-
-    applyParallelBuffer(FLOAT3_PARALLEL, AP);
-    
+    dispatcher->Dispatch("spring_hessians.comp", springHessianConfig);
 }
 
 void GIPC::inertaHessians(SimulationSettings& settings){
@@ -302,9 +288,6 @@ void GIPC::matchNewestSizes(){
         bufferManager->AppendData(MASS, std::vector<double>(numPositions - numGradients));
         bufferManager->AppendData(DOUBLE1_BUFFER, std::vector<double>(numPositions - numGradients));
 
-        bufferManager->AppendData(FLOAT3_PARALLEL, std::vector<float3>(numPositions - numGradients));
-
-        bufferManager->AppendData(DOUBLE3_CONCURRENT, std::vector<double3>(numPositions - numGradients));
         bufferManager->AppendData(LOCK_BUFFER, std::vector<unsigned int>(numPositions - numGradients));
 
     }
@@ -337,53 +320,31 @@ void GIPC::gravityGradient(SimulationSettings& stepSettings){
 
 }
 
-void GIPC::springGradient(SimulationSettings& stepSettings)
+void GIPC::springGradient(
+    SimulationSettings& stepSettings)
 {
-    resetParallelFloat3Buffer(FLOAT3_PARALLEL);
-    // printFloat3Buffer(FLOAT3_PARALLEL, 5, 2);
-    
-    DispatchConfig springGradientConfig(NumDistances());
+    DispatchConfig lockConfig(NumVertices());
+    lockConfig.Buffer(LOCK_BUFFER);
+    lockConfig.Uniform("numElements", NumVertices());
+    dispatcher->Dispatch("lock_reset.comp", lockConfig);
 
-    springGradientConfig.Buffer(X);
-    springGradientConfig.Buffer(INFO);
-    springGradientConfig.Buffer(FLOAT3_PARALLEL);
-    springGradientConfig.Buffer(DISTANCE);
 
-    springGradientConfig.Uniform(
-        "numDistances",
+    DispatchConfig springGradientConfig(
         NumDistances()
     );
 
-    springGradientConfig.Uniform(
-        "springStiffness",
-        springStiffness
-    );
+    springGradientConfig.Buffer(X);
+    springGradientConfig.Buffer(INFO);
+    springGradientConfig.Buffer(LOCK_BUFFER);
+    springGradientConfig.Buffer(GRADIENT);
+    springGradientConfig.Buffer(DISTANCE);
 
-    springGradientConfig.Uniform(
-        "dt",
-        stepSettings.deltaTime
-    );
-
-    dispatcher->Dispatch(
-        "spring_gradient.comp",
-        springGradientConfig
-    );
-
-    /*std::vector<float3> dummyFloat3(NumVertices());
-    for(int i = 0; i < dummyFloat3.size(); i++){
-        dummyFloat3[i] = float3(1);
-    }
-    bufferManager->setData(FLOAT3_PARALLEL, dummyFloat3);*/
-
-    //printFloat3Buffer(FLOAT3_PARALLEL, 5, 2);
-    //printDouble3Buffer(GRADIENT, 5, 2);
+    springGradientConfig.Uniform("numDistances", NumDistances());
+    springGradientConfig.Uniform("springStiffness", springStiffness);
+    springGradientConfig.Uniform("dt", stepSettings.deltaTime);
 
 
-    applyParallelBuffer(FLOAT3_PARALLEL, GRADIENT);
-    // printDouble3Buffer(GRADIENT, 5, 2);
-
-    // appears to correctly accumulate into gradient
-    
+    dispatcher->Dispatch("spring_gradient.comp", springGradientConfig);
 }
 
 void GIPC::barrierGradient(SimulationSettings& stepSettings){
@@ -456,40 +417,4 @@ void GIPC::printFloat3Buffer(std::string b, int numElements, int stride) {
     }
 
     std::cout << "\n";
-}
-
-
-void GIPC::testParallelDouble3(){
-    // doubles and locks are 0
-    std::vector<unsigned int> locks(NumVertices());
-    for(int i = 0; i < locks.size(); i++) {locks[i] = 0u;}
-    Parallel::SetValue(DOUBLE3_CONCURRENT, double3(), NumVertices(), dispatcher);
-
-    std::cout << "NUM ELEMENTS:" << NumVertices() << std::endl;
-
-
-    DispatchConfig testConfig(NumVertices());
-    testConfig.Buffer(LOCK_BUFFER);
-    testConfig.Buffer(DOUBLE3_CONCURRENT);
-
-    testConfig.Uniform("numElements", NumVertices());
-
-    
-    double elapsed;
-    dispatcher->Dispatch("parallel_double3_test.comp", testConfig, &elapsed);
-
-    std::cout << "took: " << elapsed << " seconds" << std::endl;
-
-
-    std::vector<double3> result;
-    bufferManager->getData(DOUBLE3_CONCURRENT, result);
-
-    std::cout << DOUBLE3_CONCURRENT << ": ";
-    for(int i = 0; i < result.size(); i++){
-        std::cout << "[" << result[i].x << ", " << result[i].y << ", " << result[i].z << "] ";
-    }
-
-    std::cout << std::endl;
-
-    return;
 }
