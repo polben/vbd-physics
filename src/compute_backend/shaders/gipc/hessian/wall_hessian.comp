@@ -1,0 +1,178 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+
+struct double3
+{
+    double x;
+    double y;
+    double z;
+};
+
+uniform int numElements;
+
+uniform double barrierEpsilon;
+uniform double barrierStiffness;
+
+uniform dvec3 wallMin;
+uniform dvec3 wallMax;
+
+uniform double dt;
+
+layout(std430, binding = 0) buffer PositionBuffer
+{
+    double3 positions[];
+};
+
+
+layout(std430, binding = 1) buffer CGDirectionBuffer
+{
+    double3 p[];
+};
+
+
+layout(std430, binding = 2) buffer HessianVectorBuffer
+{
+    double3 ap[];
+};
+
+
+
+
+dvec3 dv3(double3 value)
+{
+    return dvec3(value.x, value.y, value.z);
+}
+
+double3 dv3out(dvec3 value)
+{
+    double3 result;
+    result.x = value.x;
+    result.y = value.y;
+    result.z = value.z;
+    return result;
+}
+
+
+struct ClosestPoint
+{
+    dvec3 point;
+    double distance;
+};
+
+ClosestPoint closestPointOnBounds(dvec3 x, dvec3 bmin, dvec3 bmax)
+{
+    ClosestPoint r;
+
+    double d = x.x - bmin.x;
+    r.point = dvec3(bmin.x, x.y, x.z);
+
+    double t = bmax.x - x.x;
+    if (t < d)
+    {
+        d = t;
+        r.point = dvec3(bmax.x, x.y, x.z);
+    }
+
+    t = x.y - bmin.y;
+    if (t < d)
+    {
+        d = t;
+        r.point = dvec3(x.x, bmin.y, x.z);
+    }
+
+    t = bmax.y - x.y;
+    if (t < d)
+    {
+        d = t;
+        r.point = dvec3(x.x, bmax.y, x.z);
+    }
+
+    t = x.z - bmin.z;
+    if (t < d)
+    {
+        d = t;
+        r.point = dvec3(x.x, x.y, bmin.z);
+    }
+
+    t = bmax.z - x.z;
+    if (t < d)
+    {
+        d = t;
+        r.point = dvec3(x.x, x.y, bmax.z);
+    }
+
+    r.distance = d;
+
+    return r;
+}
+
+
+double dlog(double x)
+{
+    return double(log(float(x)));
+}
+
+
+double barrierHessian(double d)
+{
+    if (d >= barrierEpsilon)
+        return 0.0;
+
+    double e = barrierEpsilon - d;
+
+    return
+        -2.0 * dlog(d / barrierEpsilon)
+        + 4.0 * e / d
+        + (e * e) / (d * d);
+}
+
+
+void main()
+{
+    int index = int(gl_GlobalInvocationID.x);
+
+
+    if (index >= numElements)
+        return;
+
+    double dt2 = dt * dt;
+    dvec3 oldAp = dv3(ap[index]);
+    dvec3 barrierAp = dvec3(0);
+    dvec3 currentDir = dv3(p[index]);
+
+
+    dvec3 position =
+        dv3(positions[index]);
+
+
+    ClosestPoint closest =
+        closestPointOnBounds(
+            position,
+            wallMin,
+            wallMax
+        );
+
+
+    double distance =
+        closest.distance;
+
+
+    if (distance < barrierEpsilon)
+    {
+        dvec3 direction =
+            (position - closest.point) / distance;
+
+        double h =
+            barrierHessian(distance);
+
+        barrierAp =
+            h *
+            direction *
+            dot(direction, currentDir);
+    }
+
+
+    ap[index] = dv3out(oldAp + barrierAp * dt * dt * barrierStiffness);
+}

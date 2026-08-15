@@ -53,7 +53,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
 
     dispatcher->Dispatch("init_gipc.comp", initConfig);
 
-    int maxIterations = 200;
+    int maxIterations = 50;
     int i = 0;
     double convergenceEpsilon = 0.001;
 
@@ -73,6 +73,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
 
         springGradient(stepSettings);
 
+        wallBarrierGradient(stepSettings);
 
         // gradient calculated
         double maxGradient = Parallel::MaxLength(GRADIENT, DOUBLE1_BUFFER, NumVertices(), dispatcher);
@@ -156,7 +157,7 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         return;
     }
 
-    int maxConjugateGradientiterations = 200;
+    int maxConjugateGradientiterations = 50;
     int i = 0;
 
 
@@ -172,6 +173,7 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         
         springHessians(stepSettings);
 
+        wallBarrierHessians(stepSettings);
 
 
         double pAp = Parallel::Dot(P, AP, DOUBLE1_BUFFER, NumVertices(), dispatcher);
@@ -227,71 +229,7 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
     }
 }
 
-void GIPC::springHessians(
-    SimulationSettings& settings)
-{
-    DispatchConfig lockConfig(NumVertices());
-    lockConfig.Buffer(LOCK_BUFFER);
-    lockConfig.Uniform("numElements", NumVertices());
-    dispatcher->Dispatch("lock_reset.comp", lockConfig);
-
-
-    DispatchConfig springHessianConfig(NumDistances());
-
-
-    springHessianConfig.Buffer(X);
-    springHessianConfig.Buffer(P);
-    springHessianConfig.Buffer(LOCK_BUFFER);
-    springHessianConfig.Buffer(AP);
-    springHessianConfig.Buffer(DISTANCE);
-
-
-
-    springHessianConfig.Uniform("numDistances",NumDistances());
-    springHessianConfig.Uniform("springStiffness",springStiffness);
-    springHessianConfig.Uniform("dt",settings.deltaTime);
-
-
-    dispatcher->Dispatch("spring_hessians.comp", springHessianConfig);
-}
-
-void GIPC::inertaHessians(SimulationSettings& settings){
-    DispatchConfig inertraHessianConfig(NumVertices());
-    inertraHessianConfig.Buffer(MASS);
-    inertraHessianConfig.Buffer(P);
-    inertraHessianConfig.Buffer(AP);
-
-    inertraHessianConfig.Uniform(NUM_VERTICES, NumVertices());
-
-    dispatcher->Dispatch("inerta_hessians.comp", inertraHessianConfig);
-}
-
-void GIPC::gravityHessians(){
-    // gravity's first derivative is zero. gravityForce m*g = delta(x*m*g)
-}
-
-
-void GIPC::matchNewestSizes(){
-    int numPositions = NumVertices();
-    int numGradients = bufferManager->NumElements(GRADIENT);
-
-    if(numPositions > numGradients){
-        bufferManager->AppendData(GRADIENT, std::vector<double3>(numPositions - numGradients));
-        bufferManager->AppendData(X, std::vector<double3>(numPositions - numGradients));
-        bufferManager->AppendData(SUM_DX, std::vector<double3>(numPositions - numGradients));
-
-        bufferManager->AppendData(R, std::vector<double3>(numPositions - numGradients));
-        bufferManager->AppendData(P, std::vector<double3>(numPositions - numGradients));
-        bufferManager->AppendData(AP, std::vector<double3>(numPositions - numGradients));
-        bufferManager->AppendData(DX, std::vector<double3>(numPositions - numGradients));
-
-        bufferManager->AppendData(MASS, std::vector<double>(numPositions - numGradients));
-        bufferManager->AppendData(DOUBLE1_BUFFER, std::vector<double>(numPositions - numGradients));
-
-        bufferManager->AppendData(LOCK_BUFFER, std::vector<unsigned int>(numPositions - numGradients));
-
-    }
-}
+/// Gradients
 
 void GIPC::inertalGradient(SimulationSettings& stepSettings){
     DispatchConfig inertalConfig(NumVertices());
@@ -347,14 +285,107 @@ void GIPC::springGradient(
     dispatcher->Dispatch("spring_gradient.comp", springGradientConfig);
 }
 
-void GIPC::barrierGradient(SimulationSettings& stepSettings){
+void GIPC::wallBarrierGradient(SimulationSettings& stepSettings){
+    DispatchConfig wallBarrierConfig(NumVertices());
+    wallBarrierConfig.Buffer(X);
+    wallBarrierConfig.Buffer(GRADIENT);
+    
+    wallBarrierConfig.Uniform("numElements", NumVertices());
+    wallBarrierConfig.Uniform("barrierEpsilon", barrierEpsilon);
+    wallBarrierConfig.Uniform("wallMin", double3(stepSettings.bounds.min));
+    wallBarrierConfig.Uniform("wallMax", double3(stepSettings.bounds.max));
+    wallBarrierConfig.Uniform("dt", stepSettings.deltaTime);
+    wallBarrierConfig.Uniform("barrierStiffness", barrierStiffness);
+
+    dispatcher->Dispatch("wall_gradient.comp", wallBarrierConfig);
 
 }
 
-void GIPC::finishIteration(SimulationSettings& stepSettings){
+/// Hessians
 
+void GIPC::inertaHessians(SimulationSettings& settings){
+    DispatchConfig inertraHessianConfig(NumVertices());
+    inertraHessianConfig.Buffer(MASS);
+    inertraHessianConfig.Buffer(P);
+    inertraHessianConfig.Buffer(AP);
+
+    inertraHessianConfig.Uniform(NUM_VERTICES, NumVertices());
+
+    dispatcher->Dispatch("inerta_hessians.comp", inertraHessianConfig);
 }
 
+void GIPC::gravityHessians(){
+    // gravity's first derivative is zero. gravityForce m*g = delta(x*m*g)
+}
+
+void GIPC::springHessians(
+    SimulationSettings& settings)
+{
+    DispatchConfig lockConfig(NumVertices());
+    lockConfig.Buffer(LOCK_BUFFER);
+    lockConfig.Uniform("numElements", NumVertices());
+    dispatcher->Dispatch("lock_reset.comp", lockConfig);
+
+
+    DispatchConfig springHessianConfig(NumDistances());
+
+
+    springHessianConfig.Buffer(X);
+    springHessianConfig.Buffer(P);
+    springHessianConfig.Buffer(LOCK_BUFFER);
+    springHessianConfig.Buffer(AP);
+    springHessianConfig.Buffer(DISTANCE);
+
+
+
+    springHessianConfig.Uniform("numDistances",NumDistances());
+    springHessianConfig.Uniform("springStiffness",springStiffness);
+    springHessianConfig.Uniform("dt",settings.deltaTime);
+
+
+    dispatcher->Dispatch("spring_hessians.comp", springHessianConfig);
+}
+
+void GIPC::wallBarrierHessians(SimulationSettings& stepSettings){
+    DispatchConfig wallBarrierConfig(NumVertices());
+
+    wallBarrierConfig.Buffer(X);
+    wallBarrierConfig.Buffer(P);
+    wallBarrierConfig.Buffer(AP);
+
+    wallBarrierConfig.Uniform("numElements", NumVertices());
+    wallBarrierConfig.Uniform("barrierEpsilon", barrierEpsilon);
+    wallBarrierConfig.Uniform("wallMin",double3(stepSettings.bounds.min));
+    wallBarrierConfig.Uniform("wallMax",double3(stepSettings.bounds.max));
+    wallBarrierConfig.Uniform("dt", stepSettings.deltaTime);
+    wallBarrierConfig.Uniform("barrierStiffness", barrierStiffness);
+
+    dispatcher->Dispatch("wall_hessian.comp", wallBarrierConfig);
+}
+
+/// Buffers and utils
+
+void GIPC::matchNewestSizes(){
+    int numPositions = NumVertices();
+    int numGradients = bufferManager->NumElements(GRADIENT);
+
+    if(numPositions > numGradients){
+        bufferManager->AppendData(GRADIENT, std::vector<double3>(numPositions - numGradients));
+        bufferManager->AppendData(X, std::vector<double3>(numPositions - numGradients));
+        bufferManager->AppendData(SUM_DX, std::vector<double3>(numPositions - numGradients));
+
+        bufferManager->AppendData(R, std::vector<double3>(numPositions - numGradients));
+        bufferManager->AppendData(P, std::vector<double3>(numPositions - numGradients));
+        bufferManager->AppendData(AP, std::vector<double3>(numPositions - numGradients));
+        bufferManager->AppendData(DX, std::vector<double3>(numPositions - numGradients));
+
+        bufferManager->AppendData(MASS, std::vector<double>(numPositions - numGradients));
+        bufferManager->AppendData(DOUBLE1_BUFFER, std::vector<double>(numPositions - numGradients));
+
+        bufferManager->AppendData(LOCK_BUFFER, std::vector<unsigned int>(numPositions - numGradients));
+
+    }
+}
 
 void GIPC::CheckGlError(const char* caller)
 {
