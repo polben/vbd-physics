@@ -17,15 +17,21 @@ dvec3 dv3(double3 value)
 double3 dv3out(dvec3 value)
 {
     double3 result;
+
     result.x = value.x;
     result.y = value.y;
     result.z = value.z;
+
     return result;
 }
 
 uniform int numVertices;
+
 uniform dvec3 minBounds;
 uniform dvec3 maxBounds;
+
+uniform double accdVertexScale;
+uniform double safetyFactor;
 
 layout(std430, binding = 0) buffer X
 {
@@ -42,106 +48,193 @@ layout(std430, binding = 2) buffer VertexTimeOfImpact
     double tois[];
 };
 
-double segmentAabbTOI(
+
+// ------------------------------------------------------------
+// Distance from a point inside the box to the closest wall.
+// ------------------------------------------------------------
+
+double PointWallDistance(
+    dvec3 p,
+    dvec3 bmin,
+    dvec3 bmax
+)
+{
+    double dxMin = p.x - bmin.x;
+    double dxMax = bmax.x - p.x;
+
+    double dyMin = p.y - bmin.y;
+    double dyMax = bmax.y - p.y;
+
+    double dzMin = p.z - bmin.z;
+    double dzMax = bmax.z - p.z;
+
+    return min(
+        min(dxMin, dxMax),
+        min(
+            min(dyMin, dyMax),
+            min(dzMin, dzMax)
+        )
+    );
+}
+
+
+// ------------------------------------------------------------
+// ACCD-style vertex-wall TOI.
+//
+// accdVertexScale:
+//
+//     fraction of the CURRENT clearance that we consume.
+//
+// For example:
+//
+//     distance = 1.0
+//     accdVertexScale = 0.8
+//
+//     target distance = 0.2
+//
+// The target is recomputed after every advancement.
+// ------------------------------------------------------------
+
+double VertexBoundariesTOI(
     dvec3 p0,
     dvec3 p1,
     dvec3 bmin,
     dvec3 bmax
 )
 {
-    dvec3 d = p1 - p0;
+    dvec3 velocity =
+        p1 - p0;
 
-    double tEnter = 0.0;
-    double tExit  = 1.0;
+    double velocityBound =
+        length(velocity);
 
-    // X slab
-    if (abs(d.x) < 1e-12)
+    // --------------------------------------------------------
+    // No motion.
+    // --------------------------------------------------------
+
+    if (velocityBound <= 1e-30)
     {
-        if (p0.x < bmin.x || p0.x > bmax.x)
-            return 1.0; // segment cannot intersect AABB
+        return 1.0;
     }
-    else
+
+    double scale =
+        clamp(
+            accdVertexScale,
+            0.01,
+            0.99
+        );
+
+    double safety =
+        clamp(
+            safetyFactor,
+            0.01,
+            0.99
+        );
+
+    double t = 0.0;
+
+    int maxIters = 100;
+
+    // --------------------------------------------------------
+    // Conservative advancement.
+    // --------------------------------------------------------
+
+    for (int iter = 0;
+         iter < maxIters;
+         ++iter)
     {
-        double t1 = (bmin.x - p0.x) / d.x;
-        double t2 = (bmax.x - p0.x) / d.x;
-
-        tEnter = max(tEnter, min(t1, t2));
-        tExit  = min(tExit,  max(t1, t2));
-
-        if (tEnter > tExit)
+        if (t >= 1.0)
+        {
             return 1.0;
+        }
+
+        dvec3 p =
+            p0 + t * velocity;
+
+        double distance =
+            PointWallDistance(
+                p,
+                bmin,
+                bmax
+            );
+
+        // ----------------------------------------------------
+        // Current configuration is already geometrically
+        // touching/crossing the wall.
+        // ----------------------------------------------------
+
+        if (distance <= 0.0)
+        {
+            return t;
+        }
+
+        // ----------------------------------------------------
+        // Consume a fraction of the CURRENT clearance.
+        //
+        // If scale = 0.8:
+        //
+        //     target = 0.2 * distance
+        //
+        // We therefore advance by approximately
+        //
+        //     0.8 * distance / velocityBound
+        // ----------------------------------------------------
+
+        double dt =
+            scale *
+            distance /
+            velocityBound;
+
+        dt *= safety;
+
+        if (dt <= 1e-15)
+        {
+            return t;
+        }
+
+        // Do not step beyond the end of the Newton step.
+        dt = min(dt, 1.0 - t);
+
+        t += dt;
     }
 
-    // Y slab
-    if (abs(d.y) < 1e-12)
-    {
-        if (p0.y < bmin.y || p0.y > bmax.y)
-            return 1.0;
-    }
-    else
-    {
-        double t1 = (bmin.y - p0.y) / d.y;
-        double t2 = (bmax.y - p0.y) / d.y;
+    // --------------------------------------------------------
+    // Failed to converge.
+    // --------------------------------------------------------
 
-        tEnter = max(tEnter, min(t1, t2));
-        tExit  = min(tExit,  max(t1, t2));
-
-        if (tEnter > tExit)
-            return 1.0;
-    }
-
-    // Z slab
-    if (abs(d.z) < 1e-12)
-    {
-        if (p0.z < bmin.z || p0.z > bmax.z)
-            return 1.0;
-    }
-    else
-    {
-        double t1 = (bmin.z - p0.z) / d.z;
-        double t2 = (bmax.z - p0.z) / d.z;
-
-        tEnter = max(tEnter, min(t1, t2));
-        tExit  = min(tExit,  max(t1, t2));
-
-        if (tEnter > tExit)
-            return 1.0;
-    }
-
-    // Determine whether p0 starts inside the AABB.
-    bool inside =
-        p0.x >= bmin.x && p0.x <= bmax.x &&
-        p0.y >= bmin.y && p0.y <= bmax.y &&
-        p0.z >= bmin.z && p0.z <= bmax.z;
-
-    if (inside)
-        return clamp(tExit, 0.0, 1.0);
-
-    return clamp(tEnter, 0.0, 1.0);
+    return -1.0;
 }
+
 
 void main()
 {
-    int index = int(gl_GlobalInvocationID.x);
+    int index =
+        int(gl_GlobalInvocationID.x);
 
-    if (index >= numVertices){
+    if (index >= numVertices)
+    {
         return;
     }
 
     // Absolute world-space start position.
-    dvec3 p0 = dv3(xs[index]);
+    dvec3 oldVertex =
+        dv3(xs[index]);
 
-    // dxs[index] is the displacement produced by Newton.
-    dvec3 p1 = p0 + dv3(dxs[index]);
+    // Newton proposal.
+    dvec3 newVertex =
+        oldVertex + dv3(dxs[index]);
 
-    
-    double toi = segmentAabbTOI(
-        p0,
-        p1,
-        minBounds,
-        maxBounds
-    );
+    double toi =
+        VertexBoundariesTOI(
+            oldVertex,
+            newVertex,
+            minBounds,
+            maxBounds
+        );
 
-    tois[index] = toi;
-    
+    double oldToi =
+        tois[index];
+
+    tois[index] =
+        min(oldToi, toi);
 }

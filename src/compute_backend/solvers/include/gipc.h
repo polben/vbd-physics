@@ -15,7 +15,12 @@ private:
 
     double springStiffness = 10000.0;
     double barrierStiffness = 10000.0;
+
     double barrierEpsilon = 0.1;
+    
+    double accdVertexScale = 0.8;
+
+    double accdSafety = 0.9;
 
 private:
 
@@ -31,7 +36,8 @@ private:
     std::string AP = "directionHessians";
 
     std::string DOUBLE1_BUFFER = "double1buffer";
-    std::string TOI_BUFFER = "tois";
+
+    std::string MIN_FEASABLE_STEP_SIZE = "vertexTois";
 
     std::string LOCK_BUFFER = "locks"; // uint
 
@@ -71,7 +77,7 @@ private:
     void applyParallelBuffer(const std::string& source, const std::string& target);
     void resetParallelFloat3Buffer(const std::string& target);
 
-    double calculateMinTOI(SimulationSettings& stepSettings);
+    void calculateMinTOI(SimulationSettings& stepSettings, bool* success, double* feasableStepSize);
 
 private:
     void CheckGlError(const char* caller);

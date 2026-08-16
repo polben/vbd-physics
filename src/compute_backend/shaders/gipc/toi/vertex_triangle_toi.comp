@@ -32,6 +32,8 @@ double3 dv3out(dvec3 value)
 
 uniform int numVertices;
 uniform int numTriangles;
+uniform double accdVertexScale;
+uniform double safetyFactor;
 
 layout(std430, binding = 0) buffer X
 {
@@ -53,14 +55,431 @@ layout(std430, binding = 3) buffer Triangles
     triangle triangles[];
 };
 
+double PointSegmentDistance(
+    dvec3 p,
+    dvec3 a,
+    dvec3 b
+)
+{
+    dvec3 ab = b - a;
+    double ab2 = dot(ab, ab);
+
+    // Degenerate segment.
+    if (ab2 <= 1e-30)
+    {
+        return length(p - a);
+    }
+
+    double t = dot(p - a, ab);
+    t /= ab2;
+
+    t = clamp(t, 0.0, 1.0);
+
+    dvec3 q = a + t * ab;
+
+    return length(p - q);
+}
+
+
+double PointTriangleDistance(
+    dvec3 p,
+    dvec3 a,
+    dvec3 b,
+    dvec3 c
+)
+{
+    dvec3 ab = b - a;
+    dvec3 ac = c - a;
+    dvec3 ap = p - a;
+
+    double d1 = dot(ab, ap);
+    double d2 = dot(ac, ap);
+
+    // ------------------------------------------------------------
+    // Check whether the triangle is degenerate.
+    // ------------------------------------------------------------
+
+    dvec3 n = cross(ab, ac);
+    double n2 = dot(n, n);
+
+    if (n2 <= 1e-30)
+    {
+        // Degenerate triangle: closest point is on one of
+        // the three segments.
+        double dab = PointSegmentDistance(p, a, b);
+        double dbc = PointSegmentDistance(p, b, c);
+        double dca = PointSegmentDistance(p, c, a);
+
+        return min(dab, min(dbc, dca));
+    }
+
+    // ------------------------------------------------------------
+    // Vertex region A
+    // ------------------------------------------------------------
+
+    if (d1 <= 0.0 && d2 <= 0.0)
+    {
+        return length(p - a);
+    }
+
+    // ------------------------------------------------------------
+    // Vertex/edge region B
+    // ------------------------------------------------------------
+
+    dvec3 bp = p - b;
+
+    double d3 = dot(ab, bp);
+    double d4 = dot(ac, bp);
+
+    if (d3 >= 0.0 && d4 <= d3)
+    {
+        return length(p - b);
+    }
+
+    // ------------------------------------------------------------
+    // Edge AB
+    // ------------------------------------------------------------
+
+    double vc = d1 * d4 - d3 * d2;
+
+    if (vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0)
+    {
+        double v = d1 / (d1 - d3);
+
+        dvec3 q = a + v * ab;
+
+        return length(p - q);
+    }
+
+    // ------------------------------------------------------------
+    // Vertex region C
+    // ------------------------------------------------------------
+
+    dvec3 cp = p - c;
+
+    double d5 = dot(ab, cp);
+    double d6 = dot(ac, cp);
+
+    if (d6 >= 0.0 && d5 <= d6)
+    {
+        return length(p - c);
+    }
+
+    // ------------------------------------------------------------
+    // Edge AC
+    // ------------------------------------------------------------
+
+    double vb = d5 * d2 - d1 * d6;
+
+    if (vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0)
+    {
+        double w = d2 / (d2 - d6);
+
+        dvec3 q = a + w * ac;
+
+        return length(p - q);
+    }
+
+    // ------------------------------------------------------------
+    // Edge BC
+    // ------------------------------------------------------------
+
+    double va = d3 * d6 - d5 * d4;
+
+    if (va <= 0.0 && (d4 - d3) >= 0.0 && (d5 - d6) >= 0.0)
+    {
+        double w = (d4 - d3) /
+                   ((d4 - d3) + (d5 - d6));
+
+        dvec3 q = b + w * (c - b);
+
+        return length(p - q);
+    }
+
+    // ------------------------------------------------------------
+    // Interior of triangle
+    // ------------------------------------------------------------
+
+    double denom = 1.0 / (va + vb + vc);
+
+    double v = vb * denom;
+    double w = vc * denom;
+
+    dvec3 q = a + v * ab + w * ac;
+
+    return length(p - q);
+}
+
+double VertexTriangleTOI(
+    dvec3 vertex,
+    dvec3 newVertex,
+    dvec3 triangleA,
+    dvec3 triangleB,
+    dvec3 triangleC,
+    dvec3 newTriangleA,
+    dvec3 newTriangleB,
+    dvec3 newTriangleC
+){
+    // ------------------------------------------------------------
+    // Displacements over normalized time [0, 1].
+    // ------------------------------------------------------------
+
+    dvec3 vP = newVertex    - vertex;
+    dvec3 vA = newTriangleA - triangleA;
+    dvec3 vB = newTriangleB - triangleB;
+    dvec3 vC = newTriangleC - triangleC;
+
+    // ------------------------------------------------------------
+    // Remove common translational motion.
+    //
+    // Translating the point and triangle by the same amount does
+    // not change their distance.
+    // ------------------------------------------------------------
+
+    dvec3 meanVelocity =
+        0.25 * (vP + vA + vB + vC);
+
+    vP -= meanVelocity;
+    vA -= meanVelocity;
+    vB -= meanVelocity;
+    vC -= meanVelocity;
+
+    // ------------------------------------------------------------
+    // Conservative bound on the rate at which the point-triangle
+    // distance can change.
+    //
+    // For any point Q on the triangle:
+    //
+    //     |vQ| <= max(|vA|, |vB|, |vC|)
+    //
+    // Therefore:
+    //
+    //     |vP - vQ|
+    //         <= |vP| + max(|vA|, |vB|, |vC|)
+    // ------------------------------------------------------------
+
+    double velocityBound =
+        length(vP) +
+        max(
+            length(vA),
+            max(
+                length(vB),
+                length(vC)
+            )
+        );
+
+    if (velocityBound <= 1e-30)
+    {
+        return 1.0;
+    }
+
+    double scale =
+        clamp(
+            accdVertexScale,
+            0.01,
+            0.99
+        );
+
+    double safety =
+        clamp(
+            safetyFactor,
+            0.01,
+            0.99
+        );
+
+    // ------------------------------------------------------------
+    // Geometric distance tolerance.
+    //
+    // We cannot realistically wait for distance == 0 exactly
+    // because of floating-point arithmetic.
+    // ------------------------------------------------------------
+
+    double distanceTolerance = 1e-10;
+
+    double t = 0.0;
+
+    int maxIters = 100;
+
+    // ------------------------------------------------------------
+    // Conservative advancement.
+    // ------------------------------------------------------------
+
+    for (int iter = 0;
+         iter < maxIters;
+         ++iter)
+    {
+        // --------------------------------------------------------
+        // Evaluate the CURRENT configuration.
+        // --------------------------------------------------------
+
+        dvec3 P =
+            vertex + t * vP;
+
+        dvec3 A =
+            triangleA + t * vA;
+
+        dvec3 B =
+            triangleB + t * vB;
+
+        dvec3 C =
+            triangleC + t * vC;
+
+        double distance =
+            PointTriangleDistance(
+                P,
+                A,
+                B,
+                C
+            );
+
+        // --------------------------------------------------------
+        // We have reached geometric contact.
+        // --------------------------------------------------------
+
+        if (distance <= distanceTolerance)
+        {
+            return t;
+        }
+
+        // --------------------------------------------------------
+        // If we are at the endpoint and have not contacted,
+        // there is no collision during this step.
+        // --------------------------------------------------------
+
+        if (t >= 1.0)
+        {
+            return 1.0;
+        }
+
+        // --------------------------------------------------------
+        // Conservative advancement.
+        //
+        // Consume a fraction of the current clearance.
+        // --------------------------------------------------------
+
+        double dt =
+            scale *
+            distance /
+            velocityBound;
+
+        dt *= safety;
+
+        // --------------------------------------------------------
+        // Numerical stagnation.
+        // --------------------------------------------------------
+
+        if (dt <= 1e-15)
+        {
+            return t;
+        }
+
+        // --------------------------------------------------------
+        // Never advance beyond the proposed Newton step.
+        // --------------------------------------------------------
+
+        dt =
+            min(
+                dt,
+                1.0 - t
+            );
+
+        t += dt;
+    }
+
+    // ------------------------------------------------------------
+    // Failed to converge within iteration limit.
+    // ------------------------------------------------------------
+
+    return -1.0;
+}
 
 void main()
 {
-    int index = int(gl_GlobalInvocationID.x);
+    int index =
+        int(gl_GlobalInvocationID.x);
 
-    if (index >= numVertices){
+    if (index >= numVertices)
+    {
         return;
     }
 
-    tois[index] = tois[index] + numVertices * numTriangles;
+    dvec3 vertex =
+        dv3(xs[index]);
+
+    dvec3 newVertex =
+        vertex + dv3(dxs[index]);
+
+    double minToi =
+        1.0;
+
+    for (int triangleIndex = 0;
+         triangleIndex < numTriangles;
+         triangleIndex++)
+    {
+        triangle t =
+            triangles[triangleIndex];
+
+        // --------------------------------------------------------
+        // Ignore triangles incident to this vertex.
+        // --------------------------------------------------------
+
+        if (t.a == index ||
+            t.b == index ||
+            t.c == index)
+        {
+            continue;
+        }
+
+        dvec3 triangleA =
+            dv3(xs[t.a]);
+
+        dvec3 triangleB =
+            dv3(xs[t.b]);
+
+        dvec3 triangleC =
+            dv3(xs[t.c]);
+
+        dvec3 newTriangleA =
+            triangleA + dv3(dxs[t.a]);
+
+        dvec3 newTriangleB =
+            triangleB + dv3(dxs[t.b]);
+
+        dvec3 newTriangleC =
+            triangleC + dv3(dxs[t.c]);
+
+        double toi =
+            VertexTriangleTOI(
+                vertex,
+                newVertex,
+                triangleA,
+                triangleB,
+                triangleC,
+                newTriangleA,
+                newTriangleB,
+                newTriangleC
+            );
+
+        if (toi < 0.0)
+        {
+            // Numerical failure for this pair.
+            // Do not allow it to silently become a valid TOI.
+            minToi = -1.0;
+            break;
+        }
+
+        if (toi < minToi)
+        {
+            minToi = toi;
+        }
+    }
+
+    double oldToi =
+        tois[index];
+
+    tois[index] =
+        min(
+            oldToi,
+            minToi
+        );
 }
