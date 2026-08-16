@@ -24,7 +24,7 @@ SolverBase::SolverBase(OpenglContext* computeContext){
 void SolverBase::AddBody(
     const bodyid& bodyId, const std::vector<float3> positions,
     const std::vector<float3> velocities, const std::vector<distanceconstraint>& distances, 
-    const std::vector<int>& tetras, const std::vector<int>& triangleIndices, 
+    const std::vector<int>& tetras, const std::vector<triangle>& triangles, 
     const std::vector<int>& edgeIndices, const std::vector<particleinfo>& positionInfos)
 {
     if(positions.empty()){
@@ -49,6 +49,7 @@ void SolverBase::AddBody(
     bufferManager->AppendData(INFO, positionInfos);
 
     bufferManager->AppendData(DISTANCE, distances);
+    bufferManager->AppendData(TRIANGLES, triangles);
 
 
     loadedBodies.push_back(bodyId);

@@ -15,7 +15,7 @@ private:
 
     double springStiffness = 10000.0;
     double barrierStiffness = 10000.0;
-    double barrierEpsilon = 0.5;
+    double barrierEpsilon = 0.1;
 
 private:
 
@@ -31,6 +31,7 @@ private:
     std::string AP = "directionHessians";
 
     std::string DOUBLE1_BUFFER = "double1buffer";
+    std::string TOI_BUFFER = "tois";
 
     std::string LOCK_BUFFER = "locks"; // uint
 
@@ -55,6 +56,7 @@ private:
     void gravityGradient(SimulationSettings& stepSettings);
     void springGradient(SimulationSettings& stepSettings);
     void wallBarrierGradient(SimulationSettings& stepSettings);
+    void vertexTriangleBarrierGradient(SimulationSettings& stepSettings);
 
     void newtonStep(SimulationSettings& stepSettings, int* totalCgIterations);
 
@@ -62,12 +64,14 @@ private:
     void gravityHessians();
     void springHessians(SimulationSettings& settings);
     void wallBarrierHessians(SimulationSettings& stepSettings);
-
+    void vertexTriangleBarrierHessian(SimulationSettings& stepSettings);
+    
     void finishIteration(SimulationSettings& stepSettings);
 
     void applyParallelBuffer(const std::string& source, const std::string& target);
     void resetParallelFloat3Buffer(const std::string& target);
 
+    double calculateMinTOI(SimulationSettings& stepSettings);
 
 private:
     void CheckGlError(const char* caller);

@@ -1,5 +1,6 @@
 #include "fem_loader.h"
 
+#include "poly_mesh.h"
 #include "scalars_math.h"
 #include "solver_base.h"
 #include <cstdlib>
@@ -21,7 +22,7 @@ namespace{
     }
 
 }
-bool FemLoader::TransferToSimulation(const FemData* femData, bodyid* outLoadedBody){
+bool FemLoader::TransferToSimulation(const FemData* femData, bodyid* outLoadedBody, const PolyMesh& polyMesh){
 
     if(femData == nullptr){
         std::cerr << "Cannot transfer fem data, nullpointer" << std::endl;
@@ -82,12 +83,43 @@ bool FemLoader::TransferToSimulation(const FemData* femData, bodyid* outLoadedBo
     result.volumeRange = int2(0, 0);
     result.bodyNumber = bodyIndex;
 
+
+    // TRIANGLES
+    std::vector<triangle> triangles;
+    triangles.reserve(polyMesh.GetTriangleFans().size());
+
+    const std::vector<int>& triangleIndices = polyMesh.GetTriangleFans();
+    for(int i = 0; i < triangleIndices.size(); i+=3){
+        int a = triangleIndices[i + 0];
+        int b = triangleIndices[i + 1];
+        int c = triangleIndices[i + 2];
+
+        if(a < 0 || a >= initialPositions.size()){
+            std::cerr << "invalid triangle index" << std::endl;
+            continue;
+        }
+
+        if(b < 0 || b >= initialPositions.size()){
+            std::cerr << "invalid triangle index" << std::endl;
+            continue;
+        }
+
+        if(c < 0 || c >= initialPositions.size()){
+            std::cerr << "invalid triangle index" << std::endl;
+            continue;
+        }
+
+        triangles.push_back(triangle(a,b,c));
+    }
+
+    GlobalizeTriangleIndices(triangles, particleStart);
+
+
     // dummy variables
     std::vector<int> tetrahedrons;
-    std::vector<int> triangleIndices;
     std::vector<int> edgeIndices;
 
-    solver->AddBody(result, initialPositions, initialVelocities, distances, tetrahedrons, triangleIndices, edgeIndices, infos);
+    solver->AddBody(result, initialPositions, initialVelocities, distances, tetrahedrons, triangles, edgeIndices, infos);
 
 
     if(outLoadedBody){
@@ -106,6 +138,18 @@ void FemLoader::GlobalizeEdgeIndices(
     {
         constraint.indexA += particleStart;
         constraint.indexB += particleStart;
+    }
+}
+
+void FemLoader::GlobalizeTriangleIndices(
+    std::vector<triangle>& triangles,
+    int particleStart)
+{
+    for (triangle& constraint : triangles)
+    {
+        constraint.a += particleStart;
+        constraint.b += particleStart;
+        constraint.c += particleStart;
     }
 }
 

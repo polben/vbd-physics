@@ -227,18 +227,23 @@ void Editor::loadSceneToPhysics(){
             femData = nullptr;
         }
 
-        bodyid loadedBody;
-        bool loadSuccess = femLoader->TransferToSimulation(femData, &loadedBody);
+        MeshWidget* meshWidget = nullptr;
+        for(const std::unique_ptr<BaseWidget>& widget : transformWidgets){
 
-        if(loadSuccess){
-            for(const std::unique_ptr<BaseWidget>& widget : transformWidgets){
-
-                MeshWidget* meshWidget = widget->IsWidget<MeshWidget>();
+                meshWidget = widget->IsWidget<MeshWidget>();
 
                 if(meshWidget){
-                    meshBinder->CreateBinding(loadedBody, &meshWidget->GetPolyMesh(), meshWidget->getParent());
                     break;
                 }
+            }
+
+        if(meshWidget){
+
+            bodyid loadedBody;
+            bool loadSuccess = femLoader->TransferToSimulation(femData, &loadedBody, meshWidget->GetPolyMesh());
+
+            if(loadSuccess){
+                meshBinder->CreateBinding(loadedBody, &meshWidget->GetPolyMesh(), meshWidget->getParent());
             }
         }
     }

@@ -25,6 +25,7 @@ GIPC::GIPC(OpenglContext* solverContext) : SolverBase(solverContext){
 
     bufferManager->addBuffer(MASS);
     bufferManager->addBuffer(DOUBLE1_BUFFER);
+    bufferManager->addBuffer(TOI_BUFFER);
 
     bufferManager->addBuffer(LOCK_BUFFER);
 
@@ -34,6 +35,11 @@ GIPC::GIPC(OpenglContext* solverContext) : SolverBase(solverContext){
 bool failedToConverge = false;
 
 void GIPC::Integrate(SimulationSettings& stepSettings){
+
+    if(failedToConverge){
+        return;
+    }
+
     timestep++;
 
     auto start = std::chrono::system_clock::now();
@@ -53,7 +59,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
 
     dispatcher->Dispatch("init_gipc.comp", initConfig);
 
-    int maxIterations = 50;
+    int maxIterations = 100;
     int i = 0;
     double convergenceEpsilon = 0.001;
 
@@ -75,23 +81,20 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
 
         wallBarrierGradient(stepSettings);
 
+        vertexTriangleBarrierGradient(stepSettings);
+
         // gradient calculated
         double maxGradient = Parallel::MaxLength(GRADIENT, DOUBLE1_BUFFER, NumVertices(), dispatcher);
         double sumGradient = Parallel::SumLength(GRADIENT, DOUBLE1_BUFFER, NumVertices(), dispatcher);
-        
-        if(failedToConverge){
-            std::cout
-                << "Newton " << i
-                << " gradient=" << maxGradient
-                << " sumGradients=" << sumGradient
-                << std::endl;
-        }
         
         if(maxGradient <= convergenceEpsilon){
             break;
         }
         
         newtonStep(stepSettings, &totalCgIterations);
+
+        // [0, 1]
+        double feasableStepSize = calculateMinTOI(stepSettings) * 0.99;
 
         DispatchConfig finishNewtonConfig(NumVertices());
         finishNewtonConfig.Buffer(X0);
@@ -100,6 +103,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
         finishNewtonConfig.Buffer(X);
 
         finishNewtonConfig.Uniform(NUM_VERTICES, NumVertices());
+        finishNewtonConfig.Uniform("feasableStep", feasableStepSize);
 
         dispatcher->Dispatch("finish_newton.comp", finishNewtonConfig);
 
@@ -157,7 +161,7 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         return;
     }
 
-    int maxConjugateGradientiterations = 50;
+    int maxConjugateGradientiterations = 200;
     int i = 0;
 
 
@@ -175,6 +179,7 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
 
         wallBarrierHessians(stepSettings);
 
+        vertexTriangleBarrierHessian(stepSettings);
 
         double pAp = Parallel::Dot(P, AP, DOUBLE1_BUFFER, NumVertices(), dispatcher);
         if(pAp <= 0.0)
@@ -228,6 +233,51 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         std::cerr << "Conjugate gradient not fully converged" << std::endl;
     }
 }
+
+double GIPC::calculateMinTOI(SimulationSettings& stepSettings){
+    // calculate intersection between:
+    //      x and x + dx
+
+    // Wall TOI
+    DispatchConfig wallToiConfig(NumVertices());
+    wallToiConfig.Buffer(X);
+    wallToiConfig.Buffer(DX);
+    wallToiConfig.Buffer(TOI_BUFFER);
+
+    wallToiConfig.Uniform(NUM_VERTICES, NumVertices());
+    wallToiConfig.Uniform("minBounds", double3(stepSettings.bounds.min));
+    wallToiConfig.Uniform("maxBounds", double3(stepSettings.bounds.max));
+
+    dispatcher->Dispatch("wall_toi.comp", wallToiConfig);
+
+
+    // Triangle Vectex TOI
+    DispatchConfig vertexTriangleToiConfig(NumVertices());
+    vertexTriangleToiConfig.Buffer(X);
+    vertexTriangleToiConfig.Buffer(DX);
+    vertexTriangleToiConfig.Buffer(TOI_BUFFER);
+    vertexTriangleToiConfig.Buffer(TRIANGLES);
+
+    vertexTriangleToiConfig.Uniform("numVertices", NumVertices());
+    vertexTriangleToiConfig.Uniform("numTriangles", 0);
+
+    dispatcher->Dispatch("vertex_triangle_toi.comp", vertexTriangleToiConfig);
+
+
+    double minTOI = 1;
+
+    std::vector<double> tois;
+    bufferManager->getData(TOI_BUFFER, tois);
+
+    for(int i = 0; i < tois.size(); i++){
+        if(tois[i] < minTOI){
+            minTOI = tois[i];
+        }
+    }
+
+    return minTOI;
+}
+
 
 /// Gradients
 
@@ -301,6 +351,23 @@ void GIPC::wallBarrierGradient(SimulationSettings& stepSettings){
 
 }
 
+void GIPC::vertexTriangleBarrierGradient(SimulationSettings& stepSettings){
+    DispatchConfig vertexTriangleGradientConfig(NumVertices());
+    vertexTriangleGradientConfig.Buffer(X);
+    vertexTriangleGradientConfig.Buffer(DX);
+    vertexTriangleGradientConfig.Buffer(GRADIENT);
+    vertexTriangleGradientConfig.Buffer(TRIANGLES);
+
+    vertexTriangleGradientConfig.Uniform("numVertices", NumVertices());
+    vertexTriangleGradientConfig.Uniform("numTriangles", NumTriangles());
+    vertexTriangleGradientConfig.Uniform("barrierEpsilon", barrierEpsilon);
+    vertexTriangleGradientConfig.Uniform("dt", 0.0);
+    vertexTriangleGradientConfig.Uniform("barrierStiffness", barrierStiffness);
+
+    dispatcher->Dispatch("vertex_triangle_gradient.comp", vertexTriangleGradientConfig);
+
+}
+
 /// Hessians
 
 void GIPC::inertaHessians(SimulationSettings& settings){
@@ -363,6 +430,23 @@ void GIPC::wallBarrierHessians(SimulationSettings& stepSettings){
     dispatcher->Dispatch("wall_hessian.comp", wallBarrierConfig);
 }
 
+void GIPC::vertexTriangleBarrierHessian(SimulationSettings& stepSettings){
+    DispatchConfig vertexTriangleHessianConfig(NumVertices());
+    vertexTriangleHessianConfig.Buffer(X);
+    vertexTriangleHessianConfig.Buffer(P);
+    vertexTriangleHessianConfig.Buffer(AP);
+    vertexTriangleHessianConfig.Buffer(TRIANGLES);
+    
+    vertexTriangleHessianConfig.Uniform("numVertices", NumVertices());
+    vertexTriangleHessianConfig.Uniform("numTriangles", NumTriangles());
+    vertexTriangleHessianConfig.Uniform("barrierEpsilon", barrierEpsilon);
+    vertexTriangleHessianConfig.Uniform("dt", 0.0);
+    vertexTriangleHessianConfig.Uniform("barrierStiffness", barrierStiffness);
+
+    dispatcher->Dispatch("vertex_triangle_hessian.comp", vertexTriangleHessianConfig);
+
+}
+
 /// Buffers and utils
 
 void GIPC::matchNewestSizes(){
@@ -381,6 +465,7 @@ void GIPC::matchNewestSizes(){
 
         bufferManager->AppendData(MASS, std::vector<double>(numPositions - numGradients));
         bufferManager->AppendData(DOUBLE1_BUFFER, std::vector<double>(numPositions - numGradients));
+        bufferManager->AppendData(TOI_BUFFER, std::vector<double>(numPositions - numGradients));
 
         bufferManager->AppendData(LOCK_BUFFER, std::vector<unsigned int>(numPositions - numGradients));
 

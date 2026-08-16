@@ -17,7 +17,7 @@ public:
     void AddBody(const bodyid& bodyId, 
         const std::vector<float3> positions, const std::vector<float3> velocities,
         const std::vector<distanceconstraint>& springs, const std::vector<int>& tetras,
-        const std::vector<int>& triangleIndices, const std::vector<int>& edgeIndices,
+        const std::vector<triangle>& triangleIndices, const std::vector<int>& edgeIndices,
         const std::vector<particleinfo>& positionInfos);
 
     const std::vector<bodyid>& GetLoadedBodies() const;

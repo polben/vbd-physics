@@ -1539,12 +1539,6 @@ inline const mat4 mat4::Zero = mat4::zero();
         std::uint32_t angularCount = 0;
     };
 
-    struct triangle
-    {
-        int a = 0;
-        int b = 0;
-        int c = 0;
-    };
 
     struct softbody
     {
@@ -1572,3 +1566,17 @@ inline const mat4 mat4::Zero = mat4::zero();
     };
 
     inline const softbody softbody::NullBody = softbody();
+
+
+struct triangle{
+    int a;
+    int b;
+    int c;
+
+public:
+    triangle(int a, int b, int c){
+        this->a = a;
+        this->b = b;
+        this->c = c;
+    }
+};
