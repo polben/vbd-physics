@@ -13,7 +13,7 @@ private:
     double3 gravity = double3(float3(0, -9.81, 0));
     //double3 gravity = double3(float3(0, 0, 0));
 
-    double springStiffness = 1000.0;
+    double springStiffness = 100.0;
     double barrierStiffness = 10000.0;
 
     double barrierEpsilon = 0.1;
@@ -34,8 +34,6 @@ private:
     std::string P = "directions";
     std::string DX = "deltaX";
     std::string AP = "directionHessians";
-
-    std::string DOUBLE1_BUFFER = "double1buffer";
 
     std::string MIN_FEASABLE_STEP_SIZE = "vertexTois";
 

@@ -134,8 +134,9 @@ void main()
     int index = int(gl_GlobalInvocationID.x);
 
 
-    if (index >= numElements)
+    if (index >= numElements){
         return;
+    }
 
     double dt2 = dt * dt;
     dvec3 oldAp = dv3(ap[index]);

@@ -1,7 +1,6 @@
 #include "gipc.h"
 #include "compute_dispatcher.h"
 #include "dispatch_config.h"
-#include "parallel_math.h"
 #include "scalars_math.h"
 #include "simulation_settings.h"
 #include "solver_base.h"
@@ -25,7 +24,6 @@ GIPC::GIPC(OpenglContext* solverContext) : SolverBase(solverContext){
     bufferManager->addBuffer(AP);
 
     bufferManager->addBuffer(MASS);
-    bufferManager->addBuffer(DOUBLE1_BUFFER);
 
     bufferManager->addBuffer(MIN_FEASABLE_STEP_SIZE);
 
@@ -62,16 +60,16 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
 
     dispatcher->Dispatch("init_gipc.comp", initConfig);
 
-    int maxIterations = 100;
+    int MaxNewtonIterations = 100;
     int i = 0;
     double convergenceEpsilon = 0.001;
 
 
     int totalCgIterations = 0;
 
-    while(i < maxIterations){
+    while(i < MaxNewtonIterations){
         i++;
-        if(i >= maxIterations){
+        if(i >= MaxNewtonIterations){
             failedToConverge = true;
             break;
         }
@@ -88,17 +86,6 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
         
         newtonStep(stepSettings, &totalCgIterations);
 
-        // [0, 1]
-        bool toiSuccess = true;
-        double feasableStepSize = 1.0;
-        //calculateMinTOI(stepSettings, &toiSuccess, &feasableStepSize);
-        
-        if(!toiSuccess){
-            std::cerr << "TOI calculation failed" << std::endl;
-            failedToConverge = true;
-            break;
-        }
-
         DispatchConfig finishNewtonConfig(NumVertices());
         finishNewtonConfig.Buffer(X0);
         finishNewtonConfig.Buffer(SUM_DX);
@@ -106,7 +93,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
         finishNewtonConfig.Buffer(X);
 
         finishNewtonConfig.Uniform(NUM_VERTICES, NumVertices());
-        finishNewtonConfig.Uniform("feasableStep", feasableStepSize * 0.99);
+        finishNewtonConfig.Uniform("feasableStep", 1.0);
 
         dispatcher->Dispatch("finish_newton.comp", finishNewtonConfig);
 
@@ -469,7 +456,6 @@ void GIPC::matchNewestSizes(){
         bufferManager->AppendData(DX, std::vector<double3>(numPositions - numGradients));
 
         bufferManager->AppendData(MASS, std::vector<double>(numPositions - numGradients));
-        bufferManager->AppendData(DOUBLE1_BUFFER, std::vector<double>(numPositions - numGradients));
         
         bufferManager->AppendData(MIN_FEASABLE_STEP_SIZE, std::vector<double>(numPositions - numGradients));
 

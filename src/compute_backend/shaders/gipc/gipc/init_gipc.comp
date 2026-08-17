@@ -63,8 +63,9 @@ void main()
 {
     int index = int(gl_GlobalInvocationID.x);
 
-    if (index >= numVertices)
+    if (index >= numVertices){
         return;
+    }
 
     particleinfo info = infos[index];
 

@@ -619,8 +619,9 @@ void main()
         );
 
 
-    if (index >= numVertices)
+    if (index >= numVertices){
         return;
+    }
 
 
     double dt2 =
