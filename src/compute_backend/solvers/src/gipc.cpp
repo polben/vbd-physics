@@ -9,7 +9,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-
+#include "compute_utilities.h"
 
 GIPC::GIPC(OpenglContext* solverContext) : SolverBase(solverContext){
 
@@ -55,6 +55,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
     initConfig.Buffer(MASS); // = info.mass
     initConfig.Buffer(X); // = positions
     initConfig.Buffer(DX); // = 0
+    initConfig.Buffer(SUM_DX); // = 0
 
 
     initConfig.Uniform(NUM_VERTICES, NumVertices());
@@ -68,8 +69,6 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
 
     int totalCgIterations = 0;
 
-    Parallel::SetValue(SUM_DX, double3(), NumVertices(), dispatcher);
-
     while(i < maxIterations){
         i++;
         if(i >= maxIterations){
@@ -77,22 +76,12 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
             break;
         }
 
-        Parallel::SetValue(GRADIENT, double3(), NumVertices(), dispatcher);
-        
-        inertalGradient(stepSettings);
-
-        gravityGradient(stepSettings);
-
+        initialGradient(stepSettings);
         springGradient(stepSettings);
 
-        wallBarrierGradient(stepSettings);
-        
-        //vertexTriangleBarrierGradient(stepSettings);
-
-        // gradient calculated
-        double maxGradient = Parallel::MaxLength(GRADIENT, DOUBLE1_BUFFER, NumVertices(), dispatcher);
-        double sumGradient = Parallel::SumLength(GRADIENT, DOUBLE1_BUFFER, NumVertices(), dispatcher);
-        
+        double maxGradient = std::sqrt(
+            ComputeUtilities::Double3MaxLengthSquared(dispatcher.get(), NumVertices(), GRADIENT)
+        );
         if(maxGradient <= convergenceEpsilon){
             break;
         }
@@ -100,9 +89,9 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
         newtonStep(stepSettings, &totalCgIterations);
 
         // [0, 1]
-        bool toiSuccess = false;
-        double feasableStepSize = 0.0;
-        calculateMinTOI(stepSettings, &toiSuccess, &feasableStepSize);
+        bool toiSuccess = true;
+        double feasableStepSize = 1.0;
+        //calculateMinTOI(stepSettings, &toiSuccess, &feasableStepSize);
         
         if(!toiSuccess){
             std::cerr << "TOI calculation failed" << std::endl;
@@ -135,7 +124,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
     finishConfig.Buffer(X);
     finishConfig.Buffer(INFO);
 
-    finishConfig.Uniform(NUM_VERTICES, NumVertices());
+    finishConfig.Uniform("numVertices", NumVertices());
     finishConfig.Uniform("dt", stepSettings.deltaTime);
 
     dispatcher->Dispatch("finish_gicp.comp", finishConfig);
@@ -149,6 +138,11 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
 
     std::cout << "GIPC: [timestep=" << timestep << ", elapsed=" << elapsedSec.count() << "s, newton=" << i << ", totalCg=" << totalCgIterations << "]" << std::endl;
 
+    const auto& dispatchInfoMap = dispatcher->GetDispatchInfoMap();
+
+    for(const auto& [name, dispatchInfo] : dispatchInfoMap){
+        //std::cout << "name=" << name << ", dispatched=" << dispatchInfo.numInvocations << ", avgTime=" << dispatchInfo.avgExecutionTime << ", total=" << dispatchInfo.totalExecutionTime << std::endl;
+    }
     
 }
 
@@ -166,7 +160,9 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
     dispatcher->Dispatch("init_cg.comp", initCG);
 
 
-    double rho = Parallel::Dot(R, R, DOUBLE1_BUFFER, NumVertices(), dispatcher);
+    double rho = ComputeUtilities::Double3Dot(
+        dispatcher.get(), NumVertices(), R, R);
+
     double rho0 = rho;
 
     if (rho0 <= 0.0){
@@ -181,20 +177,11 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
     while(i < maxConjugateGradientiterations){
         i++;
 
-        Parallel::SetValue(AP, double3(), NumVertices(), dispatcher);
-        
+        initialAP(stepSettings); // sets AP values to inertal and gravity hessian, reset each iteration
+        springAP(stepSettings); // add to AP
 
-        inertaHessians(stepSettings);
-
-        gravityHessians(); // void, constant
-        
-        springHessians(stepSettings);
-
-        wallBarrierHessians(stepSettings);
-
-        //vertexTriangleBarrierHessian(stepSettings);
-
-        double pAp = Parallel::Dot(P, AP, DOUBLE1_BUFFER, NumVertices(), dispatcher);
+        double pAp = ComputeUtilities::Double3Dot(
+            dispatcher.get(), NumVertices(), P, AP);
         if(pAp <= 0.0)
         {
             // Hessian isn't positive definite.
@@ -215,7 +202,9 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
 
         dispatcher->Dispatch("cg_alpha_update.comp", alphaUpdateConfig);
 
-        double rhoNew = Parallel::Dot(R, R, DOUBLE1_BUFFER, NumVertices(), dispatcher);
+        double rhoNew = ComputeUtilities::Double3Dot(
+            dispatcher.get(), NumVertices(), R, R);
+
         // relative convergence
         if(sqrt(rhoNew) < 0.001 * sqrt(rho0)){
             //std::cout << "cg converged" << std::endl;
@@ -234,10 +223,6 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         dispatcher->Dispatch("cg_beta_update.comp", betaUpdateConfig);
 
         rho = rhoNew;
-
-
-
-
     }
 
     *totalCgIterations += i;
@@ -316,32 +301,21 @@ void GIPC::calculateMinTOI(SimulationSettings& stepSettings, bool* success, doub
 
 /// Gradients
 
-void GIPC::inertalGradient(SimulationSettings& stepSettings){
-    DispatchConfig inertalConfig(NumVertices());
-    inertalConfig.Buffer(SUM_DX);
-    inertalConfig.Buffer(V0);
-    inertalConfig.Buffer(INFO);
-    inertalConfig.Buffer(GRADIENT);
+void GIPC::initialGradient(SimulationSettings& stepSettings){
+    DispatchConfig initalConfig(NumVertices());
+    initalConfig.Buffer(SUM_DX);
+    initalConfig.Buffer(V0);
+    initalConfig.Buffer(MASS);
+    initalConfig.Buffer(GRADIENT);
 
-    inertalConfig.Uniform(NUM_VERTICES, NumVertices());
-    inertalConfig.Uniform("dt", stepSettings.deltaTime);
+    initalConfig.Uniform(NUM_VERTICES, NumVertices());
+    initalConfig.Uniform("gravity", gravity);
+    initalConfig.Uniform("dt", stepSettings.deltaTime);
 
-
-    dispatcher->Dispatch("inertal_gradient.comp", inertalConfig);
+    dispatcher->Dispatch("inital_gradient.comp", initalConfig);
 }
 
-void GIPC::gravityGradient(SimulationSettings& stepSettings){
-    DispatchConfig gravityConfig(NumVertices());
-    gravityConfig.Buffer(GRADIENT);
-    gravityConfig.Buffer(INFO);
 
-    gravityConfig.Uniform(NUM_VERTICES, NumVertices());
-    gravityConfig.Uniform("gravity", gravity);
-    gravityConfig.Uniform("dt", stepSettings.deltaTime);
-
-    dispatcher->Dispatch("gravity_gradient.comp", gravityConfig);
-
-}
 
 void GIPC::springGradient(
     SimulationSettings& stepSettings)
@@ -405,7 +379,7 @@ void GIPC::vertexTriangleBarrierGradient(SimulationSettings& stepSettings){
 
 /// Hessians
 
-void GIPC::inertaHessians(SimulationSettings& settings){
+void GIPC::initialAP(SimulationSettings& settings){
     DispatchConfig inertraHessianConfig(NumVertices());
     inertraHessianConfig.Buffer(MASS);
     inertraHessianConfig.Buffer(P);
@@ -413,14 +387,10 @@ void GIPC::inertaHessians(SimulationSettings& settings){
 
     inertraHessianConfig.Uniform(NUM_VERTICES, NumVertices());
 
-    dispatcher->Dispatch("inerta_hessians.comp", inertraHessianConfig);
+    dispatcher->Dispatch("initial_ap.comp", inertraHessianConfig);
 }
 
-void GIPC::gravityHessians(){
-    // gravity's first derivative is zero. gravityForce m*g = delta(x*m*g)
-}
-
-void GIPC::springHessians(
+void GIPC::springAP(
     SimulationSettings& settings)
 {
     DispatchConfig lockConfig(NumVertices());

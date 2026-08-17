@@ -27,6 +27,10 @@ public:
 
     int NumElements(const std::string& bufferName);
 
+    OpenglContext* GetOwningContext() const {
+        return ownerContext;
+    }
+    
 private:
     OpenglContext* ownerContext;
     std::unordered_map<std::string, GLuint> bufferMap;

@@ -24,14 +24,20 @@ SimulationContainer::~SimulationContainer(){
 
 }
 
+bool stepOnce = false;
+bool stepped = false;
 
 void SimulationContainer::NextFrame(SimulationSettings& stepSettings){
     frameNumber++;
 
-    ActivateContext guard(this);
-    
-    solver->Integrate(stepSettings);
+    if(stepOnce && stepped){
+        return;
+    }
 
+    stepped = true;
+
+    ActivateContext guard(this);
+    solver->Integrate(stepSettings);
 }
 
 

@@ -54,9 +54,6 @@ void main()
     double mass = masses[index];
 
 
-    dvec3 oldAp = dv3(ap[index]);
-
-    ap[index] = dv3out(
-        oldAp + pValue * mass
-    );
+    // set value
+    ap[index] = dv3out(pValue * mass);
 }

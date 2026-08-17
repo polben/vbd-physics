@@ -13,7 +13,7 @@ private:
     double3 gravity = double3(float3(0, -9.81, 0));
     //double3 gravity = double3(float3(0, 0, 0));
 
-    double springStiffness = 10000.0;
+    double springStiffness = 1000.0;
     double barrierStiffness = 10000.0;
 
     double barrierEpsilon = 0.1;
@@ -58,17 +58,15 @@ private:
     
     void init(SimulationSettings& stepSettings);
 
-    void inertalGradient(SimulationSettings& stepSettings);
-    void gravityGradient(SimulationSettings& stepSettings);
+    void initialGradient(SimulationSettings& stepSettings);
     void springGradient(SimulationSettings& stepSettings);
     void wallBarrierGradient(SimulationSettings& stepSettings);
     void vertexTriangleBarrierGradient(SimulationSettings& stepSettings);
 
     void newtonStep(SimulationSettings& stepSettings, int* totalCgIterations);
 
-    void inertaHessians(SimulationSettings& settings);
-    void gravityHessians();
-    void springHessians(SimulationSettings& settings);
+    void initialAP(SimulationSettings& settings);
+    void springAP(SimulationSettings& settings);
     void wallBarrierHessians(SimulationSettings& stepSettings);
     void vertexTriangleBarrierHessian(SimulationSettings& stepSettings);
     

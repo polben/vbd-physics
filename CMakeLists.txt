@@ -148,6 +148,7 @@ target_include_directories(corelibs PUBLIC
     src/compute_backend/solvers/include
 
     src/compute_backend/dispatch_utilities/include
+    src/compute_backend/compute_utilities/include
 
 
 

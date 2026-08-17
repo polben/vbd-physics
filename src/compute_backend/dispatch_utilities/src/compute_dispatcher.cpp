@@ -1,6 +1,7 @@
 #include "compute_dispatcher.h"
 #include "dispatch_config.h"
 #include "opengl_context.h"
+#include <iterator>
 #include <vector>
 
 
@@ -136,6 +137,15 @@ bool ComputeDispatcher::Dispatch(const std::string& shaderFileName, const Dispat
     if(outElapsed){
         *outElapsed = elapsed.count();
     }
+
+    DispatchInfo& dispatchInfo = dispatchInfoMap[shaderFileName];
+
+    dispatchInfo.numInvocations++;
+    dispatchInfo.totalExecutionTime += elapsed.count();
+
+    dispatchInfo.avgExecutionTime =
+        dispatchInfo.totalExecutionTime /
+    static_cast<double>(dispatchInfo.numInvocations);
     
     return true;
 

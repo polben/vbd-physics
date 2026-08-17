@@ -26,6 +26,16 @@ struct particleinfo
     float3 locality;
 };
 
+uniform int numVertices;
+uniform double dt;
+
+const int DynamicBit = 1 << 0;
+
+bool IsDynamic(particleinfo info)
+{
+    return (info.flag & DynamicBit) != 0;
+}
+
 dvec3 dv3(double3 value)
 {
     return dvec3(value.x, value.y, value.z);
@@ -40,8 +50,7 @@ double3 dv3out(dvec3 value)
     return result;
 }
 
-uniform int numVertices;
-uniform double dt;
+
 
 layout(std430, binding = 0) buffer Positions
 {
@@ -68,8 +77,9 @@ void main()
 {
     int index = int(gl_GlobalInvocationID.x);
 
-    if (index >= numVertices)
+    if (index >= numVertices){
         return;
+    }
 
     dvec3 prevPosition = dv3(positions[index]);
     dvec3 newPosition = dv3(xs[index]);
@@ -78,6 +88,8 @@ void main()
 
     particleinfo info = infos[index];
 
-    positions[index] = dv3out(newPosition);
-    velocities[index] = dv3out(newVelocity);
+    if(IsDynamic(info)){
+        positions[index] = dv3out(newPosition);
+        velocities[index] = dv3out(newVelocity);
+    }
 }

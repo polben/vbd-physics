@@ -8,6 +8,17 @@
 #include <map>
 #include <string>
 
+class DispatchInfo{
+    
+public:
+    int numInvocations = 0;
+    double avgExecutionTime = 0;
+    double totalExecutionTime = 0;
+
+
+
+};
+
 class ComputeDispatcher{
 
 public:
@@ -21,11 +32,17 @@ public:
         return bufferManager;
     }
 
+    const std::map<std::string, DispatchInfo>& GetDispatchInfoMap() const {
+        return dispatchInfoMap;
+    }
+    
 private:
 
     bool loadShaderByName(const std::string& shaderFileName, GLuint& outProgramId);
     bool checkShader(GLuint shader, const std::string& path);
     bool checkProgram(GLuint program, const std::string& path);
+
+
 
     ComputeShaderParser shaderParser;
 
@@ -33,4 +50,5 @@ private:
     OpenglContext* openglContext;
     ComputeBufferManager* bufferManager;
     std::map<std::string, GLuint> loadedShaders;
+    std::map<std::string, DispatchInfo> dispatchInfoMap;
 };
