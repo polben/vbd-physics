@@ -48,12 +48,14 @@ layout(std430, binding = 1) buffer CGDirection
     double3 p[];
 };
 
-layout(std430, binding = 2) buffer LockBuffer
+// both must be coherent
+
+layout(std430, binding = 2) coherent buffer LockBuffer
 {
     uint locks[];
 };
 
-layout(std430, binding = 3) buffer HessianVector
+layout(std430, binding = 3) coherent buffer HessianVector
 {
     double3 AP[];
 };
@@ -78,7 +80,15 @@ bool AtomicAddD3Helper(int index, dvec3 addValue)
         return false;
     }
 
-    AP[index] = d3out(d3in(AP[index]) + addValue);
+    // because of coherent
+    dvec3 oldValue =
+        dvec3(
+            AP[index].x,
+            AP[index].y,
+            AP[index].z
+        );
+
+    AP[index] = d3out(oldValue + addValue);
 
     atomicExchange(locks[index], 0u);
 

@@ -50,12 +50,12 @@ layout(std430, binding = 1) buffer Masses
     double masses[];
 };
 
-layout(std430, binding = 2) buffer LockBuffer
+layout(std430, binding = 2) coherent buffer LockBuffer
 {
     uint locks[];
 };
 
-layout(std430, binding = 3) buffer GradientBuffer
+layout(std430, binding = 3) coherent buffer GradientBuffer
 {
     double3 gradients[];
 };
@@ -73,7 +73,15 @@ bool AtomicAddD3Helper(int index, dvec3 addValue)
         return false;
     }
 
-    gradients[index] = d3out(d3in(gradients[index]) + addValue);
+     // because of coherent
+    dvec3 oldValue =
+        dvec3(
+            gradients[index].x,
+            gradients[index].y,
+            gradients[index].z
+        );
+        
+    gradients[index] = d3out(oldValue + addValue);
 
     atomicExchange(locks[index], 0u);
 

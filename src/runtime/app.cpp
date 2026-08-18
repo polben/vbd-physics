@@ -43,7 +43,7 @@ Application::~Application()
 void Application::run()
 {
     // Uses dedicated GPU    
-    bool beastMode = false;
+    bool beastMode = true;
 
     // Must happen before glfwInit()/context creation.
     if(beastMode){
