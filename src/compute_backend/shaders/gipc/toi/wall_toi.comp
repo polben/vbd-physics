@@ -9,12 +9,12 @@ struct double3
     double z;
 };
 
-dvec3 dv3(double3 value)
+dvec3 d3in(double3 value)
 {
     return dvec3(value.x, value.y, value.z);
 }
 
-double3 dv3out(dvec3 value)
+double3 d3out(dvec3 value)
 {
     double3 result;
 
@@ -218,11 +218,11 @@ void main()
 
     // Absolute world-space start position.
     dvec3 oldVertex =
-        dv3(xs[index]);
+        d3in(xs[index]);
 
     // Newton proposal.
     dvec3 newVertex =
-        oldVertex + dv3(dxs[index]);
+        oldVertex + d3in(dxs[index]);
 
     double toi =
         VertexBoundariesTOI(

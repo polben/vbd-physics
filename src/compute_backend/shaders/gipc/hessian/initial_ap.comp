@@ -9,12 +9,12 @@ struct double3
     double z;
 };
 
-dvec3 dv3(double3 value)
+dvec3 d3in(double3 value)
 {
     return dvec3(value.x, value.y, value.z);
 }
 
-double3 dv3out(dvec3 value)
+double3 d3out(dvec3 value)
 {
     double3 result;
     result.x = value.x;
@@ -50,10 +50,14 @@ void main()
         return;
     }
 
-    dvec3 pValue = dv3(p[index]);
+    dvec3 pValue = d3in(p[index]);
     double mass = masses[index];
 
 
     // set value
-    ap[index] = dv3out(pValue * mass);
+    if(mass > 0.0){
+        ap[index] = d3out(pValue * mass);
+    }else{
+        ap[index] = d3out(pValue);
+    }
 }

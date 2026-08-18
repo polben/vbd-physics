@@ -26,6 +26,14 @@ struct particleinfo
     float3 locality;
 };
 
+const int DynamicBit = 1 << 0;
+
+bool IsDynamic(particleinfo info)
+{
+    return (info.flag & DynamicBit) != 0;
+}
+
+
 uniform int numVertices;
 
 layout(std430, binding = 0) buffer CurrentPositions
@@ -73,7 +81,11 @@ void main()
 
     x[index] = currentPosition;
 
-    masses[index] = double(info.mass);
+    if(IsDynamic(info)){
+        masses[index] = double(info.mass);
+    }else{
+        masses[index] = 0.0;
+    }
 
     dx[index] = double3(0.0, 0.0, 0.0);
     sumDx[index] = double3(0.0, 0.0, 0.0);

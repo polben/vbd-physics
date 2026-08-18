@@ -2,28 +2,11 @@
 
 layout(local_size_x = 64) in;
 
-struct float3
-{
-    float x;
-    float y;
-    float z;
-};
-
 struct double3
 {
     double x;
     double y;
     double z;
-};
-
-struct particleinfo
-{
-    float radius;
-    int flag;
-    int bodyIndex;
-    float mass;
-
-    float3 locality;
 };
 
 struct distanceconstraint
@@ -34,24 +17,13 @@ struct distanceconstraint
     float lambda;
 };
 
-const int DynamicMask = 1 << 0;
 
-bool hasFlag(particleinfo info, int mask)
-{
-    return (info.flag & mask) != 0;
-}
-
-bool getDynamic(particleinfo info)
-{
-    return hasFlag(info, DynamicMask);
-}
-
-dvec3 dv3(double3 value)
+dvec3 d3in(double3 value)
 {
     return dvec3(value.x, value.y, value.z);
 }
 
-double3 dv3out(dvec3 value)
+double3 d3out(dvec3 value)
 {
     double3 result;
 
@@ -68,76 +40,40 @@ uniform double springStiffness;
 uniform double dt;
 
 
-// ------------------------------------------------------------
-// Buffers
-// ------------------------------------------------------------
-
 layout(std430, binding = 0) buffer PositionBuffer
 {
     double3 currentPositions[];
 };
 
-
-layout(std430, binding = 1) buffer InfoBuffer
+layout(std430, binding = 1) buffer Masses
 {
-    particleinfo particleInfos[];
+    double masses[];
 };
 
-
-/*
- * Per particle lock.
- *
- * Used to emulate atomic double3 accumulation.
- */
-layout(std430, binding = 2) coherent buffer LockBuffer
+layout(std430, binding = 2) buffer LockBuffer
 {
     uint locks[];
 };
 
-
-/*
- * Double precision gradient accumulation.
- *
- * Calculation and accumulation are both double.
- */
-layout(std430, binding = 3) coherent buffer GradientBuffer
+layout(std430, binding = 3) buffer GradientBuffer
 {
     double3 gradients[];
 };
-
 
 layout(std430, binding = 4) buffer EdgeBuffer
 {
     distanceconstraint distanceConstraints[];
 };
 
-
-
-// ------------------------------------------------------------
-// Atomic double3 accumulation
-// ------------------------------------------------------------
-
-
 bool AtomicAddD3Helper(int index, dvec3 addValue)
 {
-    uint swapped = atomicCompSwap(locks[index],0u,1u);
+    uint swapped = atomicCompSwap(locks[index], 0u, 1u);
     
     if(swapped != 0u){
         return false;
     }
 
-    //memoryBarrierBuffer();
-
-    dvec3 oldValue =
-        dvec3(
-            gradients[index].x,
-            gradients[index].y,
-            gradients[index].z
-        );
-
-    gradients[index] = dv3out(oldValue + addValue);
-
-    //memoryBarrierBuffer();
+    gradients[index] = d3out(d3in(gradients[index]) + addValue);
 
     atomicExchange(locks[index], 0u);
 
@@ -149,73 +85,45 @@ void AtomicAddD3(
     int index,
     dvec3 value)
 {
-    bool finished = false;
-
-    while(!finished)
-    {
-        finished =
-            AtomicAddD3Helper(
-                index,
-                value
-            );
-    }
+    while(
+        !AtomicAddD3Helper(index, value)
+    );
 }
 
 
 
 void main()
 {
-    // Negative spring force as the derivative of energy.
-
-    int springIndex =
-        int(gl_GlobalInvocationID.x);
+    int springIndex = int(gl_GlobalInvocationID.x);
 
     if (springIndex >= numDistances)
     {
         return;
     }
 
-    distanceconstraint spring =
-        distanceConstraints[springIndex];
-
-    int indexA =
-        spring.indexA;
-
-    int indexB =
-        spring.indexB;
-
-
-    // ------------------------------------------------------------
-    // Current positions
-    // ------------------------------------------------------------
-
-    dvec3 positionA =
-        dv3(currentPositions[indexA]);
-
-    dvec3 positionB =
-        dv3(currentPositions[indexB]);
+    distanceconstraint spring = distanceConstraints[springIndex];
+    int indexA = spring.indexA;
+    int indexB = spring.indexB;
+    dvec3 positionA = d3in(currentPositions[indexA]);
+    dvec3 positionB = d3in(currentPositions[indexB]);
 
 
     // ------------------------------------------------------------
     // Spring geometry
     // ------------------------------------------------------------
 
-    dvec3 delta =
-        positionB - positionA;
+    dvec3 delta = positionB - positionA;
 
-    double distanceSquared =
-        dot(delta, delta);
+    double distanceSquared = dot(delta, delta);
 
     if (distanceSquared < 1e-12)
     {
         return;
     }
 
-    double distance =
-        sqrt(distanceSquared);
+    double distance = sqrt(distanceSquared);
 
-    dvec3 direction =
-        delta / distance;
+    dvec3 direction = delta / distance;
 
 
     // ------------------------------------------------------------
@@ -223,21 +131,12 @@ void main()
     // Promote it to double for the calculation.
     // ------------------------------------------------------------
 
-    double restLength =
-        double(spring.length);
-
-
+    double restLength = double(spring.length);
     // C = currentLength - restLength
-
-    double constraint =
-        distance - restLength;
+    double constraint = distance - restLength;
 
 
-    // Spring gradient magnitude.
-
-    double magnitude =
-        springStiffness * constraint;
-
+    double gradientMagnitude = springStiffness * constraint;
 
     // ------------------------------------------------------------
     // Gradient contribution
@@ -245,10 +144,10 @@ void main()
 
 
     dvec3 gradientA =
-        -magnitude * direction * dt * dt;
+        -gradientMagnitude * direction * dt * dt;
 
     dvec3 gradientB =
-         magnitude * direction * dt * dt;
+         gradientMagnitude * direction * dt * dt;
 
 
     // ------------------------------------------------------------
@@ -258,13 +157,20 @@ void main()
     // Accumulation is double/lock.
     // ------------------------------------------------------------
 
-    AtomicAddD3(
-        indexA,
-        gradientA
-    );
+    double massA = masses[indexA];
+    double massB = masses[indexB];
 
-    AtomicAddD3(
-        indexB,
-        gradientB
-    );
+    if(massA > 0){
+        AtomicAddD3(
+            indexA,
+            gradientA
+        );
+    }
+
+    if(massB > 0){
+        AtomicAddD3(
+            indexB,
+            gradientB
+        );
+    }
 }

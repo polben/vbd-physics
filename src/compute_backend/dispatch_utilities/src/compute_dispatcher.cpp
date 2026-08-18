@@ -12,7 +12,7 @@ ComputeDispatcher::ComputeDispatcher(OpenglContext* context, ComputeBufferManage
 }
 
 
-bool ComputeDispatcher::Dispatch(const std::string& shaderFileName, const DispatchConfig& dispatchConfig, double* outElapsed)
+bool ComputeDispatcher::Dispatch(const std::string& shaderFileName, const DispatchConfig& dispatchConfig, double* outElapsed, int* outDispatchedGroupCount)
 {
     ActivateContext active(openglContext);
 
@@ -112,10 +112,17 @@ bool ComputeDispatcher::Dispatch(const std::string& shaderFileName, const Dispat
         }
     }
 
-    int groupSize = shaderParser.getLocalSizeX();
+    GLint workGroupSize[3];
+
+    glGetProgramiv(
+        shaderProgram,
+        GL_COMPUTE_WORK_GROUP_SIZE,
+        workGroupSize
+    );
+
 
     const unsigned int groupCount =
-            (dispatchConfig.numThreads + groupSize - 1) / groupSize;
+            (dispatchConfig.numThreads + workGroupSize[0] - 1) / workGroupSize[0];
             
     auto start = std::chrono::high_resolution_clock::now();
 
@@ -136,6 +143,10 @@ bool ComputeDispatcher::Dispatch(const std::string& shaderFileName, const Dispat
 
     if(outElapsed){
         *outElapsed = elapsed.count();
+    }
+
+    if(outDispatchedGroupCount){
+        *outDispatchedGroupCount = groupCount;
     }
 
     DispatchInfo& dispatchInfo = dispatchInfoMap[shaderFileName];

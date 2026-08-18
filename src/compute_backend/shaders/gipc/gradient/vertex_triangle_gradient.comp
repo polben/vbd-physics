@@ -52,7 +52,7 @@ layout(std430, binding = 3) buffer TriangleBuffer
 };
 
 
-dvec3 dv3(double3 value)
+dvec3 d3in(double3 value)
 {
     return dvec3(
         value.x,
@@ -62,7 +62,7 @@ dvec3 dv3(double3 value)
 }
 
 
-double3 dv3out(dvec3 value)
+double3 d3out(dvec3 value)
 {
     double3 result;
 
@@ -629,7 +629,7 @@ void main()
 
 
     dvec3 oldGradient =
-        dv3(
+        d3in(
             gradient[index]
         );
 
@@ -639,7 +639,7 @@ void main()
 
 
     dvec3 position =
-        dv3(
+        d3in(
             positions[index]
         );
 
@@ -671,17 +671,17 @@ void main()
 
 
         dvec3 A =
-            dv3(
+            d3in(
                 positions[tri.a]
             );
 
         dvec3 B =
-            dv3(
+            d3in(
                 positions[tri.b]
             );
 
         dvec3 C =
-            dv3(
+            d3in(
                 positions[tri.c]
             );
 
@@ -809,7 +809,7 @@ void main()
     // --------------------------------------------------------
 
     gradient[index] =
-        dv3out(
+        d3out(
             oldGradient +
             barrierGradientValue *
             dt2 *

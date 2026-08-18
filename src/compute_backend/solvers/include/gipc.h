@@ -13,14 +13,7 @@ private:
     double3 gravity = double3(float3(0, -9.81, 0));
     //double3 gravity = double3(float3(0, 0, 0));
 
-    double springStiffness = 100.0;
-    double barrierStiffness = 10000.0;
-
-    double barrierEpsilon = 0.1;
-    
-    double accdVertexScale = 0.8;
-
-    double accdSafety = 0.9;
+    double springStiffness = 2000.0;
 
 private:
 
@@ -58,26 +51,17 @@ private:
 
     void initialGradient(SimulationSettings& stepSettings);
     void springGradient(SimulationSettings& stepSettings);
-    void wallBarrierGradient(SimulationSettings& stepSettings);
-    void vertexTriangleBarrierGradient(SimulationSettings& stepSettings);
 
     void newtonStep(SimulationSettings& stepSettings, int* totalCgIterations);
 
     void initialAP(SimulationSettings& settings);
     void springAP(SimulationSettings& settings);
-    void wallBarrierHessians(SimulationSettings& stepSettings);
-    void vertexTriangleBarrierHessian(SimulationSettings& stepSettings);
     
     void finishIteration(SimulationSettings& stepSettings);
-
-    void applyParallelBuffer(const std::string& source, const std::string& target);
-    void resetParallelFloat3Buffer(const std::string& target);
-
-    void calculateMinTOI(SimulationSettings& stepSettings, bool* success, double* feasableStepSize);
 
 private:
     void CheckGlError(const char* caller);
     void printDouble3Buffer(std::string b, int numElements, int stride);
     void printFloat3Buffer(std::string b, int numElements, int stride);
-
+    void printDispatchInformation();
 };

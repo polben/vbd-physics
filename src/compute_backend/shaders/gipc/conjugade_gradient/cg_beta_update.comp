@@ -9,12 +9,12 @@ struct double3
     double z;
 };
 
-dvec3 dv3(double3 value)
+dvec3 d3in(double3 value)
 {
     return dvec3(value.x, value.y, value.z);
 }
 
-double3 dv3out(dvec3 value)
+double3 d3out(dvec3 value)
 {
     double3 result;
     result.x = value.x;
@@ -46,10 +46,10 @@ void main()
         return;
     }
 
-    dvec3 direction = dv3(p[index]);
-    dvec3 residual = dv3(r[index]);
+    dvec3 direction = d3in(p[index]);
+    dvec3 residual = d3in(r[index]);
 
-    p[index] = dv3out(
+    p[index] = d3out(
         direction * beta + residual
     );
 }

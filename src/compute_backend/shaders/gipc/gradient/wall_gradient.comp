@@ -35,12 +35,12 @@ layout(std430, binding = 1) buffer GradientBuffer
 
 
 
-dvec3 dv3(double3 value)
+dvec3 d3in(double3 value)
 {
     return dvec3(value.x, value.y, value.z);
 }
 
-double3 dv3out(dvec3 value)
+double3 d3out(dvec3 value)
 {
     double3 result;
     result.x = value.x;
@@ -132,8 +132,8 @@ void main()
     }
 
     double dt2 = dt * dt;
-    dvec3 oldGradient = dv3(gradients[index]);
-    dvec3 position = dv3(positions[index]);
+    dvec3 oldGradient = d3in(gradients[index]);
+    dvec3 position = d3in(positions[index]);
     dvec3 d3BarrierGradient = dvec3(0);
 
 
@@ -160,5 +160,5 @@ void main()
     }
 
 
-    gradients[index] = dv3out(oldGradient + d3BarrierGradient * dt * dt * barrierStiffness);
+    gradients[index] = d3out(oldGradient + d3BarrierGradient * dt * dt * barrierStiffness);
 }

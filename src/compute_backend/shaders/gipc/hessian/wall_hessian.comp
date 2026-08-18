@@ -40,12 +40,12 @@ layout(std430, binding = 2) buffer HessianVectorBuffer
 
 
 
-dvec3 dv3(double3 value)
+dvec3 d3in(double3 value)
 {
     return dvec3(value.x, value.y, value.z);
 }
 
-double3 dv3out(dvec3 value)
+double3 d3out(dvec3 value)
 {
     double3 result;
     result.x = value.x;
@@ -139,13 +139,13 @@ void main()
     }
 
     double dt2 = dt * dt;
-    dvec3 oldAp = dv3(ap[index]);
+    dvec3 oldAp = d3in(ap[index]);
     dvec3 barrierAp = dvec3(0);
-    dvec3 currentDir = dv3(p[index]);
+    dvec3 currentDir = d3in(p[index]);
 
 
     dvec3 position =
-        dv3(positions[index]);
+        d3in(positions[index]);
 
 
     ClosestPoint closest =
@@ -175,5 +175,5 @@ void main()
     }
 
 
-    ap[index] = dv3out(oldAp + barrierAp * dt * dt * barrierStiffness);
+    ap[index] = d3out(oldAp + barrierAp * dt * dt * barrierStiffness);
 }

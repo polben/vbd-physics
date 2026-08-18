@@ -109,7 +109,6 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
     finishConfig.Buffer(X0);
     finishConfig.Buffer(VELOCITY);
     finishConfig.Buffer(X);
-    finishConfig.Buffer(INFO);
 
     finishConfig.Uniform("numVertices", NumVertices());
     finishConfig.Uniform("dt", stepSettings.deltaTime);
@@ -125,12 +124,10 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
 
     std::cout << "GIPC: [timestep=" << timestep << ", elapsed=" << elapsedSec.count() << "s, newton=" << i << ", totalCg=" << totalCgIterations << "]" << std::endl;
 
-    const auto& dispatchInfoMap = dispatcher->GetDispatchInfoMap();
-
-    for(const auto& [name, dispatchInfo] : dispatchInfoMap){
-        //std::cout << "name=" << name << ", dispatched=" << dispatchInfo.numInvocations << ", avgTime=" << dispatchInfo.avgExecutionTime << ", total=" << dispatchInfo.totalExecutionTime << std::endl;
+    bool printDispatchInfo = false;
+    if(printDispatchInfo){
+        printDispatchInformation();
     }
-    
 }
 
 void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
@@ -141,6 +138,7 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
     initCG.Buffer(AP);
     initCG.Buffer(GRADIENT);
     initCG.Buffer(DX); // = 0
+    initCG.Buffer(MASS);
 
     initCG.Uniform(NUM_VERTICES, NumVertices());
 
@@ -219,73 +217,6 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
     }
 }
 
-void GIPC::calculateMinTOI(SimulationSettings& stepSettings, bool* success, double* feasableStepSize){
-    // calculate intersection between:
-    //      x and x + dx
-
-
-    ////////////// Reset vertex accd, toi = 1
-    DispatchConfig accdResetConfig(NumVertices());
-    accdResetConfig.Buffer(MIN_FEASABLE_STEP_SIZE);
-    accdResetConfig.Uniform(NUM_VERTICES, NumVertices());
-    dispatcher->Dispatch("accd_reset.comp", accdResetConfig);
-
-    
-    /////////////// TOIs, marching toward (1-fraction)*distance
-    /////////////// Wall TOI
-    DispatchConfig wallToiConfig(NumVertices());
-    wallToiConfig.Buffer(X);
-    wallToiConfig.Buffer(DX);
-    wallToiConfig.Buffer(MIN_FEASABLE_STEP_SIZE);
-
-    wallToiConfig.Uniform("numVertices", NumVertices());
-    wallToiConfig.Uniform("minBounds", double3(stepSettings.bounds.min));
-    wallToiConfig.Uniform("maxBounds", double3(stepSettings.bounds.max));
-    wallToiConfig.Uniform("accdVertexScale", accdVertexScale);
-    wallToiConfig.Uniform("safetyFactor", accdSafety);
-
-    dispatcher->Dispatch("wall_toi.comp", wallToiConfig);
-
-    // Triangle Vectex TOI
-    /*DispatchConfig vertexTriangleToiConfig(NumVertices());
-    vertexTriangleToiConfig.Buffer(X);
-    vertexTriangleToiConfig.Buffer(DX);
-    vertexTriangleToiConfig.Buffer(MIN_FEASABLE_STEP_SIZE);
-    vertexTriangleToiConfig.Buffer(TRIANGLES);
-
-    vertexTriangleToiConfig.Uniform("numVertices", NumVertices());
-    vertexTriangleToiConfig.Uniform("numTriangles", NumTriangles());
-    vertexTriangleToiConfig.Uniform("accdVertexScale", accdVertexScale);
-    vertexTriangleToiConfig.Uniform("safetyFactor", accdSafety);
-
-    dispatcher->Dispatch("vertex_triangle_toi.comp", vertexTriangleToiConfig);*/
-
-
-    double minTOI = 1.0;
-
-    std::vector<double> tois;
-    bufferManager->getData(MIN_FEASABLE_STEP_SIZE, tois);
-
-    for(int i = 0; i < tois.size(); i++){
-        double t = tois[i];
-
-        if(t < 0){
-            std::cerr << "TOI: " << i << " is invalid" << std::endl;
-            *success = false;
-            *feasableStepSize = 0.0;
-            return;
-        }
-
-        if(tois[i] < minTOI){
-            minTOI = tois[i];
-        }
-    }
-
-    *success = true;
-    *feasableStepSize = minTOI;
-}
-
-
 /// Gradients
 
 void GIPC::initialGradient(SimulationSettings& stepSettings){
@@ -299,7 +230,7 @@ void GIPC::initialGradient(SimulationSettings& stepSettings){
     initalConfig.Uniform("gravity", gravity);
     initalConfig.Uniform("dt", stepSettings.deltaTime);
 
-    dispatcher->Dispatch("inital_gradient.comp", initalConfig);
+    dispatcher->Dispatch("initial_gradient.comp", initalConfig);
 }
 
 
@@ -318,7 +249,7 @@ void GIPC::springGradient(
     );
 
     springGradientConfig.Buffer(X);
-    springGradientConfig.Buffer(INFO);
+    springGradientConfig.Buffer(MASS);
     springGradientConfig.Buffer(LOCK_BUFFER);
     springGradientConfig.Buffer(GRADIENT);
     springGradientConfig.Buffer(DISTANCE);
@@ -329,39 +260,6 @@ void GIPC::springGradient(
 
 
     dispatcher->Dispatch("spring_gradient.comp", springGradientConfig);
-}
-
-void GIPC::wallBarrierGradient(SimulationSettings& stepSettings){
-    DispatchConfig wallBarrierConfig(NumVertices());
-    wallBarrierConfig.Buffer(X);
-    wallBarrierConfig.Buffer(GRADIENT);
-    
-    wallBarrierConfig.Uniform("numElements", NumVertices());
-    wallBarrierConfig.Uniform("barrierEpsilon", barrierEpsilon);
-    wallBarrierConfig.Uniform("wallMin", double3(stepSettings.bounds.min));
-    wallBarrierConfig.Uniform("wallMax", double3(stepSettings.bounds.max));
-    wallBarrierConfig.Uniform("dt", stepSettings.deltaTime);
-    wallBarrierConfig.Uniform("barrierStiffness", barrierStiffness);
-
-    dispatcher->Dispatch("wall_gradient.comp", wallBarrierConfig);
-
-}
-
-void GIPC::vertexTriangleBarrierGradient(SimulationSettings& stepSettings){
-    DispatchConfig vertexTriangleGradientConfig(NumVertices());
-    vertexTriangleGradientConfig.Buffer(X);
-    vertexTriangleGradientConfig.Buffer(DX);
-    vertexTriangleGradientConfig.Buffer(GRADIENT);
-    vertexTriangleGradientConfig.Buffer(TRIANGLES);
-
-    vertexTriangleGradientConfig.Uniform("numVertices", NumVertices());
-    vertexTriangleGradientConfig.Uniform("numTriangles", NumTriangles());
-    vertexTriangleGradientConfig.Uniform("barrierEpsilon", barrierEpsilon);
-    vertexTriangleGradientConfig.Uniform("dt", stepSettings.deltaTime);
-    vertexTriangleGradientConfig.Uniform("barrierStiffness", barrierStiffness);
-
-    dispatcher->Dispatch("vertex_triangle_gradient.comp", vertexTriangleGradientConfig);
-
 }
 
 /// Hessians
@@ -394,6 +292,7 @@ void GIPC::springAP(
     springHessianConfig.Buffer(LOCK_BUFFER);
     springHessianConfig.Buffer(AP);
     springHessianConfig.Buffer(DISTANCE);
+    springHessianConfig.Buffer(MASS);
 
 
 
@@ -405,39 +304,6 @@ void GIPC::springAP(
     dispatcher->Dispatch("spring_hessians.comp", springHessianConfig);
 }
 
-void GIPC::wallBarrierHessians(SimulationSettings& stepSettings){
-    DispatchConfig wallBarrierConfig(NumVertices());
-
-    wallBarrierConfig.Buffer(X);
-    wallBarrierConfig.Buffer(P);
-    wallBarrierConfig.Buffer(AP);
-
-    wallBarrierConfig.Uniform("numElements", NumVertices());
-    wallBarrierConfig.Uniform("barrierEpsilon", barrierEpsilon);
-    wallBarrierConfig.Uniform("wallMin",double3(stepSettings.bounds.min));
-    wallBarrierConfig.Uniform("wallMax",double3(stepSettings.bounds.max));
-    wallBarrierConfig.Uniform("dt", stepSettings.deltaTime);
-    wallBarrierConfig.Uniform("barrierStiffness", barrierStiffness);
-
-    dispatcher->Dispatch("wall_hessian.comp", wallBarrierConfig);
-}
-
-void GIPC::vertexTriangleBarrierHessian(SimulationSettings& stepSettings){
-    DispatchConfig vertexTriangleHessianConfig(NumVertices());
-    vertexTriangleHessianConfig.Buffer(X);
-    vertexTriangleHessianConfig.Buffer(P);
-    vertexTriangleHessianConfig.Buffer(AP);
-    vertexTriangleHessianConfig.Buffer(TRIANGLES);
-    
-    vertexTriangleHessianConfig.Uniform("numVertices", NumVertices());
-    vertexTriangleHessianConfig.Uniform("numTriangles", NumTriangles());
-    vertexTriangleHessianConfig.Uniform("barrierEpsilon", barrierEpsilon);
-    vertexTriangleHessianConfig.Uniform("dt", stepSettings.deltaTime);
-    vertexTriangleHessianConfig.Uniform("barrierStiffness", barrierStiffness);
-
-    dispatcher->Dispatch("vertex_triangle_hessian.comp", vertexTriangleHessianConfig);
-
-}
 
 /// Buffers and utils
 
@@ -478,22 +344,6 @@ void GIPC::CheckGlError(const char* caller)
     }
 }
 
-
-void GIPC::applyParallelBuffer(const std::string& float3source, const std::string& double3destination){
-    DispatchConfig applyParallelConfig(NumVertices());
-    applyParallelConfig.Buffer(float3source);
-    applyParallelConfig.Buffer(double3destination);
-    applyParallelConfig.Uniform(NUM_VERTICES,NumVertices());
-    dispatcher->Dispatch("apply_parallel.comp", applyParallelConfig);
-}
-
-void GIPC::resetParallelFloat3Buffer(const std::string& float3target){
-    DispatchConfig resetFloat3(NumVertices());
-    resetFloat3.Buffer(float3target);
-    resetFloat3.Uniform(NUM_VERTICES, NumVertices());
-    dispatcher->Dispatch("reset_parallel.comp", resetFloat3);
-}
-
 #include <iomanip>
 
 void GIPC::printDouble3Buffer(std::string b, int numElements, int stride) {
@@ -525,4 +375,31 @@ void GIPC::printFloat3Buffer(std::string b, int numElements, int stride) {
     }
 
     std::cout << "\n";
+}
+
+void GIPC::printDispatchInformation(){
+    const auto& dispatchInfoMap = dispatcher->GetDispatchInfoMap();
+
+    std::vector<std::pair<std::string, const DispatchInfo*>> sorted;
+    sorted.reserve(dispatchInfoMap.size());
+
+    for (const auto& [name, dispatchInfo] : dispatchInfoMap) {
+        sorted.emplace_back(name, &dispatchInfo);
+    }
+
+    std::sort(sorted.begin(), sorted.end(),
+        [](const auto& a, const auto& b) {
+            return a.second->totalExecutionTime > b.second->totalExecutionTime;
+        });
+
+    for (const auto& [name, dispatchInfo] : sorted) {
+        std::cout
+            << "name=" << name
+            << ", dispatched=" << dispatchInfo->numInvocations
+            << ", avgTime=" << dispatchInfo->avgExecutionTime
+            << ", total=" << dispatchInfo->totalExecutionTime
+            << std::endl;
+    }
+
+    std::cout << std::endl;
 }

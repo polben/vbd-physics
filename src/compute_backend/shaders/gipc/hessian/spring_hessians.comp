@@ -17,12 +17,12 @@ struct distanceconstraint
     float lambda;
 };
 
-dvec3 dv3(double3 v)
+dvec3 d3in(double3 v)
 {
     return dvec3(v.x, v.y, v.z);
 }
 
-double3 dv3out(dvec3 v)
+double3 d3out(dvec3 v)
 {
     double3 result;
     result.x = v.x;
@@ -31,81 +31,54 @@ double3 dv3out(dvec3 v)
     return result;
 }
 
+
+
 uniform int numDistances;
 uniform double springStiffness;
 uniform double dt;
 
-
-// ------------------------------------------------------------
-// Buffers
-// ------------------------------------------------------------
 
 layout(std430, binding = 0) buffer Positions
 {
     double3 positions[];
 };
 
-
 layout(std430, binding = 1) buffer CGDirection
 {
     double3 p[];
 };
 
-
-/*
- * Per vertex lock.
- *
- * Used to emulate atomic double3 accumulation.
- */
-layout(std430, binding = 2) coherent buffer LockBuffer
+layout(std430, binding = 2) buffer LockBuffer
 {
     uint locks[];
 };
 
-
-/*
- * AP is physically double3[].
- *
- * The Hessian calculation and accumulation
- * both remain double precision.
- */
-layout(std430, binding = 3) coherent buffer HessianVector
+layout(std430, binding = 3) buffer HessianVector
 {
     double3 AP[];
 };
-
 
 layout(std430, binding = 4) buffer Edges
 {
     distanceconstraint distanceConstraints[];
 };
 
+layout(std430, binding = 5) buffer Masses
+{
+    double masses[];
+};
 
 
-// ------------------------------------------------------------
-// Atomic double3 accumulation
-// ------------------------------------------------------------
 
 bool AtomicAddD3Helper(int index, dvec3 addValue)
 {
-    uint swapped = atomicCompSwap(locks[index],0u,1u);
+    uint swapped = atomicCompSwap(locks[index], 0u, 1u);
     
     if(swapped != 0u){
         return false;
     }
 
-    //memoryBarrierBuffer();
-
-    dvec3 oldValue =
-        dvec3(
-            AP[index].x,
-            AP[index].y,
-            AP[index].z
-        );
-
-    AP[index] = dv3out(oldValue + addValue);
-
-    //memoryBarrierBuffer();
+    AP[index] = d3out(d3in(AP[index]) + addValue);
 
     atomicExchange(locks[index], 0u);
 
@@ -117,16 +90,9 @@ void AtomicAddD3(
     int index,
     dvec3 value)
 {
-    bool finished = false;
-
-    while(!finished)
-    {
-        finished =
-            AtomicAddD3Helper(
-                index,
-                value
-            );
-    }
+    while(
+        !AtomicAddD3Helper(index, value)
+    );
 }
 
 
@@ -140,39 +106,21 @@ void main()
         return;
     }
 
-    distanceconstraint spring =
-        distanceConstraints[springIndex];
-
+    distanceconstraint spring = distanceConstraints[springIndex];
     int indexA = spring.indexA;
     int indexB = spring.indexB;
-
-
-    // ------------------------------------------------------------
-    // Current spring geometry
-    // ------------------------------------------------------------
-
-    dvec3 positionA =
-        dv3(positions[indexA]);
-
-    dvec3 positionB =
-        dv3(positions[indexB]);
-
-    dvec3 delta =
-        positionB - positionA;
-
-    double distanceSquared =
-        dot(delta, delta);
+    dvec3 positionA = d3in(positions[indexA]);
+    dvec3 positionB = d3in(positions[indexB]);
+    dvec3 delta = positionB - positionA;
+    double distanceSquared = dot(delta, delta);
 
     if (distanceSquared < 1e-12)
     {
         return;
     }
 
-    double distance =
-        sqrt(distanceSquared);
-
-    dvec3 n =
-        delta / distance;
+    double distance = sqrt(distanceSquared);
+    dvec3 n = delta / distance;
 
 
     // ------------------------------------------------------------
@@ -180,10 +128,10 @@ void main()
     // ------------------------------------------------------------
 
     dvec3 pA =
-        dv3(p[indexA]);
+        d3in(p[indexA]);
 
     dvec3 pB =
-        dv3(p[indexB]);
+        d3in(p[indexB]);
 
     dvec3 pRelative =
         pB - pA;
@@ -221,20 +169,20 @@ void main()
 
 
 
-    // ------------------------------------------------------------
-    // Scatter to the two vertices.
-    //
-    // Calculation is double.
-    // Accumulation is double/lock.
-    // ------------------------------------------------------------
+    double massA = masses[indexA];
+    double massB = masses[indexB];
 
-    AtomicAddD3(
-        indexA,
-        -HRelative
-    );
+    if(massA > 0.0){
+        AtomicAddD3(
+            indexA,
+            -HRelative
+        );
+    }
 
-    AtomicAddD3(
-        indexB,
-        HRelative
-    );
+    if(massB > 0.0){
+        AtomicAddD3(
+            indexB,
+            HRelative
+        );
+    }
 }

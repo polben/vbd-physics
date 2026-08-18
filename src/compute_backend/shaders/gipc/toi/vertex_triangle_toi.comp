@@ -16,12 +16,12 @@ struct double3
 };
 
 
-dvec3 dv3(double3 value)
+dvec3 d3in(double3 value)
 {
     return dvec3(value.x, value.y, value.z);
 }
 
-double3 dv3out(dvec3 value)
+double3 d3out(dvec3 value)
 {
     double3 result;
     result.x = value.x;
@@ -404,10 +404,10 @@ void main()
     }
 
     dvec3 vertex =
-        dv3(xs[index]);
+        d3in(xs[index]);
 
     dvec3 newVertex =
-        vertex + dv3(dxs[index]);
+        vertex + d3in(dxs[index]);
 
     double minToi =
         1.0;
@@ -431,22 +431,22 @@ void main()
         }
 
         dvec3 triangleA =
-            dv3(xs[t.a]);
+            d3in(xs[t.a]);
 
         dvec3 triangleB =
-            dv3(xs[t.b]);
+            d3in(xs[t.b]);
 
         dvec3 triangleC =
-            dv3(xs[t.c]);
+            d3in(xs[t.c]);
 
         dvec3 newTriangleA =
-            triangleA + dv3(dxs[t.a]);
+            triangleA + d3in(dxs[t.a]);
 
         dvec3 newTriangleB =
-            triangleB + dv3(dxs[t.b]);
+            triangleB + d3in(dxs[t.b]);
 
         dvec3 newTriangleC =
-            triangleC + dv3(dxs[t.c]);
+            triangleC + d3in(dxs[t.c]);
 
         double toi =
             VertexTriangleTOI(

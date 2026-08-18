@@ -9,12 +9,12 @@ struct double3
     double z;
 };
 
-dvec3 dv3(double3 value)
+dvec3 d3in(double3 value)
 {
     return dvec3(value.x, value.y, value.z);
 }
 
-double3 dv3out(dvec3 value)
+double3 d3out(dvec3 value)
 {
     double3 result;
     result.x = value.x;
@@ -56,14 +56,14 @@ void main()
         return;
     }
 
-    dvec3 sumDx = dv3(sumDxs[index]);
-    dvec3 dx = dv3(dxs[index]) * feasableStep;
+    dvec3 sumDx = d3in(sumDxs[index]);
+    dvec3 dx = d3in(dxs[index]) * feasableStep;
 
     sumDx += dx;
 
-    sumDxs[index] = dv3out(sumDx);
+    sumDxs[index] = d3out(sumDx);
 
-    dvec3 x0 = dv3(x0s[index]);
+    dvec3 x0 = d3in(x0s[index]);
 
-    x[index] = dv3out(x0 + sumDx);
+    x[index] = d3out(x0 + sumDx);
 }

@@ -2,13 +2,6 @@
 
 layout(local_size_x = 64) in;
 
-struct float3
-{
-    float x;
-    float y;
-    float z;
-};
-
 struct double3
 {
     double x;
@@ -16,32 +9,15 @@ struct double3
     double z;
 };
 
-struct particleinfo
-{
-    float radius;
-    int flag;
-    int bodyIndex;
-    float mass;
-
-    float3 locality;
-};
-
 uniform int numVertices;
 uniform double dt;
 
-const int DynamicBit = 1 << 0;
-
-bool IsDynamic(particleinfo info)
-{
-    return (info.flag & DynamicBit) != 0;
-}
-
-dvec3 dv3(double3 value)
+dvec3 d3in(double3 value)
 {
     return dvec3(value.x, value.y, value.z);
 }
 
-double3 dv3out(dvec3 value)
+double3 d3out(dvec3 value)
 {
     double3 result;
     result.x = value.x;
@@ -67,11 +43,6 @@ layout(std430, binding = 2) buffer X
     double3 xs[];
 };
 
-layout(std430, binding = 3) buffer Infos
-{
-    particleinfo infos[];
-};
-
 
 void main()
 {
@@ -81,15 +52,12 @@ void main()
         return;
     }
 
-    dvec3 prevPosition = dv3(positions[index]);
-    dvec3 newPosition = dv3(xs[index]);
+    dvec3 prevPosition = d3in(positions[index]);
+    dvec3 newPosition = d3in(xs[index]);
 
     dvec3 newVelocity = (newPosition - prevPosition) / dt;
 
-    particleinfo info = infos[index];
+    positions[index] = d3out(newPosition);
+    velocities[index] = d3out(newVelocity);
 
-    if(IsDynamic(info)){
-        positions[index] = dv3out(newPosition);
-        velocities[index] = dv3out(newVelocity);
-    }
 }

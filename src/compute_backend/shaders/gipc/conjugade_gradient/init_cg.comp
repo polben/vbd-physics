@@ -9,12 +9,12 @@ struct double3
     double z;
 };
 
-dvec3 dv3(double3 value)
+dvec3 d3in(double3 value)
 {
     return dvec3(value.x, value.y, value.z);
 }
 
-double3 dv3out(dvec3 value)
+double3 d3out(dvec3 value)
 {
     double3 result;
     result.x = value.x;
@@ -50,6 +50,11 @@ layout(std430, binding = 4) buffer DX
     double3 dx[];
 };
 
+layout(std430, binding = 5) buffer Masses
+{
+    double masses[];
+};
+
 
 void main()
 {
@@ -60,10 +65,16 @@ void main()
         return;
     }
 
-    dvec3 gradient = dv3(gradients[index]);
+    dvec3 gradient = d3in(gradients[index]);
 
-    r[index] = dv3out(-gradient);
-    p[index] = dv3out(-gradient);
+    if(masses[index] > 0.0){
+        r[index] = d3out(-gradient);
+        p[index] = d3out(-gradient);
+    }else{
+        r[index] = double3(0.0, 0.0, 0.0);
+        p[index] = double3(0.0, 0.0, 0.0);
+    }
+
     ap[index] = double3(0.0, 0.0, 0.0);
-    dx[index] = double3(0.0, 0.0, 0.0);
+        dx[index] = double3(0.0, 0.0, 0.0);
 }
