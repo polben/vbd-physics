@@ -1,5 +1,6 @@
 #pragma once
 
+#include "graphics_data.h"
 #include "opengl_context.h"
 #include "scalars_math.h"
 #include "simulation_container.h"
@@ -12,12 +13,12 @@ class SolverBase{
 public:
 
     SolverBase(OpenglContext* computeContext);
-    virtual void Integrate(SimulationSettings& stepSettings) = 0;
+    virtual void Integrate(SimulationSettings& stepSettings, GraphicsData* debugGraphics = nullptr) = 0;
 
     void AddBody(const bodyid& bodyId, 
         const std::vector<float3> positions, const std::vector<float3> velocities,
         const std::vector<distanceconstraint>& springs, const std::vector<int>& tetras,
-        const std::vector<triangle>& triangleIndices, const std::vector<int>& edgeIndices,
+        const std::vector<triangle>& triangleIndices, const std::vector<edge>& edges,
         const std::vector<particleinfo>& positionInfos);
 
     const std::vector<bodyid>& GetLoadedBodies() const;
@@ -25,7 +26,7 @@ public:
     int NumDistances() const;
     int NumTetras() const;
     int NumTriangles() const;
-    //int NumEdges() const;
+    int NumEdges() const;
 
     void GetPositions(std::vector<float3>& outPositions);
 public:

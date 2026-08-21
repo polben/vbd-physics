@@ -7,10 +7,11 @@
 
 enum UniformType{
     INT = 0,
-    FLOAT = 1,
-    FLOAT3 = 2,
-    DOUBLE = 3,
-    DOUBLE3 = 4,
+    UINT = 1,
+    FLOAT = 2,
+    FLOAT3 = 3,
+    DOUBLE = 4,
+    DOUBLE3 = 5,
 };
 
 class ComputeUniform{
@@ -45,6 +46,12 @@ public:
         this->type = UniformType::DOUBLE3;
     }
 
+    ComputeUniform(std::string name, unsigned int value){
+        this->uIntValue = value;
+        this->name = name;
+        this->type = UniformType::UINT;
+    }
+
     UniformType GetType() const{
         return type;
     }
@@ -52,6 +59,7 @@ public:
 public:
     std::string name;
     int intValue;
+    unsigned int uIntValue;
     float floatValue;
     float3 float3Value;
     double doubleValue;

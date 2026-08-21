@@ -1,0 +1,117 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+struct double3
+{
+    double x;
+    double y;
+    double z;
+};
+
+dvec3 d3in(double3 value)
+{
+    return dvec3(value.x, value.y, value.z);
+}
+
+double3 d3out(dvec3 value)
+{
+    return double3(value.x, value.y, value.z);
+}
+
+struct daabb{
+    double3 minPos;
+    double3 maxPos;
+};
+
+
+uniform int numElements;
+uniform dvec3 minDab;
+uniform dvec3 maxDab;
+
+layout(std430, binding = 0) readonly buffer Dabs
+{
+    daabb dabs[];
+};
+
+layout(std430, binding = 1) buffer MortonCodes
+{
+    uint mortonCodes[];
+};
+
+const double GRID_RESOLUTION = 1024.0;
+const double EPS = 1e-20;
+
+uint InterleaveBits(uint value)
+{
+    value &= 0x000003FFu;
+
+    value =
+        (value | (value << 16)) &
+        0x030000FFu;
+
+    value =
+        (value | (value << 8)) &
+        0x0300F00Fu;
+
+    value =
+        (value | (value << 4)) &
+        0x030C30C3u;
+
+    value =
+        (value | (value << 2)) &
+        0x09249249u;
+
+    return value;
+}
+
+uint ComputeMortonCode(uvec3 gridPos)
+{
+    return
+        InterleaveBits(gridPos.x) |
+        (InterleaveBits(gridPos.y) << 1) |
+        (InterleaveBits(gridPos.z) << 2);
+}
+
+uint MortonFromPoint(dvec3 center, dvec3 minBound, dvec3 maxBound)
+{
+    dvec3 extent = maxBound - minBound;
+
+    if (extent.x <= EPS){
+        extent.x = 1.0;
+    }
+
+    if (extent.y <= EPS){
+        extent.y = 1.0;
+    }
+
+    if (extent.z <= EPS){
+        extent.z = 1.0;
+    }
+
+    dvec3 normalized = clamp((center - minBound) / extent, dvec3(0.0), dvec3(1.0));
+
+    uvec3 grid = uvec3(normalized * (GRID_RESOLUTION - 1.0));
+
+    return ComputeMortonCode(grid);
+}
+
+
+
+
+
+void main(){
+
+    int edgeIndex = int(gl_GlobalInvocationID.x);
+
+    if(edgeIndex >= numElements){
+        return;
+    }
+    
+    daabb dab = dabs[edgeIndex];
+    dvec3 minPos = d3in(dab.minPos);
+    dvec3 maxPos = d3in(dab.maxPos);
+    dvec3 center = (minPos + maxPos) * 0.5;
+
+    mortonCodes[edgeIndex] = MortonFromPoint(center, minDab, maxDab);
+}

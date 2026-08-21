@@ -38,6 +38,8 @@ add_library(corelibs
     external/imgui/backends/imgui_impl_opengl3.cpp
 
     # compute backend
+    src/compute_backend/compute_utilities/src/bvh_builder.cpp
+
     src/compute_backend/shader_utils/src/activate_context.cpp
     src/compute_backend/shader_utils/src/compute_buffer_manager.cpp
     src/compute_backend/shader_utils/src/compute_shader.cpp

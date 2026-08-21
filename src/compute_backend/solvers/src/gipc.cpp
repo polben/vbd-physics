@@ -1,11 +1,14 @@
 #include "gipc.h"
+#include "bvh_builder.h"
 #include "compute_dispatcher.h"
 #include "dispatch_config.h"
+#include "graphics_data.h"
 #include "scalars_math.h"
 #include "simulation_settings.h"
 #include "solver_base.h"
 #include <iostream>
 #include <memory>
+#include <random>
 #include <string>
 #include <vector>
 #include "compute_utilities.h"
@@ -13,6 +16,7 @@
 GIPC::GIPC(OpenglContext* solverContext) : SolverBase(solverContext){
 
     this->dispatcher = std::make_unique<ComputeDispatcher>(solverContext, bufferManager.get());
+    this->bvhBuilder = std::make_unique<BvhBuilder>(dispatcher.get());
 
     bufferManager->addBuffer(GRADIENT);
     bufferManager->addBuffer(X);
@@ -34,7 +38,11 @@ GIPC::GIPC(OpenglContext* solverContext) : SolverBase(solverContext){
 
 bool failedToConverge = false;
 
-void GIPC::Integrate(SimulationSettings& stepSettings){
+void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
+
+    //ComputeUtilities::TestRadixSort(bufferManager.get(), dispatcher.get());
+    //ComputeUtilities::TestPrefixSum(bufferManager.get(), dispatcher.get());
+    //return;
 
     if(failedToConverge){
         return;
@@ -60,11 +68,14 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
 
     dispatcher->Dispatch("init_gipc.comp", initConfig);
 
+    bool edgeBvhBuilt = bvhBuilder->BuildEdgeBvh(X, EDGES, debugData);
+    if(!edgeBvhBuilt){
+        return;
+    }
+
     int MaxNewtonIterations = 100;
     int i = 0;
     double convergenceEpsilon = 0.001;
-
-
     int totalCgIterations = 0;
 
     while(i < MaxNewtonIterations){
@@ -76,6 +87,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings){
 
         initialGradient(stepSettings);
         springGradient(stepSettings);
+
 
         double maxGradient = std::sqrt(
             ComputeUtilities::Double3MaxLengthSquared(dispatcher.get(), NumVertices(), GRADIENT)

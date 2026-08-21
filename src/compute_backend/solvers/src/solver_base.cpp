@@ -25,7 +25,7 @@ void SolverBase::AddBody(
     const bodyid& bodyId, const std::vector<float3> positions,
     const std::vector<float3> velocities, const std::vector<distanceconstraint>& distances, 
     const std::vector<int>& tetras, const std::vector<triangle>& triangles, 
-    const std::vector<int>& edgeIndices, const std::vector<particleinfo>& positionInfos)
+    const std::vector<edge>& edges, const std::vector<particleinfo>& positionInfos)
 {
     if(positions.empty()){
         std::cerr << "Cannot upload body with no positions" << std::endl;
@@ -50,6 +50,7 @@ void SolverBase::AddBody(
 
     bufferManager->AppendData(DISTANCE, distances);
     bufferManager->AppendData(TRIANGLES, triangles);
+    bufferManager->AppendData(EDGES, edges);
 
 
     loadedBodies.push_back(bodyId);
@@ -85,6 +86,6 @@ int SolverBase::NumTetras() const{ // 0
 int SolverBase::NumTriangles() const{ // 0
     return bufferManager->NumElements(TRIANGLES);
 };
-/*int SolverBase::NumEdges() const{ // 0
+int SolverBase::NumEdges() const{
     return bufferManager->NumElements(EDGES);
-};*/
+};

@@ -37,7 +37,9 @@ void SimulationContainer::NextFrame(SimulationSettings& stepSettings){
     stepped = true;
 
     ActivateContext guard(this);
-    solver->Integrate(stepSettings);
+    solver->Integrate(stepSettings, &debugGraphics);
+
+    
 }
 
 
@@ -46,7 +48,8 @@ GraphicsData SimulationContainer::GetGraphicsData(){
 
     if(debugGraphics.hasData()){
         simulationVisuals.Add(debugGraphics);
-        debugGraphics.dropData();
+        std::cout << "debug data is not cleared" << std::endl;
+        //debugGraphics.dropData();
     }
 
     solver->GetPositions(outPositions);

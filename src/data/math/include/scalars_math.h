@@ -245,6 +245,22 @@
         return a;
     }
 
+    struct edge{
+    public:
+        edge(){
+            a = 0;
+            b = 0;
+        };
+
+        edge(int a, int b) {
+            this->a = a;
+            this->b = b;
+        }
+
+        int a;
+        int b;
+    };
+
     struct double3{
         double x;
         double y;
@@ -256,6 +272,12 @@
             y = 0;
             z = 0;
         };
+
+        double3(double x, double y, double z){
+            this->x = x;
+            this->y = y;
+            this->z = z;
+        }
 
         double3(const float3& fv3){
             x = fv3.x;
@@ -1053,6 +1075,11 @@ inline const mat4 mat4::Zero = mat4::zero();
 
         constexpr aabb() = default;
         constexpr aabb(const float3& min_, const float3& max_) : min(min_), max(max_) {}
+
+        constexpr aabb(const double3& min, const double3& max) {
+            this->min = float3(min.x, min.y, min.z);
+            this->max = float3(max.x, max.y, max.z);
+        }
 
         static const aabb Inverted;
         static const aabb Infinite;

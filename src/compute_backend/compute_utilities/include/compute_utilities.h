@@ -1,15 +1,32 @@
 #pragma once
 
+#include "bvh_builder.h"
 #include "compute_buffer_manager.h"
 #include "compute_dispatcher.h"
 #include "dispatch_config.h"
+#include "scalars_math.h"
 
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <random>
 #include <string>
+#include <utility>
 #include <vector>
 class ComputeUtilities{
 
     inline static std::string UTIL_DOUBLE1_BUFFER_1 = "double1_1";
     inline static std::string UTIL_DOUBLE1_BUFFER_2 = "double1_2";
+    inline static std::string UTIL_DAABB_BUFFER_1 = "daabb_1";
+    inline static std::string UTIL_DAABB_BUFFER_2 = "daabb_2";
+
+    inline static std::string UTIL_BUCKETS1 = "buckets1";
+    inline static std::string UTIL_BUCKETS2 = "buckets2";
+    inline static std::string UTIL_KEYS = "util_keys1";
+    inline static std::string UTIL_VALUES = "util_keys2";
+
+    inline static std::string UTIL_PREFIX_1 = "utilPrefixBuffer1";
+
 
 public:
 
@@ -350,7 +367,357 @@ static double Double3Dot(
     return dotProduct;
 }
 
-private:
+
+static double StensilPrefixSum(const std::string& IN_values, const std::string& OUT_values, int numElements, int elementSize, ComputeDispatcher* dispatcher){
+    if (numElements <= 0 || elementSize <= 0)
+    {
+        std::cerr << "Invalid arguments for prefix sum" << std::endl;
+        return 9999.0;
+    }
+
+    ComputeBufferManager* bufferManager = dispatcher->GetBufferManager();
+
+    DispatchConfig prefixSumConfig(numElements * elementSize);
+    prefixSumConfig.Buffer(IN_values);
+    prefixSumConfig.Buffer(OUT_values);
+
+    prefixSumConfig.Uniform("numElements", (unsigned int)numElements);
+    prefixSumConfig.Uniform("elementSize", (unsigned int)elementSize);
+
+    double elapsed;
+    dispatcher->Dispatch("prefix_sum.comp", prefixSumConfig, &elapsed);
+    return elapsed;
+}
+
+static void printBuffer(std::string name, int numElements, int elementSize, ComputeBufferManager* bufferManager){
+    std::vector<unsigned int> inputValues;
+    bufferManager->getData(name, inputValues);
+    std::cout << name << std::endl;
+    for(int i = 0; i < numElements; i++){
+        for(int j = i * elementSize; j < i * elementSize + elementSize; j++) {
+            std::cout << inputValues[j] << " ";
+        }
+        std::cout << std::endl;
+    }
+
+}
+
+static void CheckGlError(const char* caller)
+{
+    GLenum err;
+    while ((err = glGetError()) != GL_NO_ERROR)
+    {
+        std::cerr << "OpenGL error after "
+                  << caller
+                  << ": 0x"
+                  << std::hex << err
+                  << std::dec
+                  << std::endl;
+    }
+}
+
+static double PrefixScan(
+    const std::string& IN_values,
+    const std::string& OUT_values,
+    int numElements,
+    int elementSize,
+    ComputeDispatcher* dispatcher)
+{
+    if (numElements <= 0 || elementSize <= 0)
+    {
+        std::cerr << "Invalid arguments for prefix scan" << std::endl;
+        return 9999.0;
+    }
+
+    ensureBuffer<unsigned int>(UTIL_PREFIX_1, numElements * elementSize, dispatcher->GetBufferManager());
+
+    
+    DispatchConfig copyInputConfig(numElements * elementSize);
+    copyInputConfig.Buffer(IN_values);
+    copyInputConfig.Buffer(UTIL_PREFIX_1);
+
+    copyInputConfig.Uniform("numElements", (unsigned int)numElements);
+    copyInputConfig.Uniform("elementSize", (unsigned int)elementSize);
+
+    dispatcher->Dispatch("scan_copy.comp", copyInputConfig);
+
+    //printBuffer(UTIL_PREFIX_1, numElements, elementSize, dispatcher->GetBufferManager());
+
+    double elapsed = 0.0;
+    bool needCopy = false;
+    std::string inputBuffer  = UTIL_PREFIX_1;
+    std::string outputBuffer = OUT_values;
+
+    unsigned int logElements = 1;
+    unsigned int iteration = 1;
+    //std::cout << "numelements="<<numElements<<std::endl;
+    //std::cout << "elementSize="<<elementSize<<std::endl;
+
+    while(logElements < numElements){
+        
+        //std::cout << "iteration, logelements=" << iteration << "," << logElements  << std::endl;
+
+        DispatchConfig config(numElements);
+
+        config.Buffer(inputBuffer);
+        config.Buffer(outputBuffer);
+
+        config.Uniform("numElements",(unsigned int)numElements);
+        config.Uniform("elementSize",(unsigned int)elementSize);
+        config.Uniform("d", (unsigned int)iteration);
+
+        double e = 0.0;
+        dispatcher->Dispatch("scan.comp",config,&e);
+        elapsed += e;
+
+        //printBuffer(inputBuffer, numElements, elementSize, dispatcher->GetBufferManager());
+        //printBuffer(outputBuffer, numElements, elementSize, dispatcher->GetBufferManager());
+
+        // Double buffering
+        std::swap(inputBuffer, outputBuffer);
+        needCopy = !needCopy;
+        
+        logElements *= 2;
+        iteration++;
+    }
+
+    if(outputBuffer == OUT_values){
+        //std::cout << "needed copy!!!!!!!!!!!!!!!!!!!!!!!" << std::endl;
+
+        DispatchConfig scanCopyConfig(numElements * elementSize);
+        scanCopyConfig.Buffer(inputBuffer);
+        scanCopyConfig.Buffer(outputBuffer);
+
+        scanCopyConfig.Uniform("numElements", (unsigned int)numElements);
+        scanCopyConfig.Uniform("elementSize", (unsigned int)elementSize);
+
+        dispatcher->Dispatch("scan_copy.comp", scanCopyConfig);
+    }
+
+    //printBuffer(OUT_values, numElements, elementSize, dispatcher->GetBufferManager());
+
+    DispatchConfig shiftConfig(numElements * elementSize);
+    shiftConfig.Buffer(IN_values);
+    shiftConfig.Buffer(OUT_values);
+
+    shiftConfig.Uniform("numElements", (unsigned int)numElements);
+    shiftConfig.Uniform("elementSize", (unsigned int)elementSize);
+
+    dispatcher->Dispatch("scan_shift.comp", shiftConfig);
+
+    //printBuffer(OUT_values, numElements, elementSize, dispatcher->GetBufferManager());
+
+    return elapsed;
+}
+
+
+static void Radix(std::string& IN_keys, std::string& IN_values, ComputeDispatcher* dispatcher, int numElements){
+    if (numElements <= 0)
+    {
+        std::cerr << "Cant reduce 0 elements" << std::endl;
+        return;
+    }
+
+    ComputeBufferManager* bufferManager = dispatcher->GetBufferManager();
+
+    const unsigned int numGroups =
+        (numElements + 255) / 256;
+
+    const unsigned int histogramElements =
+        numGroups * 16;
+
+    ensureBuffer<unsigned int>(
+        UTIL_BUCKETS1,
+        histogramElements,
+        bufferManager);
+
+    ensureBuffer<unsigned int>(
+        UTIL_BUCKETS2,
+        histogramElements,
+        bufferManager);
+
+    ensureBuffer<unsigned int>(
+        UTIL_KEYS,
+        numElements,
+        bufferManager);
+
+    ensureBuffer<unsigned int>(
+        UTIL_VALUES,
+        numElements,
+        bufferManager);
+
+
+    std::string SRC_KEY = IN_keys;
+    std::string SRC_VALUE = IN_values;
+
+    std::string DST_KEY = UTIL_KEYS;
+    std::string DST_VALUE = UTIL_VALUES;
+
+    
+
+    double e;
+    double histoTime = 0;
+    double prefixTime = 0;
+    double scatterTime = 0;
+
+    for (unsigned int shift = 0; shift < 32; shift += 4){
+
+        DispatchConfig localRadixConfig(/*number of threads to dispatch*/numElements);
+        localRadixConfig.Buffer(SRC_KEY);
+        localRadixConfig.Buffer(SRC_VALUE);
+        localRadixConfig.Buffer(UTIL_BUCKETS1);
+
+        localRadixConfig.Uniform("numElements", (unsigned int)numElements);
+        localRadixConfig.Uniform("shift", (unsigned int)shift);
+
+        int dispatchedGroups;
+        dispatcher->Dispatch("local_radix.comp", localRadixConfig, &e, &dispatchedGroups);
+        histoTime += e;
+
+
+        double e = ComputeUtilities::PrefixScan(UTIL_BUCKETS1, UTIL_BUCKETS2, dispatchedGroups, 16, dispatcher);
+        prefixTime += e;
+
+        DispatchConfig scatterConfig(numElements);
+        scatterConfig.Buffer(UTIL_BUCKETS2);
+        scatterConfig.Buffer(UTIL_BUCKETS1);
+        scatterConfig.Buffer(SRC_KEY);
+        scatterConfig.Buffer(SRC_VALUE);
+        scatterConfig.Buffer(DST_KEY);
+        scatterConfig.Buffer(DST_VALUE);
+
+
+        scatterConfig.Uniform("numElements", (unsigned int)numElements);
+        scatterConfig.Uniform("numBlocks", (unsigned int)dispatchedGroups);
+        scatterConfig.Uniform("shift", (unsigned int)shift);
+
+        dispatcher->Dispatch("scatter.comp", scatterConfig, &e);
+        scatterTime += e;
+
+        std::swap(SRC_KEY, DST_KEY);
+        std::swap(SRC_VALUE, DST_VALUE);
+    }
+
+    /*std::cout << "Elements sorted=" << numElements << "Elapsed time=" << (histoTime + prefixTime + scatterTime) << std::endl;
+    std::cout << "Elements sorted=" << numElements << "Histo=" << histoTime << std::endl;
+    std::cout << "Elements sorted=" << numElements << "Prefix=" << prefixTime << std::endl;
+    std::cout << "Elements sorted=" << numElements << "Scatter=" << scatterTime << std::endl;*/
+}
+
+[[nodiscard]]
+static daabb MaxDAABBReduction(
+    ComputeDispatcher* dispatcher,
+    int numElements,
+    const std::string& IN_DAABB)
+{
+    if (numElements <= 0)
+    {
+        std::cerr << "Cant reduce 0 elements" << std::endl;
+        return daabb();
+    }
+
+    ComputeBufferManager* bufferManager = dispatcher->GetBufferManager();
+
+    ensureBuffer<daabb>(
+        UTIL_DAABB_BUFFER_1,
+        numElements,
+        bufferManager);
+
+    ensureBuffer<daabb>(
+        UTIL_DAABB_BUFFER_2,
+        numElements,
+        bufferManager);
+
+    // Benchmark 4/8/16 on your target hardware.
+    constexpr int ELEMENTS_PER_THREAD = 4;
+
+    std::string ping = UTIL_DAABB_BUFFER_1;
+    std::string pong = UTIL_DAABB_BUFFER_2;
+
+    int elementsToReduce = numElements;
+    int passNumber = 0;
+
+    while (elementsToReduce > 1)
+    {
+
+        int threadsNeeded =
+            (elementsToReduce + ELEMENTS_PER_THREAD - 1)
+            / ELEMENTS_PER_THREAD;
+
+        DispatchConfig reductionConfig(threadsNeeded);
+
+        reductionConfig.Buffer(IN_DAABB);
+        reductionConfig.Buffer(ping);
+        reductionConfig.Buffer(pong);
+
+        reductionConfig.Uniform(
+            "elementsToReduce",
+            elementsToReduce);
+
+        reductionConfig.Uniform(
+            "elementsPerThread",
+            ELEMENTS_PER_THREAD);
+
+        reductionConfig.Uniform(
+            "passNumber",
+            passNumber);
+        
+        int dispatchedNum = 0;
+
+        dispatcher->Dispatch(
+            "union_daabb_reduction.comp",
+            reductionConfig, nullptr, &dispatchedNum);
+
+        // The output becomes the input of the next pass.
+        std::swap(ping, pong);
+
+        elementsToReduce = dispatchedNum;
+        ++passNumber;
+    }
+
+
+    std::string resultBuffer;
+
+    if (numElements == 1)
+    {
+        resultBuffer = IN_DAABB;
+    }else{
+        resultBuffer = ping;
+    }
+
+    GLuint resultBufferId = 0;
+
+    if (!bufferManager->getBufferId(
+            resultBuffer,
+            resultBufferId))
+    {
+        std::cerr << resultBuffer
+                  << " does not exist."
+                  << std::endl;
+
+        return daabb();
+    }
+
+    daabb maxDAABB;
+
+    glBindBuffer(
+        GL_SHADER_STORAGE_BUFFER,
+        resultBufferId);
+
+    glGetBufferSubData(
+        GL_SHADER_STORAGE_BUFFER,
+        0,
+        sizeof(daabb),
+        &maxDAABB);
+
+    glBindBuffer(
+        GL_SHADER_STORAGE_BUFFER,
+        0);
+
+    return maxDAABB;
+}
+
+public:
 
     template<typename T>
     static void ensureBuffer(const std::string& requiredBufferName, int requiredNumElements, ComputeBufferManager* bufferManager){
@@ -363,6 +730,234 @@ private:
         if(requiredNumElements > numElementsHelper){
             bufferManager->AppendData(requiredBufferName, std::vector<T>(requiredNumElements - numElementsHelper));
         }
+    }
+
+    static void TestPrefixSum(ComputeBufferManager* bufferManager, ComputeDispatcher* dispatcher){
+        
+        int elementSize = 16;
+        int numElements = 100;
+        
+        
+        std::string buckets = "inputBuckets";
+        std::string bucketsPrefixed = "bucketsPrefixed";
+        ComputeUtilities::ensureBuffer<unsigned int>(buckets, numElements * elementSize, bufferManager);
+        ComputeUtilities::ensureBuffer<unsigned int>(bucketsPrefixed, numElements * elementSize, bufferManager);
+
+        std::vector<unsigned int> inputData(elementSize * numElements);
+        std::vector<unsigned int> outputData(elementSize * numElements);
+        for(int i = 0; i < elementSize * numElements; i++){
+            inputData[i] = 1;
+        }
+        bufferManager->setData(buckets, inputData);
+
+        StensilPrefixSum(buckets, bucketsPrefixed, numElements, elementSize, dispatcher);
+
+
+
+        std::vector<unsigned int> groundTruth;
+        bufferManager->getData(bucketsPrefixed, groundTruth);
+
+        std::cout << "ground truth: "<< std::endl;
+        printBuffer(buckets, numElements, elementSize, bufferManager);
+        printBuffer(bucketsPrefixed, numElements, elementSize, bufferManager);
+        // leaves input data unchanged
+
+
+
+        for(int i = 0; i < elementSize * numElements; i++){
+            inputData[i] = 1;
+            outputData[i] = 0;
+        }
+        bufferManager->setData(buckets, inputData);
+        bufferManager->setData(bucketsPrefixed, outputData);
+
+        PrefixScan(buckets, bucketsPrefixed, elementSize, numElements, dispatcher);
+
+        std::vector<unsigned int> scanResult;
+        bufferManager->getData(bucketsPrefixed, scanResult);
+
+        std::cout << "scan results: "<< std::endl;
+        printBuffer(buckets, numElements, elementSize, bufferManager);
+        printBuffer(bucketsPrefixed, numElements, elementSize, bufferManager);
+
+        for(int i = 0; i < scanResult.size(); i++){
+            if(scanResult[i] != groundTruth[i]){
+                std::cerr << "prefix sum failed" << std::endl;
+                return;
+            }
+        }
+
+        std::cout << "prefix sum passed "<< std::endl;
+    }
+
+
+    static void TestRadixSort(ComputeBufferManager* bufferManager, ComputeDispatcher* dispatcher){
+        const int numKeys = 1000000;
+
+        std::string keys = "keys";
+        std::string values = "values";
+
+        ComputeUtilities::ensureBuffer<unsigned int>(
+            keys, numKeys, bufferManager);
+
+        ComputeUtilities::ensureBuffer<unsigned int>(
+            values, numKeys, bufferManager);
+
+        std::vector<unsigned int> k(numKeys);
+        std::vector<unsigned int> v(numKeys);
+
+        // ------------------------------------------------------------
+        // Generate random test data
+        // ------------------------------------------------------------
+
+        std::mt19937 rng(12345); // fixed seed = reproducible test
+
+        // Keep the key range relatively small so we get many duplicates.
+        // This tests stable sorting properly.
+        std::uniform_int_distribution<unsigned int> keyDistribution(
+            0,
+            100000
+        );
+
+        for (int i = 0; i < numKeys; ++i)
+        {
+            k[i] = keyDistribution(rng);
+            v[i] = i;
+        }
+
+        // ------------------------------------------------------------
+        // Create CPU ground truth
+        // ------------------------------------------------------------
+
+        std::vector<unsigned int> groundTruthKeys = k;
+        std::vector<unsigned int> groundTruthValues = v;
+
+        std::vector<std::pair<unsigned int, unsigned int>> pairs;
+        pairs.reserve(numKeys);
+
+        for (int i = 0; i < numKeys; ++i)
+        {
+            pairs.emplace_back(k[i], v[i]);
+        }
+
+        auto start = std::chrono::high_resolution_clock::now();
+
+        std::stable_sort(
+            pairs.begin(),
+            pairs.end(),
+            [](const auto& a, const auto& b)
+            {
+                return a.first < b.first;
+            }
+        );
+
+        auto end = std::chrono::high_resolution_clock::now();
+
+        std::chrono::duration<double> elapsed = end - start;
+
+        std::cout << "CPU: " << elapsed.count() << std::endl;
+
+
+        for (int i = 0; i < numKeys; ++i)
+        {
+            groundTruthKeys[i] = pairs[i].first;
+            groundTruthValues[i] = pairs[i].second;
+        }
+
+        // ------------------------------------------------------------
+        // Upload test data
+        // ------------------------------------------------------------
+
+        bufferManager->setData(keys, k);
+        bufferManager->setData(values, v);
+
+        // ------------------------------------------------------------
+        // GPU radix sort
+        // ------------------------------------------------------------
+
+        ComputeUtilities::Radix(
+            keys,
+            values,
+            dispatcher,
+            numKeys
+        );
+
+        
+
+        // ------------------------------------------------------------
+        // Read GPU result
+        // ------------------------------------------------------------
+
+        std::vector<unsigned int> gpuKeys;
+        std::vector<unsigned int> gpuValues;
+
+        bufferManager->getData(keys, gpuKeys);
+        bufferManager->getData(values, gpuValues);
+
+        // ------------------------------------------------------------
+        // Compare against CPU ground truth
+        // ------------------------------------------------------------
+
+        bool success = true;
+
+        if (gpuKeys.size() != groundTruthKeys.size())
+        {
+            std::cerr
+                << "Key size mismatch!"
+                << "\nGPU:      " << gpuKeys.size()
+                << "\nExpected: " << groundTruthKeys.size()
+                << std::endl;
+
+            success = false;
+        }
+
+        if (gpuValues.size() != groundTruthValues.size())
+        {
+            std::cerr
+                << "Value size mismatch!"
+                << "\nGPU:      " << gpuValues.size()
+                << "\nExpected: " << groundTruthValues.size()
+                << std::endl;
+
+            success = false;
+        }
+
+        const size_t count = std::min(
+            gpuKeys.size(),
+            groundTruthKeys.size()
+        );
+
+        for (size_t i = 0; i < count; ++i)
+        {
+            if (gpuKeys[i] != groundTruthKeys[i] ||
+                gpuValues[i] != groundTruthValues[i])
+            {
+                std::cerr
+                    << "\nRADIX SORT FAILED"
+                    << "\nMismatch at index: " << i
+                    << "\n"
+                    << "GPU key:       " << gpuKeys[i]
+                    << "\n"
+                    << "Expected key:  " << groundTruthKeys[i]
+                    << "\n"
+                    << "GPU value:     " << gpuValues[i]
+                    << "\n"
+                    << "Expected value:" << groundTruthValues[i]
+                    << std::endl;
+
+                success = false;
+                break;
+            }
+        }
+
+        if (success)
+        {
+            std::cout
+                << "RADIX SORT PASSED"
+                << "\nElements: " << numKeys
+                << std::endl;
+        }
+
     }
 
 };

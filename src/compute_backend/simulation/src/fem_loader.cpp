@@ -114,12 +114,18 @@ bool FemLoader::TransferToSimulation(const FemData* femData, bodyid* outLoadedBo
 
     GlobalizeTriangleIndices(triangles, particleStart);
 
+    // EDGES
+    std::vector<edge> edges;
+    edges.reserve(distances.size());
+    for(const distanceconstraint& dc : distances){
+        edges.push_back(edge(dc.indexA, dc.indexB));
+    }
+
 
     // dummy variables
     std::vector<int> tetrahedrons;
-    std::vector<int> edgeIndices;
 
-    solver->AddBody(result, initialPositions, initialVelocities, distances, tetrahedrons, triangles, edgeIndices, infos);
+    solver->AddBody(result, initialPositions, initialVelocities, distances, tetrahedrons, triangles, edges, infos);
 
 
     if(outLoadedBody){

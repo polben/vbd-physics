@@ -1,13 +1,16 @@
+#include "bvh_builder.h"
 #include "compute_dispatcher.h"
+#include "graphics_data.h"
 #include "opengl_context.h"
 #include "solver_base.h"
+#include <memory>
 #include <string>
 
 class GIPC : public SolverBase{
 
 public:
     GIPC(OpenglContext* solverContext);
-    void Integrate(SimulationSettings& stepSettings) override;
+    void Integrate(SimulationSettings& stepSettings, GraphicsData* debugData) override;
 
 private:
     double3 gravity = double3(float3(0, -9.81, 0));
@@ -34,6 +37,7 @@ private:
 
 
     std::unique_ptr<ComputeDispatcher> dispatcher;
+    std::unique_ptr<BvhBuilder> bvhBuilder;
 
     const std::string NUM_VERTICES = "numVertices";
 
