@@ -1272,15 +1272,15 @@ inline const mat4 mat4::Zero = mat4::zero();
               lambda(0.0f) {}
     };
 
-    struct treenode
+    struct treenode2
     {
         int parent = 0;
         int left = 0;
         int right = 0;
         int objectindex = 0;
 
-        constexpr treenode() = default;
-        constexpr treenode(int parent_, int left_, int right_, int objectindex_)
+        constexpr treenode2() = default;
+        constexpr treenode2(int parent_, int left_, int right_, int objectindex_)
             : parent(parent_), left(left_), right(right_), objectindex(objectindex_) {}
     };
 

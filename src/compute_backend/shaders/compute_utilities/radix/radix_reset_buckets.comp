@@ -1,0 +1,19 @@
+#version 430
+
+layout(local_size_x = 256) in;
+
+uniform uint numElements;
+uniform uint elementSize;
+
+layout(std430, binding = 0) buffer Buckets
+{
+    uint buckets[];
+};
+
+void main(){
+    if(gl_GlobalInvocationID.x >= numElements * elementSize){
+        return;
+    }
+
+    buckets[gl_GlobalInvocationID.x] = 0u;
+}

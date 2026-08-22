@@ -1,0 +1,41 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+struct treenode{
+    int parent;
+    int left;
+    int right;
+    int objectIndex;
+};
+
+uniform uint totalNodes;
+
+layout(std430, binding = 0) buffer TreeNodes
+{
+    treenode treeNodes[];
+};
+
+void main(){
+
+    int nodeIndex = int(gl_GlobalInvocationID.x);
+    if(nodeIndex >= totalNodes){
+        return;
+    }
+
+    treenode node = treeNodes[nodeIndex];
+
+    if (node.left >= 0)
+    {
+        treenode leftNode = treeNodes[node.left];
+        leftNode.parent = nodeIndex;
+        treeNodes[node.left] = leftNode;
+    }
+
+    if (node.right >= 0)
+    {
+        treenode rightNode = treeNodes[node.right];
+        rightNode.parent = nodeIndex;
+        treeNodes[node.right] = rightNode;
+    }
+}

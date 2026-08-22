@@ -1,0 +1,157 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+struct treenode{
+    int parent;
+    int left;
+    int right;
+    int objectIndex;
+};
+
+uniform uint numInternals;
+uniform uint numLeafs;
+
+layout(std430, binding = 0) readonly buffer MortonCodes
+{
+    uint mortonCodes[];
+};
+
+layout(std430, binding = 1) buffer TreeNodes
+{
+    treenode treeNodes[];
+};
+
+int CountLeadingZeros32(uint x)
+{
+    if (x == 0){
+        return 32;
+    }
+
+    int count = 0;
+    uint mask = 0x80000000u;
+
+    while ((x & mask) == 0)
+    {
+        count++;
+        mask >>= 1;
+    }
+
+    return count;
+}
+
+int Delta(
+    int i,
+    int j,
+    int n)
+{
+    if (j < 0 || j >= n){
+        return -1;
+    }
+
+    uint a = mortonCodes[i];
+    uint b = mortonCodes[j];
+
+    if (a != b){
+        return CountLeadingZeros32(a ^ b);
+    }
+
+    // Duplicate Morton codes: append index logically.
+    return 32 + CountLeadingZeros32(uint(i) ^ uint(j));
+}
+
+int LeafBase(int n)
+{
+    return n - 1;
+}
+
+int LeafNodeIndex(int leafIdx, int n)
+{
+    return LeafBase(n) + leafIdx;
+}
+
+
+void main(){
+
+    int i = int(gl_GlobalInvocationID.x);
+
+    if(i >= int(numInternals)){
+        return;
+    }
+
+    int n = int(numLeafs);
+
+    
+
+    int deltaNext = Delta(i, i + 1, n);
+    int deltaPrev = Delta(i, i - 1, n);
+
+    int d;
+    if((deltaNext - deltaPrev) >= 0){
+        d = 1;
+    }else{
+        d = -1;
+    }
+
+    int deltaMin = Delta(i, i - d, n);
+
+    int lmax = 2;
+    while (Delta(i, i + lmax * d, n) > deltaMin)
+    {
+        lmax <<= 1;
+    }
+
+    int l = 0;
+    for (int t = lmax >> 1; t > 0; t >>= 1)
+    {
+        if (Delta(i, i + (l + t) * d, n) > deltaMin){
+            l += t;
+        }
+    }
+
+    int j = i + l * d;
+
+    int deltaNode = Delta(i, j, n);
+
+    int s = 0;
+    int div = 1;
+    
+    while (div < l){
+        div <<= 1;
+    }
+
+    div >>= 1;
+
+    for (int t2 = div; t2 > 0; t2 >>= 1)
+    {
+        if (s + t2 < l && Delta(i, i + (s + t2) * d, n) > deltaNode)
+        {
+            s += t2;
+        }
+    }
+
+    int gamma = i + s * d + min(d, 0);
+
+    int leftChild;
+    int rightChild;
+
+    if(min(i, j) == gamma){
+        leftChild = LeafNodeIndex(gamma, n);
+    }else{
+        leftChild = gamma;
+    }
+
+    if(max(i, j) == gamma + 1){
+        rightChild = LeafNodeIndex(gamma + 1, n);
+    }else{
+        rightChild = gamma + 1;
+    }
+
+    treenode node;
+    node.parent = -1;
+    node.left = leftChild;
+    node.right = rightChild;
+    node.objectIndex = -1;
+
+    treeNodes[i] = node;
+}

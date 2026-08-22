@@ -68,8 +68,9 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
 
     dispatcher->Dispatch("init_gipc.comp", initConfig);
 
-    bool edgeBvhBuilt = bvhBuilder->BuildEdgeBvh(X, EDGES, debugData);
-    if(!edgeBvhBuilt){
+    bool bvhSuccess = bvhBuilder->BuildEdgeBvh(X, EDGES, debugData);
+    if(!bvhSuccess){
+        std::cerr << "Could not build bvh" << std::endl; 
         return;
     }
 

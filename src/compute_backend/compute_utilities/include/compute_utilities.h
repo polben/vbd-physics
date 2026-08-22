@@ -27,6 +27,8 @@ class ComputeUtilities{
 
     inline static std::string UTIL_PREFIX_1 = "utilPrefixBuffer1";
 
+    inline static std::string UTIL_RANK_1 = "ranksBuffer";
+
 
 public:
 
@@ -467,7 +469,7 @@ static double PrefixScan(
         config.Uniform("d", (unsigned int)iteration);
 
         double e = 0.0;
-        dispatcher->Dispatch("scan.comp",config,&e);
+        dispatcher->Dispatch("scan_scan.comp",config,&e);
         elapsed += e;
 
         //printBuffer(inputBuffer, numElements, elementSize, dispatcher->GetBufferManager());
@@ -511,29 +513,30 @@ static double PrefixScan(
 }
 
 
-static void Radix(std::string& IN_keys, std::string& IN_values, ComputeDispatcher* dispatcher, int numElements){
+static void Radix(std::string& IN_keys, std::string& IN_values, ComputeDispatcher* dispatcher, int numElements, bool print = false){
     if (numElements <= 0)
     {
         std::cerr << "Cant reduce 0 elements" << std::endl;
         return;
     }
 
+    const int bucketSize = 16; // 2^4
+
     ComputeBufferManager* bufferManager = dispatcher->GetBufferManager();
 
     const unsigned int numGroups =
         (numElements + 255) / 256;
 
-    const unsigned int histogramElements =
-        numGroups * 16;
+    const unsigned int bucketArraySizes = numGroups * bucketSize;
 
     ensureBuffer<unsigned int>(
         UTIL_BUCKETS1,
-        histogramElements,
+        bucketArraySizes,
         bufferManager);
 
     ensureBuffer<unsigned int>(
         UTIL_BUCKETS2,
-        histogramElements,
+        bucketArraySizes,
         bufferManager);
 
     ensureBuffer<unsigned int>(
@@ -543,6 +546,11 @@ static void Radix(std::string& IN_keys, std::string& IN_values, ComputeDispatche
 
     ensureBuffer<unsigned int>(
         UTIL_VALUES,
+        numElements,
+        bufferManager);
+
+    ensureBuffer<unsigned int>(
+        UTIL_RANK_1,
         numElements,
         bufferManager);
 
@@ -562,20 +570,22 @@ static void Radix(std::string& IN_keys, std::string& IN_values, ComputeDispatche
 
     for (unsigned int shift = 0; shift < 32; shift += 4){
 
+        // faster to calculate buckets into shared memory then write then at once
+        // 10x faster than atomic adding into global memory
         DispatchConfig localRadixConfig(/*number of threads to dispatch*/numElements);
         localRadixConfig.Buffer(SRC_KEY);
-        localRadixConfig.Buffer(SRC_VALUE);
         localRadixConfig.Buffer(UTIL_BUCKETS1);
+        localRadixConfig.Buffer(UTIL_RANK_1);
 
         localRadixConfig.Uniform("numElements", (unsigned int)numElements);
         localRadixConfig.Uniform("shift", (unsigned int)shift);
 
         int dispatchedGroups;
-        dispatcher->Dispatch("local_radix.comp", localRadixConfig, &e, &dispatchedGroups);
+        dispatcher->Dispatch("radix_local.comp", localRadixConfig, &e, &dispatchedGroups);
         histoTime += e;
 
 
-        double e = ComputeUtilities::PrefixScan(UTIL_BUCKETS1, UTIL_BUCKETS2, dispatchedGroups, 16, dispatcher);
+        double e = ComputeUtilities::PrefixScan(UTIL_BUCKETS1, UTIL_BUCKETS2, dispatchedGroups, bucketSize, dispatcher);
         prefixTime += e;
 
         DispatchConfig scatterConfig(numElements);
@@ -585,23 +595,27 @@ static void Radix(std::string& IN_keys, std::string& IN_values, ComputeDispatche
         scatterConfig.Buffer(SRC_VALUE);
         scatterConfig.Buffer(DST_KEY);
         scatterConfig.Buffer(DST_VALUE);
+        scatterConfig.Buffer(UTIL_RANK_1);
 
 
         scatterConfig.Uniform("numElements", (unsigned int)numElements);
         scatterConfig.Uniform("numBlocks", (unsigned int)dispatchedGroups);
         scatterConfig.Uniform("shift", (unsigned int)shift);
 
-        dispatcher->Dispatch("scatter.comp", scatterConfig, &e);
+        dispatcher->Dispatch("radix_scatter.comp", scatterConfig, &e);
         scatterTime += e;
 
         std::swap(SRC_KEY, DST_KEY);
         std::swap(SRC_VALUE, DST_VALUE);
     }
 
-    /*std::cout << "Elements sorted=" << numElements << "Elapsed time=" << (histoTime + prefixTime + scatterTime) << std::endl;
-    std::cout << "Elements sorted=" << numElements << "Histo=" << histoTime << std::endl;
-    std::cout << "Elements sorted=" << numElements << "Prefix=" << prefixTime << std::endl;
-    std::cout << "Elements sorted=" << numElements << "Scatter=" << scatterTime << std::endl;*/
+    if(print){
+        std::cout << "Elements sorted=" << numElements << std::endl;
+        std::cout << "Elapsed time=" << (histoTime + prefixTime + scatterTime) << std::endl;
+        std::cout << "Elements sorted=" << numElements << "Histo=" << histoTime << std::endl;
+        std::cout << "Elements sorted=" << numElements << "Prefix=" << prefixTime << std::endl;
+        std::cout << "Elements sorted=" << numElements << "Scatter=" << scatterTime << std::endl;
+    }
 }
 
 [[nodiscard]]
@@ -771,7 +785,7 @@ public:
         bufferManager->setData(buckets, inputData);
         bufferManager->setData(bucketsPrefixed, outputData);
 
-        PrefixScan(buckets, bucketsPrefixed, elementSize, numElements, dispatcher);
+        PrefixScan(buckets, bucketsPrefixed, numElements, elementSize, dispatcher);
 
         std::vector<unsigned int> scanResult;
         bufferManager->getData(bucketsPrefixed, scanResult);

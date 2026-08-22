@@ -24,15 +24,14 @@ void main()
     }
 
     // 2^d
-    uint twoToD = 1u << (d - 1u); // d=1 -> 2^d = 2
-    uint twoTo_D_1 = 1u << (d - 1u); // d = 1 -> 2^(1-1) = 1
+    uint sumOffset = 1u << (d - 1u); // d=1 -> 2^0 = 1
 
     uint elementBase = elementIndex * elementSize;
 
-    if (elementIndex >= twoToD){
+    if (elementIndex >= sumOffset){
         for(int subElementOffset = 0; subElementOffset < elementSize; subElementOffset++)
         {
-            outValues[elementBase + subElementOffset] = inValues[elementBase + subElementOffset - twoTo_D_1 * elementSize] + inValues[elementBase + subElementOffset];
+            outValues[elementBase + subElementOffset] = inValues[elementBase + subElementOffset - sumOffset * elementSize] + inValues[elementBase + subElementOffset];
         }
     }else{
         for(int subElementOffset = 0; subElementOffset < elementSize; subElementOffset++)

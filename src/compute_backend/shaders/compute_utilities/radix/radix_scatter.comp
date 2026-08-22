@@ -40,6 +40,11 @@ layout(std430, binding = 5) buffer OutputValues
     uint outputValues[];
 };
 
+layout(std430, binding = 6) buffer Ranks
+{
+    uint ranks[];
+};
+
 uint prefix(uint code){
     return (code >> shift) & 0xFu; // & 0xb1111 0000 0000 0000 ... = 15u
 }
@@ -75,7 +80,9 @@ void main()
 
 
     // rank within group
-    uint localRank = 0;
+    uint localRank = ranks[gl_GlobalInvocationID.x];
+    
+    /*uint localRank = 0;
     uint groupBase = gl_WorkGroupID.x * gl_WorkGroupSize.x;
 
     for (uint i = 0; i < gl_LocalInvocationID.x; ++i)
@@ -87,7 +94,7 @@ void main()
         {
             ++localRank;
         }
-    }
+    }*/
 
     uint destination =
           globalOffset

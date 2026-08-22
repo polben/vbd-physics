@@ -1,0 +1,50 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+struct treenode{
+    int parent;
+    int left;
+    int right;
+    int objectIndex;
+};
+
+uniform uint totalNodes;
+uniform uint leafStart;
+
+
+layout(std430, binding = 0) buffer TreeNodes
+{
+    treenode treeNodes[];
+};
+
+layout(std430, binding = 1) buffer TreeAtomics
+{
+    uint treeAtomics[];
+};
+
+layout(std430, binding = 2) readonly buffer EdgeIndices
+{
+    uint edgeIndices[];
+};
+
+
+void main(){
+
+
+    if(gl_GlobalInvocationID.x >= totalNodes){
+        return;
+    }
+
+    treeAtomics[gl_GlobalInvocationID.x] = 0u;
+    
+
+    if(gl_GlobalInvocationID.x >= leafStart){
+        uint leafIndex = gl_GlobalInvocationID.x - leafStart;
+
+        treeNodes[gl_GlobalInvocationID.x] = treenode(
+            -1, -1, -1, int(edgeIndices[leafIndex])
+        );
+    }
+
+}

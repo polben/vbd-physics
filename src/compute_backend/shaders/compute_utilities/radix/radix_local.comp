@@ -1,0 +1,84 @@
+#version 430
+
+#define B 4
+#define BUCKETS (1 << B)
+
+layout(local_size_x = 256) in;
+
+uniform uint numElements;
+uniform uint shift;
+
+layout(std430, binding = 0) buffer Keys
+{
+    uint keys[];
+};
+
+layout(std430, binding = 1) buffer GlobalBuckets
+{
+    uint globalBuckets[];
+};
+
+layout(std430, binding = 2) buffer Ranks
+{
+    uint ranks[];
+};
+
+
+shared uint localBuckets[BUCKETS]; // 16
+shared uint localKeys[gl_WorkGroupSize.x]; // = local_size_x
+shared uint localRanks[gl_WorkGroupSize.x]; // = local_size_x
+shared uint localPrefixes[gl_WorkGroupSize.x]; // = local_size_x
+
+/*
+shared uint localValues[gl_WorkGroupSize.x]; // = local_size_x
+
+shared uint localPrefixedBuckets[BUCKETS];  // 16
+shared uint localSortedKeys[gl_WorkGroupSize.x];
+shared uint localSortedValues[gl_WorkGroupSize.x];
+*/
+
+uint prefix(uint code){
+    return (code >> shift) & 0xFu; // & 0xb1111 0000 0000 0000 ... = 15u
+}
+
+void main(){
+
+
+    if(gl_LocalInvocationID.x < BUCKETS){
+        localBuckets[gl_LocalInvocationID.x] = 0;
+    }
+
+    if(gl_GlobalInvocationID.x < numElements){
+        uint key = keys[gl_GlobalInvocationID.x];
+        localKeys[gl_LocalInvocationID.x] = key;
+        localPrefixes[gl_LocalInvocationID.x] = prefix(key);
+    }
+   
+    barrier();
+
+    if(gl_GlobalInvocationID.x < numElements){
+        uint thisKey = localKeys[gl_LocalInvocationID.x];
+        uint thisBucket = prefix(thisKey);
+
+        atomicAdd(localBuckets[thisBucket], 1u);
+
+        uint rank = 0;
+        for(int i = 0; i < gl_LocalInvocationID.x; i++){
+            if(localPrefixes[i] == thisBucket){
+                rank++;
+            }
+        }
+
+        localRanks[gl_LocalInvocationID.x] = rank;
+    }
+    barrier();
+
+    if(gl_LocalInvocationID.x < BUCKETS){
+        globalBuckets[gl_WorkGroupID.x * BUCKETS + gl_LocalInvocationID.x] 
+            = localBuckets[gl_LocalInvocationID.x];
+    }
+
+    if(gl_GlobalInvocationID.x < numElements){
+        ranks[gl_GlobalInvocationID.x] = localRanks[gl_LocalInvocationID.x];
+    }
+}
