@@ -24,7 +24,7 @@ SimulationContainer::~SimulationContainer(){
 
 }
 
-bool stepOnce = false;
+bool stepOnce = true;
 bool stepped = false;
 
 void SimulationContainer::NextFrame(SimulationSettings& stepSettings){
@@ -48,8 +48,8 @@ GraphicsData SimulationContainer::GetGraphicsData(){
 
     if(debugGraphics.hasData()){
         simulationVisuals.Add(debugGraphics);
-        //std::cout << "debug data is not cleared" << std::endl;
-        debugGraphics.dropData();
+        std::cout << "debug data is not cleared" << std::endl;
+        //debugGraphics.dropData();
     }
 
     solver->GetPositions(outPositions);
