@@ -39,6 +39,7 @@ add_library(corelibs
 
     # compute backend
     src/compute_backend/compute_utilities/src/bvh_builder.cpp
+    src/compute_backend/compute_utilities/src/toi_calculator.cpp
 
     src/compute_backend/shader_utils/src/activate_context.cpp
     src/compute_backend/shader_utils/src/compute_buffer_manager.cpp

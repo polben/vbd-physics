@@ -1,6 +1,7 @@
 #include "gipc.h"
 #include "bvh_builder.h"
 #include "compute_dispatcher.h"
+#include "toi_calculator.h"
 #include "dispatch_config.h"
 #include "graphics_data.h"
 #include "scalars_math.h"
@@ -17,6 +18,7 @@ GIPC::GIPC(OpenglContext* solverContext) : SolverBase(solverContext){
 
     this->dispatcher = std::make_unique<ComputeDispatcher>(solverContext, bufferManager.get());
     this->bvhBuilder = std::make_unique<BvhBuilder>(dispatcher.get());
+    this->toiCalculator = std::make_unique<ToiCalculator>(dispatcher.get(), bvhBuilder.get());
 
     bufferManager->addBuffer(GRADIENT);
     bufferManager->addBuffer(X);
@@ -57,38 +59,30 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
     DispatchConfig initConfig(NumVertices());
     initConfig.Buffer(POSITION);
     initConfig.Buffer(INFO);
-
     initConfig.Buffer(MASS); // = info.mass
     initConfig.Buffer(X); // = positions
     initConfig.Buffer(DX); // = 0
     initConfig.Buffer(SUM_DX); // = 0
-
-
     initConfig.Uniform(NUM_VERTICES, NumVertices());
-
     dispatcher->Dispatch("init_gipc.comp", initConfig);
 
-    bool bvhSuccess = bvhBuilder->BuildEdgeBvh(X, EDGES, debugData);
+    bool bvhSuccess = bvhBuilder->BuildEdgeBvh(X, EDGES/*, debugData*/);
     if(!bvhSuccess){
         std::cerr << "Could not build bvh" << std::endl; 
         return;
     }
 
-    int MaxNewtonIterations = 100;
+    int MaxNewtonIterations = 10;
     int i = 0;
     double convergenceEpsilon = 0.001;
     int totalCgIterations = 0;
 
     while(i < MaxNewtonIterations){
-        i++;
-        if(i >= MaxNewtonIterations){
-            failedToConverge = true;
-            break;
-        }
+        
 
         initialGradient(stepSettings);
         springGradient(stepSettings);
-
+        edgeBarrierGradient(stepSettings);
 
         double maxGradient = std::sqrt(
             ComputeUtilities::Double3MaxLengthSquared(dispatcher.get(), NumVertices(), GRADIENT)
@@ -96,8 +90,18 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
         if(maxGradient <= convergenceEpsilon){
             break;
         }
+        i++;
+
         
         newtonStep(stepSettings, &totalCgIterations);
+
+        bvhBuilder->UpdateEnlargeEdge(X, DX, EDGES, debugData);
+
+        double feasableStep = 1.0;
+
+        feasableStep = std::min(feasableStep, 
+            toiCalculator->MinEdgeTOI(X, DX, EDGES));
+
 
         DispatchConfig finishNewtonConfig(NumVertices());
         finishNewtonConfig.Buffer(X0);
@@ -106,12 +110,15 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
         finishNewtonConfig.Buffer(X);
 
         finishNewtonConfig.Uniform(NUM_VERTICES, NumVertices());
-        finishNewtonConfig.Uniform("feasableStep", 1.0);
+        finishNewtonConfig.Uniform("feasableStep", feasableStep);
 
         dispatcher->Dispatch("finish_newton.comp", finishNewtonConfig);
 
     }
 
+    if(i >= MaxNewtonIterations){
+        failedToConverge = true;
+    }
 
     if(failedToConverge){
         std::cerr << "Failed to converge" << std::endl;
@@ -168,7 +175,7 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         return;
     }
 
-    int maxConjugateGradientiterations = 200;
+    int maxConjugateGradientiterations = 20;
     int i = 0;
 
 
@@ -273,6 +280,10 @@ void GIPC::springGradient(
 
 
     dispatcher->Dispatch("spring_gradient.comp", springGradientConfig);
+}
+
+void GIPC::edgeBarrierGradient(SimulationSettings& stepSettings){
+
 }
 
 /// Hessians

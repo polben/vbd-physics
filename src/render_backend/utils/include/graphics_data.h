@@ -324,6 +324,44 @@ static GraphicsData Arrow(
 }
 
 static GraphicsData Box(
+    const double3& min,
+    const double3& max,
+    const double3& color = double3())
+{
+    GraphicsData out;
+
+    const float3 p000 = float3(min.x, min.y, min.z);
+    const float3 p001 = float3(min.x, min.y, max.z);
+    const float3 p010 = float3(min.x, max.y, min.z);
+    const float3 p011 = float3(min.x, max.y, max.z);
+
+    const float3 p100 = float3(max.x, min.y, min.z);
+    const float3 p101 = float3(max.x, min.y, max.z);
+    const float3 p110 = float3(max.x, max.y, min.z);
+    const float3 p111 = float3(max.x, max.y, max.z);
+
+    // Bottom face
+    out.addLine(p000, p100, float3(color.x, color.y, color.z));
+    out.addLine(p100, p101, float3(color.x, color.y, color.z));
+    out.addLine(p101, p001, float3(color.x, color.y, color.z));
+    out.addLine(p001, p000, float3(color.x, color.y, color.z));
+
+    // Top face
+    out.addLine(p010, p110, float3(color.x, color.y, color.z));
+    out.addLine(p110, p111, float3(color.x, color.y, color.z));
+    out.addLine(p111, p011, float3(color.x, color.y, color.z));
+    out.addLine(p011, p010, float3(color.x, color.y, color.z));
+
+    // Vertical edges
+    out.addLine(p000, p010, float3(color.x, color.y, color.z));
+    out.addLine(p100, p110, float3(color.x, color.y, color.z));
+    out.addLine(p101, p111, float3(color.x, color.y, color.z));
+    out.addLine(p001, p011, float3(color.x, color.y, color.z));
+
+    return out;
+}
+
+static GraphicsData Box(
     const float3& min,
     const float3& max,
     const float3& color)

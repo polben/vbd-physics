@@ -24,6 +24,25 @@ public:
 
     [[nodiscard]]
     bool BuildEdgeBvh(const std::string& positions, const std::string& edges, GraphicsData* debugData = nullptr, double* elapsed = nullptr);
+    void UpdateEnlargeEdge(const std::string& positions, const std::string& displacements, const std::string& edges, GraphicsData* debugData = nullptr);
+
+
+    [[nodiscard]]
+    const std::string& GetEdgeTreeDABs(){
+        return EDGE_TREE_DABS;
+    }
+
+    [[nodiscard]]
+    const std::string& GetEdgeTreeNodes(){
+        return EDGE_TREE_NODES;
+    }
+
+    [[nodiscard]]
+    const std::string& GetEdgeIndices(){
+        return EDGE_INDEXES;
+    }
+
+
 private:
     double daabbPadding = 0.001;
     

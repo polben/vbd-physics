@@ -1,7 +1,6 @@
 #include "compute_dispatcher.h"
 #include "dispatch_config.h"
 #include "opengl_context.h"
-#include <iterator>
 #include <vector>
 
 

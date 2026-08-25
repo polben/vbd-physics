@@ -64,7 +64,12 @@ bool FemLoader::TransferToSimulation(const FemData* femData, bodyid* outLoadedBo
         info.SetBodyIndex(bodyIndex);
         info.SetMass(1);
     }
-    infos[0].SetDynamic(false);
+
+    if(bodyIndex == 1){
+        for(int i = 0; i < infos.size(); i++){
+            infos[i].SetDynamic(false);
+        }
+    }
 
     GlobalizeEdgeIndices(distances, particleStart);
 

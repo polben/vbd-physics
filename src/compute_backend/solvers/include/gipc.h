@@ -1,5 +1,6 @@
 #include "bvh_builder.h"
 #include "compute_dispatcher.h"
+#include "toi_calculator.h"
 #include "graphics_data.h"
 #include "opengl_context.h"
 #include "solver_base.h"
@@ -38,6 +39,7 @@ private:
 
     std::unique_ptr<ComputeDispatcher> dispatcher;
     std::unique_ptr<BvhBuilder> bvhBuilder;
+    std::unique_ptr<ToiCalculator> toiCalculator;
 
     const std::string NUM_VERTICES = "numVertices";
 
@@ -55,6 +57,7 @@ private:
 
     void initialGradient(SimulationSettings& stepSettings);
     void springGradient(SimulationSettings& stepSettings);
+    void edgeBarrierGradient(SimulationSettings& stepSettings);
 
     void newtonStep(SimulationSettings& stepSettings, int* totalCgIterations);
 

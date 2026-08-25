@@ -1,0 +1,109 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+struct double3
+{
+    double x;
+    double y;
+    double z;
+};
+
+dvec3 d3in(double3 value)
+{
+    return dvec3(value.x, value.y, value.z);
+}
+
+double3 d3out(dvec3 value)
+{
+    return double3(value.x, value.y, value.z);
+}
+
+struct daabb{
+    double3 minPos;
+    double3 maxPos;
+};
+
+struct edge{
+    int a;
+    int b;
+};
+
+uniform uint numEdges;
+uniform double dabPadding;
+uniform uint leafStart;
+
+layout(std430, binding = 0) readonly buffer Positions
+{
+    double3 positions[];
+};
+
+
+layout(std430, binding = 1) readonly buffer Displacements
+{
+    double3 displacements[];
+};
+
+
+layout(std430, binding = 2) readonly buffer Edges
+{
+    edge edges[];
+};
+
+layout(std430, binding = 3) buffer EdgeDABs
+{
+    daabb edgeDabs[];
+};
+
+layout(std430, binding = 3) buffer TreeAtomics
+{
+    uint treeAtomics[];
+};
+
+
+
+void main(){
+
+    uint edgeIndex = uint(gl_GlobalInvocationID.x);
+    uint internalNodeIdx = edgeIndex;
+
+    if(internalNodeIdx < leafStart){
+        treeAtomics[internalNodeIdx] = 0u;
+    }
+
+    if(edgeIndex >= numEdges){
+        return;
+    }
+
+    edge e = edges[edgeIndex];
+    if(e.a < 0 || e.a >= numEdges){
+        return;
+    }
+    if(e.b < 0 || e.b >= numEdges){
+        return;
+    }
+    dvec3 displacementA = d3in(displacements[e.a]);
+    dvec3 displacementB = d3in(displacements[e.b]);
+
+    dvec3 posA = d3in(positions[e.a]);
+    dvec3 posB = d3in(positions[e.b]);
+
+    dvec3 sweptA = posA + displacementA;
+    dvec3 sweptB = posB + displacementB;
+
+    dvec3 minPos = min(posA, sweptA);
+    minPos = min(minPos, posB);
+    minPos = min(minPos, sweptB);
+
+    dvec3 maxPos = max(posA, sweptA);
+    maxPos = max(maxPos, posB);
+    maxPos = max(maxPos, sweptB);
+
+    minPos -= dvec3(dabPadding);
+    maxPos += dvec3(dabPadding);
+
+    edgeDabs[edgeIndex] = daabb(d3out(minPos), d3out(maxPos));
+
+    
+
+}

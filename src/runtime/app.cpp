@@ -44,7 +44,8 @@ Application::~Application()
 void Application::run()
 {
     // Uses dedicated GPU    
-    bool beastMode = false;
+    bool beastMode = true;
+    // some shaders wont compile, glLinkProgram() loops for long long time on alder lake
 
     // Must happen before glfwInit()/context creation.
     if(beastMode){

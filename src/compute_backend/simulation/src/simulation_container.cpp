@@ -1,6 +1,7 @@
 #include "simulation_container.h"
 #include "activate_context.h"
 #include "app.h"
+#include "color_utils.h"
 #include "compute_buffer_manager.h"
 #include "gipc.h"
 #include "fem_loader.h"
@@ -8,7 +9,9 @@
 #include "graphics_data.h"
 #include "mesh_binder.h"
 #include "opengl_context.h"
+#include "scalars_math.h"
 #include <memory>
+#include <vector>
 
 
 
@@ -24,17 +27,16 @@ SimulationContainer::~SimulationContainer(){
 
 }
 
-bool stepOnce = true;
-bool stepped = false;
+// -1 for infinite
+int maxSteps = 100;
 
 void SimulationContainer::NextFrame(SimulationSettings& stepSettings){
     frameNumber++;
 
-    if(stepOnce && stepped){
+    if(frameNumber > maxSteps && maxSteps > 0){
         return;
     }
 
-    stepped = true;
 
     ActivateContext guard(this);
     solver->Integrate(stepSettings, &debugGraphics);
@@ -46,13 +48,26 @@ void SimulationContainer::NextFrame(SimulationSettings& stepSettings){
 GraphicsData SimulationContainer::GetGraphicsData(){
     GraphicsData simulationVisuals = GraphicsData::Empty;
 
-    if(debugGraphics.hasData()){
-        simulationVisuals.Add(debugGraphics);
-        std::cout << "debug data is not cleared" << std::endl;
-        //debugGraphics.dropData();
+    solver->GetPositions(outPositions);
+
+    bool showEdges = true;
+    if(showEdges){
+        std::vector<edge> edges;
+        solver->bufferManager->getData(solver->EDGES, edges);
+
+        for(const edge& e : edges){
+            debugGraphics.addLine(outPositions[e.a], outPositions[e.b], Colors::White);
+        }
     }
 
-    solver->GetPositions(outPositions);
+    if(debugGraphics.hasData()){
+        simulationVisuals.Add(debugGraphics);
+        //std::cout << "debug data is not cleared" << std::endl;
+        if(maxSteps > 1 && frameNumber < maxSteps){
+            debugGraphics.dropData();
+        }
+    }
+
     // std::cout << "positions:" << outPositions.size() << std::endl;
 
     for(const bodyid& bodyid : solver->GetLoadedBodies()){
