@@ -1,0 +1,143 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+
+struct double3
+{
+    double x;
+    double y;
+    double z;
+};
+
+dvec3 d3in(double3 value)
+{
+    return dvec3(value.x, value.y, value.z);
+}
+
+double3 d3out(dvec3 value)
+{
+    double3 result;
+    result.x = value.x;
+    result.y = value.y;
+    result.z = value.z;
+    return result;
+}
+
+uniform uint numVertices;
+uniform double barrierEpsilon;
+uniform double dt;
+uniform double barrierStiffness;
+uniform dvec3 minBounds;
+uniform dvec3 maxBounds;
+
+
+layout(std430, binding = 0) buffer PositionBuffer
+{
+    double3 positions[];
+};
+
+
+layout(std430, binding = 1) buffer GradientBuffer
+{
+    double3 gradients[];
+};
+
+
+double vertexBoundaryDistance(dvec3 vertex)
+{
+    double dx = min(
+        vertex.x - minBounds.x,
+        maxBounds.x - vertex.x
+    );
+
+    double dy = min(
+        vertex.y - minBounds.y,
+        maxBounds.y - vertex.y
+    );
+
+    double dz = min(
+        vertex.z - minBounds.z,
+        maxBounds.z - vertex.z
+    );
+
+    return min(dx, min(dy, dz));
+
+}
+
+dvec3 closestPointNormal(dvec3 vertex)
+{
+    double dxMin = vertex.x - minBounds.x;
+    double dxMax = maxBounds.x - vertex.x;
+
+    double dyMin = vertex.y - minBounds.y;
+    double dyMax = maxBounds.y - vertex.y;
+
+    double dzMin = vertex.z - minBounds.z;
+    double dzMax = maxBounds.z - vertex.z;
+
+    double d = min(
+        min(dxMin, dxMax),
+        min(
+            min(dyMin, dyMax),
+            min(dzMin, dzMax)
+        )
+    );
+
+    if (d == dxMin) { return dvec3( 1.0,  0.0,  0.0); }
+    if (d == dxMax) { return dvec3(-1.0,  0.0,  0.0); }
+    if (d == dyMin) { return dvec3( 0.0,  1.0,  0.0); }
+    if (d == dyMax) { return dvec3( 0.0, -1.0,  0.0); }
+    if (d == dzMin) { return dvec3( 0.0,  0.0,  1.0); }
+
+    return dvec3(0.0);
+
+
+}
+
+/*
+    b(d) = -(d-barrierEpsilon)^2*log(d/barrierEpsilon) or 0 if d >= barrierEpsilon
+*/
+// no overload for log(double)
+double dlog(double value){
+    return double(log(float(value)));
+}
+
+double dpow(double value, double power){
+    return double(pow(float(value), float(power)));
+}
+
+dvec3 barrierGradientBoundary(dvec3 vertex){
+    double d = vertexBoundaryDistance(vertex);
+    
+    if(d >= barrierEpsilon){
+        return dvec3(0.0);
+    }
+
+    d = max(d, 1e-12lf);
+
+    dvec3 gradientDirection = closestPointNormal(vertex);
+
+    double gradientMagnitude = -2 * (d - barrierEpsilon) * dlog(d / barrierEpsilon) - dpow(d - barrierEpsilon, 2.0) / d; 
+    
+    return gradientDirection * gradientMagnitude;
+
+}
+
+void main()
+{
+    uint vertexIdx = gl_GlobalInvocationID.x;
+
+    if (vertexIdx >= numVertices){
+        return;
+    }
+
+    dvec3 v = d3in(positions[vertexIdx]);
+    dvec3 boundaryBarrierGradient = barrierGradientBoundary(v);
+
+    dvec3 gradient = d3in(gradients[vertexIdx]);
+
+    gradient += boundaryBarrierGradient * dt * dt * barrierStiffness;
+    
+    gradients[vertexIdx] = d3out(gradient);
+}

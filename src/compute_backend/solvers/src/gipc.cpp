@@ -1,6 +1,7 @@
 #include "gipc.h"
 #include "bvh_builder.h"
 #include "compute_dispatcher.h"
+#include "contact_utilities.h"
 #include "toi_calculator.h"
 #include "dispatch_config.h"
 #include "graphics_data.h"
@@ -19,6 +20,7 @@ GIPC::GIPC(OpenglContext* solverContext) : SolverBase(solverContext){
     this->dispatcher = std::make_unique<ComputeDispatcher>(solverContext, bufferManager.get());
     this->bvhBuilder = std::make_unique<BvhBuilder>(dispatcher.get());
     this->toiCalculator = std::make_unique<ToiCalculator>(dispatcher.get(), bvhBuilder.get());
+    this->contactUtility = std::make_unique<ContactUtility>(dispatcher.get(), barrierEpsilon);
 
     bufferManager->addBuffer(GRADIENT);
     bufferManager->addBuffer(X);
@@ -39,12 +41,10 @@ GIPC::GIPC(OpenglContext* solverContext) : SolverBase(solverContext){
 }
 
 bool failedToConverge = false;
+int maxNewtons = 0;
+int maxConjugates = 0;
 
 void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
-
-    //ComputeUtilities::TestRadixSort(bufferManager.get(), dispatcher.get());
-    //ComputeUtilities::TestPrefixSum(bufferManager.get(), dispatcher.get());
-    //return;
 
     if(failedToConverge){
         return;
@@ -72,7 +72,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
         return;
     }
 
-    int MaxNewtonIterations = 10;
+    int MaxNewtonIterations = 100;
     int i = 0;
     double convergenceEpsilon = 0.001;
     int totalCgIterations = 0;
@@ -82,7 +82,8 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
 
         initialGradient(stepSettings);
         springGradient(stepSettings);
-        edgeBarrierGradient(stepSettings);
+
+        contactUtility->BoundaryGradient(stepSettings, X, GRADIENT);
 
         double maxGradient = std::sqrt(
             ComputeUtilities::Double3MaxLengthSquared(dispatcher.get(), NumVertices(), GRADIENT)
@@ -95,13 +96,19 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
         
         newtonStep(stepSettings, &totalCgIterations);
 
-        bvhBuilder->UpdateEnlargeEdge(X, DX, EDGES, debugData);
+        bvhBuilder->UpdateEnlargeEdge(X, DX, EDGES/*, debugData*/);
 
         double feasableStep = 1.0;
 
-        feasableStep = std::min(feasableStep, 
-            toiCalculator->MinEdgeTOI(X, DX, EDGES));
+        daabb boundary;
+        boundary.min = double3(stepSettings.bounds.min);
+        boundary.max = double3(stepSettings.bounds.max);
 
+        feasableStep = std::min(feasableStep, toiCalculator->MinBoundaryTOI(X, DX, boundary));
+        //feasableStep = std::min(feasableStep, toiCalculator->MinEdgeTOI(X, DX, EDGES));
+
+        feasableStep *= 0.99;
+        std::cout << feasableStep << std::endl;
 
         DispatchConfig finishNewtonConfig(NumVertices());
         finishNewtonConfig.Buffer(X0);
@@ -115,6 +122,12 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
         dispatcher->Dispatch("finish_newton.comp", finishNewtonConfig);
 
     }
+
+    if(i > maxNewtons){
+        maxNewtons = i;
+    }
+
+
 
     if(i >= MaxNewtonIterations){
         failedToConverge = true;
@@ -143,6 +156,12 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
     std::chrono::duration<double> elapsedSec = end - start;
 
     std::cout << "GIPC: [timestep=" << timestep << ", elapsed=" << elapsedSec.count() << "s, newton=" << i << ", totalCg=" << totalCgIterations << "]" << std::endl;
+
+    bool printIterations = true;
+    if(printIterations){
+        std::cout << "Max newton iterations: " << maxNewtons << std::endl;
+        std::cout << "Max cg iterations: " << maxConjugates << std::endl;
+    }
 
     bool printDispatchInfo = false;
     if(printDispatchInfo){
@@ -175,7 +194,7 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         return;
     }
 
-    int maxConjugateGradientiterations = 20;
+    int maxConjugateGradientiterations = 100;
     int i = 0;
 
 
@@ -184,6 +203,8 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
 
         initialAP(stepSettings); // sets AP values to inertal and gravity hessian, reset each iteration
         springAP(stepSettings); // add to AP
+
+        contactUtility->BoundaryAP(stepSettings, X, P, AP);
 
         double pAp = ComputeUtilities::Double3Dot(
             dispatcher.get(), NumVertices(), P, AP);
@@ -228,6 +249,10 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         dispatcher->Dispatch("cg_beta_update.comp", betaUpdateConfig);
 
         rho = rhoNew;
+    }
+
+    if(i > maxConjugates){
+        maxConjugates = i;
     }
 
     *totalCgIterations += i;
@@ -280,10 +305,6 @@ void GIPC::springGradient(
 
 
     dispatcher->Dispatch("spring_gradient.comp", springGradientConfig);
-}
-
-void GIPC::edgeBarrierGradient(SimulationSettings& stepSettings){
-
 }
 
 /// Hessians

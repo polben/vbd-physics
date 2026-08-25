@@ -1,0 +1,118 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+struct double3
+{
+    double x;
+    double y;
+    double z;
+};
+
+dvec3 d3in(double3 value)
+{
+    return dvec3(value.x, value.y, value.z);
+}
+
+double3 d3out(dvec3 value)
+{
+    return double3(value.x, value.y, value.z);
+}
+
+uniform uint numVertices;
+uniform double accdContactThrehold;
+uniform uint maxAccdIterations;
+uniform dvec3 minBounds;
+uniform dvec3 maxBounds;
+
+layout(std430, binding = 0) buffer Positions
+{
+    double3 positions[];
+};
+
+layout(std430, binding = 1) buffer Displacements
+{
+    double3 displacements[];
+};
+
+layout(std430, binding = 2) buffer VertexTOIs
+{
+    double vertexTOIs[];
+};
+
+double vertexBoundaryDistance(dvec3 vertex)
+{
+    double dx = min(
+        vertex.x - minBounds.x,
+        maxBounds.x - vertex.x
+    );
+
+    double dy = min(
+        vertex.y - minBounds.y,
+        maxBounds.y - vertex.y
+    );
+
+    double dz = min(
+        vertex.z - minBounds.z,
+        maxBounds.z - vertex.z
+    );
+
+    return min(dx, min(dy, dz));
+
+}
+
+double vertexBoundaryToiACCD(dvec3 vertex, dvec3 displacement){
+    
+    
+    double maxClosingVelocity = length(displacement);
+
+    if (maxClosingVelocity <= 0.0) {
+        return 1.0;
+    }
+
+    double t = 0.0;
+    int iter = 0;
+
+
+    while(t < 1.0){
+        if(iter >= maxAccdIterations){
+            return -t;
+        }
+
+        dvec3 tv = vertex + displacement * t;
+
+        double distance = vertexBoundaryDistance(tv);
+
+        // Already in contact
+        if (distance <= accdContactThrehold){
+            return t;
+        }
+
+        // Conservative advancement
+        double dt = (distance - accdContactThrehold) / maxClosingVelocity;
+
+        // Prevent overshooting the end of the timestep
+        dt = min(dt, 1.0 - t);
+
+        t += dt;
+        iter++;
+    }
+
+    return 1.0;
+}
+
+
+void main(){
+
+    uint vertexIdx = gl_GlobalInvocationID.x;
+
+    if(vertexIdx >= numVertices){
+        return;
+    }
+
+    dvec3 v = d3in(positions[vertexIdx]);
+    dvec3 vd = d3in(displacements[vertexIdx]);
+
+    vertexTOIs[vertexIdx] = vertexBoundaryToiACCD(v, vd);
+
+}

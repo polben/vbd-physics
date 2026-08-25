@@ -1,5 +1,7 @@
 #include "bvh_builder.h"
 #include "compute_dispatcher.h"
+#include "contact_utilities.h"
+#include "contact_utilities.h"
 #include "toi_calculator.h"
 #include "graphics_data.h"
 #include "opengl_context.h"
@@ -17,6 +19,7 @@ private:
     double3 gravity = double3(float3(0, -9.81, 0));
     //double3 gravity = double3(float3(0, 0, 0));
 
+    double barrierEpsilon = 0.1;
     double springStiffness = 2000.0;
 
 private:
@@ -40,6 +43,7 @@ private:
     std::unique_ptr<ComputeDispatcher> dispatcher;
     std::unique_ptr<BvhBuilder> bvhBuilder;
     std::unique_ptr<ToiCalculator> toiCalculator;
+    std::unique_ptr<ContactUtility> contactUtility;
 
     const std::string NUM_VERTICES = "numVertices";
 
@@ -57,7 +61,6 @@ private:
 
     void initialGradient(SimulationSettings& stepSettings);
     void springGradient(SimulationSettings& stepSettings);
-    void edgeBarrierGradient(SimulationSettings& stepSettings);
 
     void newtonStep(SimulationSettings& stepSettings, int* totalCgIterations);
 

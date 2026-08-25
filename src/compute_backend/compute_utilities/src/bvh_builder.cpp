@@ -47,11 +47,23 @@ void BvhBuilder::UpdateEnlargeEdge(const std::string& positions, const std::stri
     updateEnlargeLeafsConfig.Buffer(EDGE_TREE_ATOMICS); // sneak this in
 
     updateEnlargeLeafsConfig.Uniform("numEdges", (unsigned int)numEdges);
-    updateEnlargeLeafsConfig.Uniform("dabPadding", daabbPadding);
+    updateEnlargeLeafsConfig.Uniform("dabPadding", (double)daabbPadding);
     updateEnlargeLeafsConfig.Uniform("leafStart", (unsigned int)leafStart);
 
     dispatcher->Dispatch("update_enlarge_leafs.comp", updateEnlargeLeafsConfig);
 
+    if(debugData){
+        std::vector<daabb> edgeDABs;
+
+        bufferManager->getData(EDGE_AABB, edgeDABs);
+
+
+        for(int i = 0; i < numEdges; i++){
+            daabb dab = edgeDABs[i];
+            debugData->Add(Graphics::Box(dab.min, dab.max, double3(1,0,0)));
+        }
+
+    }
 
     ComputeUtilities::ensureBuffer<daabb>(EDGE_TREE_DABS, totalNodes, bufferManager);
     
@@ -73,7 +85,7 @@ void BvhBuilder::UpdateEnlargeEdge(const std::string& positions, const std::stri
 
         for(int i = leafStart; i < totalNodes; i++){
             daabb dab = treeDabs[i];
-            debugData->Add(Graphics::Box(dab.min, dab.max, double3(1,1,1)));
+            //debugData->Add(Graphics::Box(dab.min, dab.max, double3(1,1,1)));
         }
 
     }
