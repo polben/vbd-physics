@@ -84,6 +84,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
         springGradient(stepSettings);
 
         contactUtility->BoundaryGradient(stepSettings, X, GRADIENT);
+        contactUtility->EdgeBarrierGradient(stepSettings, X, EDGES, GRADIENT);
 
         double maxGradient = std::sqrt(
             ComputeUtilities::Double3MaxLengthSquared(dispatcher.get(), NumVertices(), GRADIENT)
@@ -105,7 +106,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
         boundary.max = double3(stepSettings.bounds.max);
 
         feasableStep = std::min(feasableStep, toiCalculator->MinBoundaryTOI(X, DX, boundary));
-        //feasableStep = std::min(feasableStep, toiCalculator->MinEdgeTOI(X, DX, EDGES));
+        // feasableStep = std::min(feasableStep, toiCalculator->MinEdgeTOI(X, DX, EDGES));
 
         feasableStep *= 0.99;
         std::cout << feasableStep << std::endl;
@@ -205,7 +206,8 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         springAP(stepSettings); // add to AP
 
         contactUtility->BoundaryAP(stepSettings, X, P, AP);
-
+        contactUtility->EdgeBarrierAP(stepSettings, X, EDGES, P, AP);
+        
         double pAp = ComputeUtilities::Double3Dot(
             dispatcher.get(), NumVertices(), P, AP);
         if(pAp <= 0.0)

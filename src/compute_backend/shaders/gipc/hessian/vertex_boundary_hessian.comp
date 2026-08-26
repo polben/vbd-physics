@@ -46,62 +46,50 @@ layout(std430, binding = 2) buffer HessianVectorBuffer
 };
 
 
-double dlog(double value)
+void vertexWallPair(
+    in dvec3 vertex,
+    in int wallIndex,
+    out dvec3 normal,
+    out double d)
 {
+    normal = dvec3(0.0);
+    d = 0.0;
+
+    if (wallIndex == 0) {
+        normal = dvec3( 1.0, 0.0, 0.0);
+        d = vertex.x - minBounds.x;
+    }
+    else if (wallIndex == 1) {
+        normal = dvec3(-1.0, 0.0, 0.0);
+        d = maxBounds.x - vertex.x;
+    }
+    else if (wallIndex == 2) {
+        normal = dvec3(0.0,  1.0, 0.0);
+        d = vertex.y - minBounds.y;
+    }
+    else if (wallIndex == 3) {
+        normal = dvec3(0.0, -1.0, 0.0);
+        d = maxBounds.y - vertex.y;
+    }
+    else if (wallIndex == 4) {
+        normal = dvec3(0.0, 0.0,  1.0);
+        d = vertex.z - minBounds.z;
+    }
+    else if (wallIndex == 5) {
+        normal = dvec3(0.0, 0.0, -1.0);
+        d = maxBounds.z - vertex.z;
+    }
+}
+
+
+// no overload for log(double)
+double dlog(double value){
     return double(log(float(value)));
 }
 
-
-double vertexBoundaryDistance(dvec3 vertex)
-{
-    double dx = min(
-        vertex.x - minBounds.x,
-        maxBounds.x - vertex.x
-    );
-
-    double dy = min(
-        vertex.y - minBounds.y,
-        maxBounds.y - vertex.y
-    );
-
-    double dz = min(
-        vertex.z - minBounds.z,
-        maxBounds.z - vertex.z
-    );
-
-    return min(dx, min(dy, dz));
+double dpow(double value, double power){
+    return double(pow(float(value), float(power)));
 }
-
-
-dvec3 closestPointNormal(dvec3 vertex)
-{
-    double dxMin = vertex.x - minBounds.x;
-    double dxMax = maxBounds.x - vertex.x;
-
-    double dyMin = vertex.y - minBounds.y;
-    double dyMax = maxBounds.y - vertex.y;
-
-    double dzMin = vertex.z - minBounds.z;
-    double dzMax = maxBounds.z - vertex.z;
-
-    double d = min(
-        min(dxMin, dxMax),
-        min(
-            min(dyMin, dyMax),
-            min(dzMin, dzMax)
-        )
-    );
-
-    if (d == dxMin) return dvec3( 1.0,  0.0,  0.0);
-    if (d == dxMax) return dvec3(-1.0,  0.0,  0.0);
-    if (d == dyMin) return dvec3( 0.0,  1.0,  0.0);
-    if (d == dyMax) return dvec3( 0.0, -1.0,  0.0);
-    if (d == dzMin) return dvec3( 0.0,  0.0,  1.0);
-    if (d == dzMax) return dvec3( 0.0,  0.0, -1.0);
-
-    return dvec3(0.0);
-}
-
 
 /*
     b(d) = -(d-h)^2 log(d/h)
@@ -111,7 +99,7 @@ dvec3 closestPointNormal(dvec3 vertex)
         -4(d-h)/d
         +(d-h)^2/d^2
 */
-double barrierHessianScalar(double d)
+double barrierHessian(double d)
 {
     double h = barrierEpsilon;
 
@@ -126,25 +114,41 @@ double barrierHessianScalar(double d)
 }
 
 
-dvec3 barrierHessianVector(dvec3 vertex, dvec3 pVertex)
+dvec3 barrierHessianVector(
+    dvec3 vertex,
+    dvec3 pVertex)
 {
-    double d = vertexBoundaryDistance(vertex);
+    dvec3 H_p = dvec3(0.0);
 
-    if (d >= barrierEpsilon) {
-        return dvec3(0.0);
+    for (int wallIdx = 0; wallIdx < 6; wallIdx++)
+    {
+        double d;
+        dvec3 normal;
+
+        vertexWallPair(
+            vertex,
+            wallIdx,
+            normal,
+            d
+        );
+
+        if (d >= barrierEpsilon) {
+            continue;
+        }
+
+        // Should never happen if CCD keeps the vertex feasible.
+        d = max(d, 1e-12);
+
+        double bdd = barrierHessian(d);
+
+        double pNormal = dot(normal, pVertex);
+
+        H_p += bdd * pNormal * normal;
     }
 
-    d = max(d, 1e-12);
-
-    dvec3 n = closestPointNormal(vertex);
-
-    double bdd = barrierHessianScalar(d);
-
-    // H p = b''(d) n n^T p
-    double pNormal = dot(n, pVertex);
-
-    return bdd * pNormal * n;
+    return H_p;
 }
+
 
 
 void main()

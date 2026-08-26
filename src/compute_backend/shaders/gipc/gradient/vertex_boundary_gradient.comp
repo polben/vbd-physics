@@ -43,57 +43,41 @@ layout(std430, binding = 1) buffer GradientBuffer
     double3 gradients[];
 };
 
-
-double vertexBoundaryDistance(dvec3 vertex)
+void vertexWallPair(
+    in dvec3 vertex,
+    in int wallIndex,
+    out dvec3 normal,
+    out double d)
 {
-    double dx = min(
-        vertex.x - minBounds.x,
-        maxBounds.x - vertex.x
-    );
+    normal = dvec3(0.0);
+    d = 0.0;
 
-    double dy = min(
-        vertex.y - minBounds.y,
-        maxBounds.y - vertex.y
-    );
-
-    double dz = min(
-        vertex.z - minBounds.z,
-        maxBounds.z - vertex.z
-    );
-
-    return min(dx, min(dy, dz));
-
+    if (wallIndex == 0) {
+        normal = dvec3( 1.0, 0.0, 0.0);
+        d = vertex.x - minBounds.x;
+    }
+    else if (wallIndex == 1) {
+        normal = dvec3(-1.0, 0.0, 0.0);
+        d = maxBounds.x - vertex.x;
+    }
+    else if (wallIndex == 2) {
+        normal = dvec3(0.0,  1.0, 0.0);
+        d = vertex.y - minBounds.y;
+    }
+    else if (wallIndex == 3) {
+        normal = dvec3(0.0, -1.0, 0.0);
+        d = maxBounds.y - vertex.y;
+    }
+    else if (wallIndex == 4) {
+        normal = dvec3(0.0, 0.0,  1.0);
+        d = vertex.z - minBounds.z;
+    }
+    else if (wallIndex == 5) {
+        normal = dvec3(0.0, 0.0, -1.0);
+        d = maxBounds.z - vertex.z;
+    }
 }
 
-dvec3 closestPointNormal(dvec3 vertex)
-{
-    double dxMin = vertex.x - minBounds.x;
-    double dxMax = maxBounds.x - vertex.x;
-
-    double dyMin = vertex.y - minBounds.y;
-    double dyMax = maxBounds.y - vertex.y;
-
-    double dzMin = vertex.z - minBounds.z;
-    double dzMax = maxBounds.z - vertex.z;
-
-    double d = min(
-        min(dxMin, dxMax),
-        min(
-            min(dyMin, dyMax),
-            min(dzMin, dzMax)
-        )
-    );
-
-    if (d == dxMin) { return dvec3( 1.0,  0.0,  0.0); }
-    if (d == dxMax) { return dvec3(-1.0,  0.0,  0.0); }
-    if (d == dyMin) { return dvec3( 0.0,  1.0,  0.0); }
-    if (d == dyMax) { return dvec3( 0.0, -1.0,  0.0); }
-    if (d == dzMin) { return dvec3( 0.0,  0.0,  1.0); }
-
-    return dvec3(0.0);
-
-
-}
 
 /*
     b(d) = -(d-barrierEpsilon)^2*log(d/barrierEpsilon) or 0 if d >= barrierEpsilon
@@ -107,21 +91,37 @@ double dpow(double value, double power){
     return double(pow(float(value), float(power)));
 }
 
-dvec3 barrierGradientBoundary(dvec3 vertex){
-    double d = vertexBoundaryDistance(vertex);
-    
-    if(d >= barrierEpsilon){
-        return dvec3(0.0);
+double barrierDerivative(double d){
+    return -2 * (d - barrierEpsilon) * dlog(d / barrierEpsilon) - dpow(d - barrierEpsilon, 2.0) / d; 
+}
+
+dvec3 barrierGradientBoundary(dvec3 vertex)
+{
+    dvec3 gradient = dvec3(0.0);
+
+    for (int wallIdx = 0; wallIdx < 6; wallIdx++)
+    {
+        double d;
+        dvec3 normal;
+
+        vertexWallPair(
+            vertex,
+            wallIdx,
+            normal,
+            d
+        );
+
+        if (d >= barrierEpsilon) {
+            continue;
+        }
+
+        // Should never happen if CCD keeps the vertex feasible.
+        d = max(d, 1e-12);
+
+        gradient += normal * barrierDerivative(d);
     }
 
-    d = max(d, 1e-12lf);
-
-    dvec3 gradientDirection = closestPointNormal(vertex);
-
-    double gradientMagnitude = -2 * (d - barrierEpsilon) * dlog(d / barrierEpsilon) - dpow(d - barrierEpsilon, 2.0) / d; 
-    
-    return gradientDirection * gradientMagnitude;
-
+    return gradient;
 }
 
 void main()

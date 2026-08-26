@@ -46,6 +46,7 @@ void SimulationContainer::NextFrame(SimulationSettings& stepSettings){
     ActivateContext guard(this);
     solver->Integrate(stepSettings, &debugGraphics);
 
+    debugGraphics.Add(Graphics::Box(stepSettings.bounds.min, stepSettings.bounds.max, Colors::Gray));
     
 }
 
@@ -68,7 +69,7 @@ GraphicsData SimulationContainer::GetGraphicsData(){
     if(debugGraphics.hasData()){
         simulationVisuals.Add(debugGraphics);
         //std::cout << "debug data is not cleared" << std::endl;
-        if(maxSteps > 1 && frameNumber < maxSteps){
+        if(frameNumber < maxSteps || maxSteps < 0){
             debugGraphics.dropData();
         }
     }
