@@ -29,6 +29,8 @@ struct edge{
     int b;
 };
 
+
+
 uniform uint numEdges;
 uniform double barrierEpsilon;
 uniform double barrierStiffness;
@@ -76,26 +78,564 @@ void AtomicAddD3(int index,dvec3 value)
 
 
 
+
+////////////////////////////////////////////////// HELPERS //////////////////////////////////////////////////
+
+
+const int EA0_EB0 = 0;
+const int EA0_EB1 = 1;
+const int EA1_EB0 = 2;
+const int EA1_EB1 = 3;
+const int EA_EB0  = 4;
+const int EA_EB1  = 5;
+const int EA0_EB  = 6;
+const int EA1_EB  = 7;
+const int EA_EB   = 8;
+
+struct EdgeEdgeDistanceType{
+    int type;
+    /// 0 EA0_EB0 The edges are closest at vertex 0 of edge A and 0 of edge B.
+    /// 1 EA0_EB1 The edges are closest at vertex 0 of edge A and 1 of edge B.
+    /// 2 EA1_EB0 The edges are closest at vertex 1 of edge A and 0 of edge B.
+    /// 3 EA1_EB1 The edges are closest at vertex 1 of edge A and 1 of edge B.
+    /// 4 EA_EB0 The edges are closest at the interior of edge A and vertex 0 of edge B.
+    /// 5 EA_EB1 The edges are closest at the interior of edge A and vertex 1 of edge B.
+    /// 6 EA0_EB The edges are closest at vertex 0 of edge A and the interior of edge B.
+    /// 7 EA1_EB The edges are closest at vertex 1 of edge A and the interior of edge B.
+    /// 8 EA_EB The edges are closest at an interior point of edge A and B.
+};
+
+/// EDGE CONTACT TYPES ///
+
+EdgeEdgeDistanceType edge_edge_parallel_distance_type(
+    dvec3 ea0,
+    dvec3 ea1,
+    dvec3 eb0,
+    dvec3 eb1)
+{
+    const dvec3 ea = ea1 - ea0;
+    const double alpha = dot(eb0 - ea0, ea) / dot(ea, ea);
+    const double beta = dot(eb1 - ea0, ea) / dot(ea, ea);
+
+    uint eac; // 0: EA0, 1: EA1, 2: EA
+    uint ebc; // 0: EB0, 1: EB1, 2: EB
+    if (alpha < 0) {
+        eac = (0 <= beta && beta <= 1) ? 2 : 0;
+        ebc = (beta <= alpha) ? 0 : (beta <= 1 ? 1 : 2);
+    } else if (alpha > 1) {
+        eac = (0 <= beta && beta <= 1) ? 2 : 1;
+        ebc = (beta >= alpha) ? 0 : (0 <= beta ? 1 : 2);
+    } else {
+        eac = 2;
+        ebc = 0;
+    }
+
+    // f(0, 0) = 0000 = 0 -> EA0_EB0
+    // f(0, 1) = 0001 = 1 -> EA0_EB1
+    // f(1, 0) = 0010 = 2 -> EA1_EB0
+    // f(1, 1) = 0011 = 3 -> EA1_EB1
+    // f(2, 0) = 0100 = 4 -> EA_EB0
+    // f(2, 1) = 0101 = 5 -> EA_EB1
+    // f(0, 2) = 0110 = 6 -> EA0_EB
+    // f(1, 2) = 0111 = 7 -> EA1_EB
+    // f(2, 2) = 1000 = 8 -> EA_EB
+
+    //assert(eac != 2 || ebc != 2); // This case results in a degenerate line-line
+    return EdgeEdgeDistanceType(ebc < 2 ? (eac << 1 | ebc) : (6 + eac));
+}
+
+
+EdgeEdgeDistanceType edgeEdgeDistanceType(
+    dvec3 ea0,
+    dvec3 ea1,
+    dvec3 eb0,
+    dvec3 eb1)
+{
+    // Relative sin² threshold for parallelism: treat edges as parallel when
+    // sin²(θ) < PARALLEL_THRESHOLD, scaled by a*c. This avoids misclassifying
+    // short nearly-collinear coplanar segments (which the old absolute
+    // threshold could not handle) and routes such cases to
+    // edge_edge_parallel_distance_type.
+    double PARALLEL_THRESHOLD = 2.5e-16;
+
+    const dvec3 u = ea1 - ea0;
+    const dvec3 v = eb1 - eb0;
+    const dvec3 w = ea0 - eb0;
+
+    const double a = dot(u, u); // always ≥ 0
+    const double b = dot(u, v);
+    const double c = dot(v,v); // always ≥ 0
+    const double d = dot(u, w);
+    const double e = dot(v, w);
+    const double D = a * c - b * b; // always ≥ 0
+
+    // Degenerate cases should not happen in practice, but we handle them
+    if (a == 0.0 && c == 0.0) {
+        return EdgeEdgeDistanceType(EA0_EB0);
+    } else if (a == 0.0) {
+        return EdgeEdgeDistanceType(EA0_EB);
+    } else if (c == 0.0) {
+        return EdgeEdgeDistanceType(EA_EB0);
+    }
+
+    // Special handling for parallel edges
+    const double parallel_tolerance = PARALLEL_THRESHOLD * a * c;
+    if (dot(cross(u, v), cross(u, v)) < parallel_tolerance) {
+        return edge_edge_parallel_distance_type(ea0, ea1, eb0, eb1);
+    }
+
+    EdgeEdgeDistanceType default_case = EdgeEdgeDistanceType(EA_EB);
+
+    // compute the line parameters of the two closest points
+    const double sN = (b * e - c * d);
+    double tN;
+    double tD;   // tc = tN / tD
+    if (sN <= 0.0) { // sc < 0 ⟹ the s=0 edge is visible
+        tN = e;
+        tD = c;
+        default_case = EdgeEdgeDistanceType(EA0_EB);
+    } else if (sN >= D) { // sc > 1 ⟹ the s=1 edge is visible
+        tN = e + b;
+        tD = c;
+        default_case = EdgeEdgeDistanceType(EA1_EB);
+    } else {
+        tN = (a * e - b * d);
+        tD = D; // default tD = D ≥ 0
+        if (tN > 0.0 && tN < tD
+            && dot(cross(u, v), cross(u, v)) < parallel_tolerance) {
+            // avoid coplanar or nearly parallel EE
+            if (sN < D / 2) {
+                tN = e;
+                tD = c;
+                default_case = EdgeEdgeDistanceType(EA0_EB);
+            } else {
+                tN = e + b;
+                tD = c;
+                default_case = EdgeEdgeDistanceType(EA1_EB);
+            }
+        }
+        // else default_case stays EdgeEdgeDistanceType::EA_EB
+    }
+
+    if (tN <= 0.0) { // tc < 0 ⟹ the t=0 edge is visible
+        // recompute sc for this edge
+        if (-d <= 0.0) {
+            return EdgeEdgeDistanceType(EA0_EB0);
+        } else if (-d >= a) {
+            return EdgeEdgeDistanceType(EA1_EB0);
+        } else {
+            return EdgeEdgeDistanceType(EA_EB0);
+        }
+    } else if (tN >= tD) { // tc > 1 ⟹ the t=1 edge is visible
+        // recompute sc for this edge
+        if ((-d + b) <= 0.0) {
+            return EdgeEdgeDistanceType(EA0_EB1);
+        } else if ((-d + b) >= a) {
+            return EdgeEdgeDistanceType(EA1_EB1);
+        } else {
+            return EdgeEdgeDistanceType(EA_EB1);
+        }
+    }
+
+    return default_case;
+}
+
+/// DISTANCE FUNCTIONS ///
+
+double point_point_distance(dvec3 p0, dvec3 p1)
+{
+    dvec3 p0p1 = p1 - p0;
+    return dot(p0p1, p0p1);
+}
+
+double point_line_distance(
+    dvec3 p,
+    dvec3 e0,
+    dvec3 e1)
+{
+    dvec3 ep0 = e0 - p;
+    dvec3 ep1 = e1 - p;
+    dvec3 e = e1 - e0;
+
+    dvec3 cr = cross(ep0, ep1);
+
+    return dot(cr, cr) / dot(e, e);
+}
+
+double line_line_distance(
+    dvec3 ea0,
+    dvec3 ea1,
+    dvec3 eb0,
+    dvec3 eb1)
+{
+    dvec3 ea1ea0 = ea1 - ea0;
+    dvec3 eb1eb0 = eb1 - eb0;
+    dvec3 eb0ea0 = eb0 - ea0;
+
+    const dvec3 normal = cross(ea1ea0, eb1eb0);
+    const double line_to_line = dot(eb0ea0, normal);
+    return line_to_line * line_to_line / dot(normal, normal);
+}
+
+double edge_edge_distance(
+    dvec3 ea0,
+    dvec3 ea1,
+    dvec3 eb0,
+    dvec3 eb1)
+{
+    EdgeEdgeDistanceType dtype = edgeEdgeDistanceType(ea0, ea1, eb0, eb1);
+
+    switch (dtype.type) {
+        case EA0_EB0:
+            return point_point_distance(ea0, eb0);
+
+        case EA0_EB1:
+            return point_point_distance(ea0, eb1);
+
+        case EA1_EB0:
+            return point_point_distance(ea1, eb0);
+
+        case EA1_EB1:
+            return point_point_distance(ea1, eb1);
+
+        case EA_EB0:
+            return point_line_distance(eb0, ea0, ea1);
+
+        case EA_EB1:
+            return point_line_distance(eb1, ea0, ea1);
+
+        case EA0_EB:
+            return point_line_distance(ea0, eb0, eb1);
+
+        case EA1_EB:
+            return point_line_distance(ea1, eb0, eb1);
+
+        case EA_EB:
+            return line_line_distance(ea0, ea1, eb0, eb1);
+
+        default:
+            return 0.0;
+    }
+}
+
+/// GRADIENT FUNCTIONS ///
+
+struct dvec6{
+    dvec3 v0;
+    dvec3 v1;
+};
+
+struct dvec9{
+    dvec3 v0;
+    dvec3 v1;
+    dvec3 v2;
+};
+
+struct dvec12{
+    dvec3 v0;
+    dvec3 v1;
+    dvec3 v2;
+    dvec3 v3;
+};
+
+dvec6 point_point_distance_gradient(dvec3 p0, dvec3 p1)
+{
+
+    dvec3 grad0 = 2.0 * (p0 - p1);
+    dvec3 grad1 = -grad0;
+
+    return dvec6(grad0, grad1);
+}
+
+dvec9 point_line_distance_gradient(dvec3 p, dvec3 e0, dvec3 e1)
+{
+
+    dvec9 grad;
+    double v01 = p.x;
+    double v02 = p.y;
+    double v03 = p.z;
+    double v11 = e0.x;
+    double v12 = e0.y;
+    double v13 = e0.z;
+    double v21 = e1.x;
+    double v22 = e1.y;
+    double v23 = e1.z;
+
+    double t17;
+    double t18;
+    double t19;
+    double t20;
+    double t21;
+    double t22;
+    double t23;
+    double t24;
+    double t25;
+    double t42;
+    double t44;
+    double t45;
+    double t46;
+    double t43;
+    double t50;
+    double t51;
+    double t52;
+
+    t17 = -v11 + v01;
+    t18 = -v12 + v02;
+    t19 = -v13 + v03;
+    t20 = -v21 + v01;
+    t21 = -v22 + v02;
+    t22 = -v23 + v03;
+    t23 = -v21 + v11;
+    t24 = -v22 + v12;
+    t25 = -v23 + v13;
+    t42 = 1.0 / ((t23 * t23 + t24 * t24) + t25 * t25);
+    t44 = t17 * t21 + -(t18 * t20);
+    t45 = t17 * t22 + -(t19 * t20);
+    t46 = t18 * t22 + -(t19 * t21);
+    t43 = t42 * t42;
+    t50 = (t44 * t44 + t45 * t45) + t46 * t46;
+    t51 = (v11 * 2.0 + -(v21 * 2.0)) * t43 * t50;
+    t52 = (v12 * 2.0 + -(v22 * 2.0)) * t43 * t50;
+    t43 = (v13 * 2.0 + -(v23 * 2.0)) * t43 * t50;
+
+
+    grad.v0.x = t42 * (t24 * t44 * 2.0 + t25 * t45 * 2.0);
+    grad.v0.y = -t42 * (t23 * t44 * 2.0 - t25 * t46 * 2.0);
+    grad.v0.z = -t42 * (t23 * t45 * 2.0 + t24 * t46 * 2.0);
+    grad.v1.x = -t51 - t42 * (t21 * t44 * 2.0 + t22 * t45 * 2.0);
+    grad.v1.y = -t52 + t42 * (t20 * t44 * 2.0 - t22 * t46 * 2.0);
+    grad.v1.z = -t43 + t42 * (t20 * t45 * 2.0 + t21 * t46 * 2.0);
+    grad.v2.x = t51 + t42 * (t18 * t44 * 2.0 + t19 * t45 * 2.0);
+    grad.v2.y = t52 - t42 * (t17 * t44 * 2.0 - t19 * t46 * 2.0);
+    grad.v2.z = t43 - t42 * (t17 * t45 * 2.0 + t18 * t46 * 2.0);
+
+    return grad;
+}
+
+dvec12 line_line_distance_gradient(dvec3 ea0, dvec3 ea1, dvec3 eb0, dvec3 eb1)
+{
+    dvec12 grad;
+
+    double v01 = ea0.x;
+    double v02 = ea0.y;
+    double v03 = ea0.z;
+    double v11 = ea1.x;
+    double v12 = ea1.y;
+    double v13 = ea1.z;
+    double v21 = eb0.x;
+    double v22 = eb0.y;
+    double v23 = eb0.z;
+    double v31 = eb1.x;
+    double v32 = eb1.y;
+    double v33 = eb1.z;
+
+
+    double t11;
+    double t12;
+    double t13;
+    double t14;
+    double t15;
+    double t16;
+    double t17;
+    double t18;
+    double t19;
+    double t32;
+    double t33;
+    double t34;
+    double t35;
+    double t36;
+    double t37;
+    double t44;
+    double t45;
+    double t46;
+    double t75;
+    double t77;
+    double t76;
+    double t78;
+    double t79;
+    double t80;
+    double t81;
+    double t83;
+
+    t11 = -v11 + v01;
+    t12 = -v12 + v02;
+    t13 = -v13 + v03;
+    t14 = -v21 + v01;
+    t15 = -v22 + v02;
+    t16 = -v23 + v03;
+    t17 = -v31 + v21;
+    t18 = -v32 + v22;
+    t19 = -v33 + v23;
+    t32 = t14 * t18;
+    t33 = t15 * t17;
+    t34 = t14 * t19;
+    t35 = t16 * t17;
+    t36 = t15 * t19;
+    t37 = t16 * t18;
+    t44 = t11 * t18 + -(t12 * t17);
+    t45 = t11 * t19 + -(t13 * t17);
+    t46 = t12 * t19 + -(t13 * t18);
+    t75 = 1.0 / ((t44 * t44 + t45 * t45) + t46 * t46);
+    t77 = (t16 * t44 + t14 * t46) + -(t15 * t45);
+    t76 = t75 * t75;
+    t78 = t77 * t77;
+    t79 = (t12 * t44 * 2.0 + t13 * t45 * 2.0) * t76 * t78;
+    t80 = (t11 * t45 * 2.0 + t12 * t46 * 2.0) * t76 * t78;
+    t81 = (t18 * t44 * 2.0 + t19 * t45 * 2.0) * t76 * t78;
+    t18 = (t17 * t45 * 2.0 + t18 * t46 * 2.0) * t76 * t78;
+    t83 = (t11 * t44 * 2.0 + -(t13 * t46 * 2.0)) * t76 * t78;
+    t19 = (t17 * t44 * 2.0 + -(t19 * t46 * 2.0)) * t76 * t78;
+    t76 = t75 * t77;
+
+    grad.v0.x = -t81 + t76 * ((-t36 + t37) + t46) * 2.0;
+    grad.v0.y = t19 - t76 * ((-t34 + t35) + t45) * 2.0;
+    grad.v0.z = t18 + t76 * ((-t32 + t33) + t44) * 2.0;
+    grad.v1.x = t81 + t76 * (t36 - t37) * 2.0;
+    grad.v1.y = -t19 - t76 * (t34 - t35) * 2.0;
+    grad.v1.z = -t18 + t76 * (t32 - t33) * 2.0;
+    t17 = t12 * t16 + -(t13 * t15);
+    grad.v2.x = t79 - t76 * (t17 + t46) * 2.0;
+    t18 = t11 * t16 + -(t13 * t14);
+    grad.v2.y = -t83 + t76 * (t18 + t45) * 2.0;
+    t19 = t11 * t15 + -(t12 * t14);
+    grad.v2.z = -t80 - t76 * (t19 + t44) * 2.0;
+    grad.v3.x = -t79 + t76 * t17 * 2.0;
+    grad.v3.y = t83 - t76 * t18 * 2.0;
+    grad.v3.z = t80 + t76 * t19 * 2.0;
+
+
+    return grad;
+}
+
+
+dvec12 edge_edge_distance_gradient(
+    dvec3 ea0,
+    dvec3 ea1,
+    dvec3 eb0,
+    dvec3 eb1)
+{
+    EdgeEdgeDistanceType dtype = edgeEdgeDistanceType(ea0, ea1, eb0, eb1);
+
+    dvec12 grad = dvec12(dvec3(0), dvec3(0), dvec3(0), dvec3(0));
+
+    switch (dtype.type) {
+        case EA0_EB0: {
+            dvec6 local_grad = point_point_distance_gradient(ea0, eb0);
+            grad.v0 = local_grad.v0;
+            grad.v2 = local_grad.v1;
+            break;
+        }
+
+        case EA0_EB1: {
+            dvec6 local_grad = point_point_distance_gradient(ea0, eb1);
+            grad.v0 = local_grad.v0;
+            grad.v3 = local_grad.v1;
+            break;
+        }
+
+        case EA1_EB0: {
+            dvec6 local_grad = point_point_distance_gradient(ea1, eb0);
+            grad.v1 = local_grad.v0;
+            grad.v2 = local_grad.v1;
+            break;
+        }
+
+        case EA1_EB1: {
+            dvec6 local_grad = point_point_distance_gradient(ea1, eb1);
+            grad.v1 = local_grad.v0;
+            grad.v3 = local_grad.v1;
+            break;
+        }
+
+        case EA_EB0: {
+            dvec9 local_grad = point_line_distance_gradient(eb0, ea0, ea1);
+            grad.v0 = local_grad.v1;
+            grad.v1 = local_grad.v2;
+            grad.v2 = local_grad.v0;
+            break;
+        }
+
+        case EA_EB1: {
+            dvec9 local_grad = point_line_distance_gradient(eb1, ea0, ea1);
+            grad.v0 = local_grad.v1;
+            grad.v1 = local_grad.v2;
+            grad.v3 = local_grad.v0;
+            break;
+        }
+
+        case EA0_EB: {
+            dvec9 local_grad = point_line_distance_gradient(ea0, eb0, eb1);
+            grad.v0 = local_grad.v0;
+            grad.v2 = local_grad.v1;
+            grad.v3 = local_grad.v2;
+            break;
+        }
+
+        case EA1_EB: {
+            dvec9 local_grad = point_line_distance_gradient(ea1, eb0, eb1);
+            grad.v1 = local_grad.v0;
+            grad.v2 = local_grad.v1;
+            grad.v3 = local_grad.v2;
+            break;
+        }
+
+        case EA_EB: {
+            grad = line_line_distance_gradient(ea0, ea1, eb0, eb1);
+            break;
+        }
+
+    }
+
+    return grad;
+}
+
+////////////////////////////////////////////////// HELPERS //////////////////////////////////////////////////
+double dlog(double v){
+    return double(log(float(v)));
+}
+
+
+double barrier_derivative_squared(
+    double d2,
+    double dhat2)
+{
+    if (d2 <= 0.0 || d2 >= dhat2) {
+        return 0.0;
+    }
+
+    return (dhat2 - d2)
+        * (2.0 * dlog(d2 / dhat2)
+        - dhat2 / d2
+        + 1.0);
+}
+
+
 void main()
 {
-    uint thisEdgeIndex = gl_GlobalInvocationID.x;
+    uint edgeIndex = gl_GlobalInvocationID.x;
 
-    if (thisEdgeIndex >= numEdges){
+    if (edgeIndex >= numEdges){
         return;
     }
 
-    edge thisEdge = edges[thisEdgeIndex];
+    edge thisEdge = edges[edgeIndex];
 
-    dvec3 a1 = d3in(positions[thisEdge.a]);
-    dvec3 a2 = d3in(positions[thisEdge.b]);
+    dvec3 a0 = d3in(positions[thisEdge.a]);
+    dvec3 a1 = d3in(positions[thisEdge.b]);
 
-    for (uint otherEdgeIdx = 0;otherEdgeIdx < numEdges; otherEdgeIdx++)
-    {
-        if (otherEdgeIdx == thisEdgeIndex)
+    
+
+    for(int otherEdgeIdx = 0; otherEdgeIdx < numEdges; otherEdgeIdx++){
+        if (otherEdgeIdx == edgeIndex)
         {
             continue;
         }
 
+        // symmetrically acuumulate gradients, for a single edge-edge collision, update all 4 vertices
+        if(otherEdgeIdx < edgeIndex){
+            continue;
+        }
+        
         edge otherEdge = edges[otherEdgeIdx];
 
         // Adjacent edges do not participate in this barrier.
@@ -109,15 +649,35 @@ void main()
             continue;
         }
 
-        // symmetrically acuumulate gradients, for a single edge-edge collision, update all 4 vertices
-        if(otherEdgeIdx < thisEdgeIndex){
+        dvec3 b0 = d3in(positions[otherEdge.a]);
+        dvec3 b1 = d3in(positions[otherEdge.b]);
+        double dhatSq = barrierEpsilon * barrierEpsilon;
+
+        double dSq = edge_edge_distance(a0, a1, b0, b1);
+
+        if(dSq <= 0.0 || dSq >= dhatSq){
             continue;
         }
 
-        dvec3 b1 = d3in(positions[otherEdge.a]);
-        dvec3 b2 = d3in(positions[otherEdge.b]);
+        dvec12 grad = edge_edge_distance_gradient(a0, a1, b0, b1);
+
+        double barrier = barrier_derivative_squared(dSq, dhatSq);
+
+        dvec3 ga0, ga1, gb0, gb1;
+
+        ga0 = grad.v0 * barrier * barrierStiffness * deltatime * deltatime;
+        ga1 = grad.v1 * barrier * barrierStiffness * deltatime * deltatime;
+        gb0 = grad.v2 * barrier * barrierStiffness * deltatime * deltatime;
+        gb1 = grad.v3 * barrier * barrierStiffness * deltatime * deltatime;
 
         
+        AtomicAddD3(thisEdge.a, ga0);
+        AtomicAddD3(thisEdge.b, ga1);
+        AtomicAddD3(otherEdge.a, gb0);
+        AtomicAddD3(otherEdge.b, gb1);
+
 
     }
+
+
 }

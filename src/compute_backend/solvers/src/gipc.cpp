@@ -20,7 +20,7 @@ GIPC::GIPC(OpenglContext* solverContext) : SolverBase(solverContext){
     this->dispatcher = std::make_unique<ComputeDispatcher>(solverContext, bufferManager.get());
     this->bvhBuilder = std::make_unique<BvhBuilder>(dispatcher.get());
     this->toiCalculator = std::make_unique<ToiCalculator>(dispatcher.get(), bvhBuilder.get());
-    this->contactUtility = std::make_unique<ContactUtility>(dispatcher.get(), barrierEpsilon);
+    this->contactUtility = std::make_unique<ContactUtility>(dispatcher.get(), bvhBuilder.get(), barrierEpsilon);
 
     bufferManager->addBuffer(GRADIENT);
     bufferManager->addBuffer(X);
@@ -66,25 +66,25 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
     initConfig.Uniform(NUM_VERTICES, NumVertices());
     dispatcher->Dispatch("init_gipc.comp", initConfig);
 
-    bool bvhSuccess = bvhBuilder->BuildEdgeBvh(X, EDGES/*, debugData*/);
-    if(!bvhSuccess){
-        std::cerr << "Could not build bvh" << std::endl; 
-        return;
-    }
+    
 
-    int MaxNewtonIterations = 100;
+    int MaxNewtonIterations = 30;
     int i = 0;
     double convergenceEpsilon = 0.001;
     int totalCgIterations = 0;
 
+    std::cout << "gipc edges: " << bufferManager->NumElements(EDGES) << std::endl;
+
     while(i < MaxNewtonIterations){
         
+            
+bool bvhSuccess = bvhBuilder->BuildEdgeBvh(X, EDGES, barrierEpsilon /*, debugData*/);
 
         initialGradient(stepSettings);
         springGradient(stepSettings);
 
         contactUtility->BoundaryGradient(stepSettings, X, GRADIENT);
-        contactUtility->EdgeBarrierGradient(stepSettings, X, EDGES, GRADIENT);
+        contactUtility->EdgeBarrierGradient(stepSettings, X, EDGES, GRADIENT, debugData);
 
         double maxGradient = std::sqrt(
             ComputeUtilities::Double3MaxLengthSquared(dispatcher.get(), NumVertices(), GRADIENT)
@@ -97,7 +97,6 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
         
         newtonStep(stepSettings, &totalCgIterations);
 
-        bvhBuilder->UpdateEnlargeEdge(X, DX, EDGES/*, debugData*/);
 
         double feasableStep = 1.0;
 
@@ -105,11 +104,23 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
         boundary.min = double3(stepSettings.bounds.min);
         boundary.max = double3(stepSettings.bounds.max);
 
-        feasableStep = std::min(feasableStep, toiCalculator->MinBoundaryTOI(X, DX, boundary));
-        // feasableStep = std::min(feasableStep, toiCalculator->MinEdgeTOI(X, DX, EDGES));
+//bvhBuilder->UpdateEnlargeEdge(X, DX, EDGES, barrierEpsilon/*, debugData*/);
+feasableStep = std::min(feasableStep, toiCalculator->MinBoundaryTOI(X, DX, boundary));
+feasableStep = std::min(feasableStep, toiCalculator->MinEdgeTOI(X, DX, EDGES, barrierEpsilon));
+        //feasableStep *= 0.99;
 
-        feasableStep *= 0.99;
-        std::cout << feasableStep << std::endl;
+        /*double dxNorm =
+            std::sqrt(
+                ComputeUtilities::Double3MaxLengthSquared(
+                    dispatcher.get(),
+                    NumVertices(),
+                    DX));*/
+
+        std::cout
+            << "feasible = " << feasableStep
+            //<< " | DX norm = " << dxNorm
+            << std::endl;
+
 
         DispatchConfig finishNewtonConfig(NumVertices());
         finishNewtonConfig.Buffer(X0);
@@ -213,8 +224,8 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         if(pAp <= 0.0)
         {
             // Hessian isn't positive definite.
-            std::cout << "Hessian isn't positive definite" << std::endl;
-            break;
+            std::cout << "Hessian isn't positive definite!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!" << std::endl;
+            //break;
         }
 
         double alpha = rho / pAp;

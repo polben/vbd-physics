@@ -28,13 +28,13 @@ SimulationContainer::~SimulationContainer(){
 }
 
 // -1 for infinite
-int maxSteps = 300;
+int maxSteps = -1;
 
 void SimulationContainer::NextFrame(SimulationSettings& stepSettings){
     frameNumber++;
 
     if(frameNumber == maxSteps) {
-        std::cout << "Processed last frame" << std::endl;
+        std::cout << "Processing last frame" << std::endl;
     }
 
     if(frameNumber > maxSteps && maxSteps > 0){

@@ -19,7 +19,7 @@ double3 d3out(dvec3 value)
     return double3(value.x, value.y, value.z);
 }
 
-struct daabb{
+struct dab{
     double3 minPos;
     double3 maxPos;
 };
@@ -52,7 +52,7 @@ layout(std430, binding = 2) readonly buffer Edges
 
 layout(std430, binding = 3) buffer EdgeDABs
 {
-    daabb edgeDabs[];
+    dab edgeDabs[];
 };
 
 layout(std430, binding = 4) buffer TreeAtomics
@@ -60,6 +60,30 @@ layout(std430, binding = 4) buffer TreeAtomics
     uint treeAtomics[];
 };
 
+
+dab EdgeDabWithDisplacement(dvec3 ea0, dvec3 ea1, dvec3 dea0, dvec3 dea1){
+    dvec3 displacementA = dea0;
+    dvec3 displacementB = dea1;
+
+    dvec3 posA = ea0;
+    dvec3 posB = ea1;
+
+    dvec3 sweptA = posA + displacementA;
+    dvec3 sweptB = posB + displacementB;
+
+    dvec3 minPos = min(posA, sweptA);
+    minPos = min(minPos, posB);
+    minPos = min(minPos, sweptB);
+
+    dvec3 maxPos = max(posA, sweptA);
+    maxPos = max(maxPos, posB);
+    maxPos = max(maxPos, sweptB);
+
+    minPos -= dvec3(dabPadding);
+    maxPos += dvec3(dabPadding);
+
+    return dab(d3out(minPos), d3out(maxPos));
+}
 
 
 void main(){
@@ -76,33 +100,17 @@ void main(){
     }
 
     edge e = edges[edgeIndex];
-    if(e.a < 0 || e.a >= numEdges){
-        return;
-    }
-    if(e.b < 0 || e.b >= numEdges){
-        return;
-    }
-    dvec3 displacementA = d3in(displacements[e.a]);
-    dvec3 displacementB = d3in(displacements[e.b]);
 
-    dvec3 posA = d3in(positions[e.a]);
-    dvec3 posB = d3in(positions[e.b]);
+    dvec3 ea0 = d3in(positions[e.a]);
+    dvec3 ea1 = d3in(positions[e.b]);
 
-    dvec3 sweptA = posA + displacementA;
-    dvec3 sweptB = posB + displacementB;
+    dvec3 dea0 = d3in(displacements[e.a]);
+    dvec3 dea1 = d3in(displacements[e.b]);
 
-    dvec3 minPos = min(posA, sweptA);
-    minPos = min(minPos, posB);
-    minPos = min(minPos, sweptB);
+    
 
-    dvec3 maxPos = max(posA, sweptA);
-    maxPos = max(maxPos, posB);
-    maxPos = max(maxPos, sweptB);
 
-    minPos -= dvec3(dabPadding);
-    maxPos += dvec3(dabPadding);
-
-    edgeDabs[edgeIndex] = daabb(d3out(minPos), d3out(maxPos));
+    edgeDabs[edgeIndex] = EdgeDabWithDisplacement(ea0, ea1, dea0, dea1);
 
     
 

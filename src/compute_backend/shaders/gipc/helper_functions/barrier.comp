@@ -1,0 +1,33 @@
+double dlog(double v){
+    return double(log(float(v)));
+}
+
+
+double barrier_derivative_squared(
+    double d2,
+    double dhat2)
+{
+    if (d2 <= 0.0 || d2 >= dhat2) {
+        return 0.0;
+    }
+
+    return (dhat2 - d2)
+        * (2.0 * dlog(d2 / dhat2)
+        - dhat2 / d2
+        + 1.0);
+}
+
+double barrier_second_derivative_squared(
+    double d2,
+    double dhat2)
+{
+    if (d2 <= 0.0 || d2 >= dhat2) {
+        return 0.0;
+    }
+
+    double ratio = dhat2 / d2;
+
+    return (ratio + 2.0) * ratio
+        - 2.0 * dlog(d2 / dhat2)
+        - 3.0;
+}

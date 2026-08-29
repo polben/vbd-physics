@@ -8,10 +8,10 @@ class ToiCalculator{
 public:
     ToiCalculator(ComputeDispatcher* dispatcher, BvhBuilder* bvhBuilder);
 
-    double MinEdgeTOI(const std::string& positions, const std::string& dispalcements, const std::string& edges);
+    double MinEdgeTOI(const std::string& positions, const std::string& dispalcements, const std::string& edges, double dabPadding);
     double MinBoundaryTOI(const std::string& positions, const std::string& dispalcements, const daabb& boundary);
 
-    unsigned int maxAccdIterations = 100;
+    unsigned int maxAccdIterations = 1000;
     double accdTolerance = 0.001;
 
 private:

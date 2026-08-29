@@ -37,7 +37,6 @@ struct treenode{
 };
 
 uniform uint numEdges;
-uniform double dabPadding;
 uniform double accdContactThrehold;
 uniform uint maxAccdIterations;
 
@@ -56,129 +55,250 @@ layout(std430, binding = 2) buffer Edges
     edge edges[];
 };
 
-layout(std430, binding = 3) buffer EdgeTreeNodes
-{
-    treenode treeNodes[];
-};
-
-layout(std430, binding = 4) buffer EdgeTreeDABs
-{
-    dab treeDabs[];
-};
-
-layout(std430, binding = 5) buffer EdgeTOIs
+layout(std430, binding = 3) buffer EdgeTOIs
 {
     double edgeTOIs[];
 };
 
-
-double pointSegmentDistanceSq(
-    dvec3 p,
-    dvec3 s1,
-    dvec3 s2)
+layout(std430, binding = 4) buffer MinDistances
 {
-    dvec3 d = s2 - s1;
-    double lenSq = dot(d, d);
+    double minEdgeDistances[];
+};
 
-    // Degenerate segment
-    if (lenSq <= 1e-30) {
-        return dot(p - s1, p - s1);
+
+const int EA0_EB0 = 0;
+const int EA0_EB1 = 1;
+const int EA1_EB0 = 2;
+const int EA1_EB1 = 3;
+const int EA_EB0  = 4;
+const int EA_EB1  = 5;
+const int EA0_EB  = 6;
+const int EA1_EB  = 7;
+const int EA_EB   = 8;
+
+struct EdgeEdgeDistanceType{
+    int type;
+    /// 0 EA0_EB0 The edges are closest at vertex 0 of edge A and 0 of edge B.
+    /// 1 EA0_EB1 The edges are closest at vertex 0 of edge A and 1 of edge B.
+    /// 2 EA1_EB0 The edges are closest at vertex 1 of edge A and 0 of edge B.
+    /// 3 EA1_EB1 The edges are closest at vertex 1 of edge A and 1 of edge B.
+    /// 4 EA_EB0 The edges are closest at the interior of edge A and vertex 0 of edge B.
+    /// 5 EA_EB1 The edges are closest at the interior of edge A and vertex 1 of edge B.
+    /// 6 EA0_EB The edges are closest at vertex 0 of edge A and the interior of edge B.
+    /// 7 EA1_EB The edges are closest at vertex 1 of edge A and the interior of edge B.
+    /// 8 EA_EB The edges are closest at an interior point of edge A and B.
+};
+
+EdgeEdgeDistanceType edge_edge_parallel_distance_type(
+    dvec3 ea0,
+    dvec3 ea1,
+    dvec3 eb0,
+    dvec3 eb1)
+{
+    const dvec3 ea = ea1 - ea0;
+    const double alpha = dot(eb0 - ea0, ea) / dot(ea, ea);
+    const double beta = dot(eb1 - ea0, ea) / dot(ea, ea);
+
+    uint eac; // 0: EA0, 1: EA1, 2: EA
+    uint ebc; // 0: EB0, 1: EB1, 2: EB
+    if (alpha < 0) {
+        eac = (0 <= beta && beta <= 1) ? 2 : 0;
+        ebc = (beta <= alpha) ? 0 : (beta <= 1 ? 1 : 2);
+    } else if (alpha > 1) {
+        eac = (0 <= beta && beta <= 1) ? 2 : 1;
+        ebc = (beta >= alpha) ? 0 : (0 <= beta ? 1 : 2);
+    } else {
+        eac = 2;
+        ebc = 0;
     }
 
-    double t = dot(p - s1, d) / lenSq;
-    t = clamp(t, 0.0, 1.0);
+    // f(0, 0) = 0000 = 0 -> EA0_EB0
+    // f(0, 1) = 0001 = 1 -> EA0_EB1
+    // f(1, 0) = 0010 = 2 -> EA1_EB0
+    // f(1, 1) = 0011 = 3 -> EA1_EB1
+    // f(2, 0) = 0100 = 4 -> EA_EB0
+    // f(2, 1) = 0101 = 5 -> EA_EB1
+    // f(0, 2) = 0110 = 6 -> EA0_EB
+    // f(1, 2) = 0111 = 7 -> EA1_EB
+    // f(2, 2) = 1000 = 8 -> EA_EB
 
-    dvec3 q = s1 + t * d;
-
-    return dot(p - q, p - q);
+    //assert(eac != 2 || ebc != 2); // This case results in a degenerate line-line
+    return EdgeEdgeDistanceType(ebc < 2 ? (eac << 1 | ebc) : (6 + eac));
 }
 
-double edgeEdgeDistanceSq(
-    dvec3 a1, dvec3 a2,
-    dvec3 b1, dvec3 b2)
+
+EdgeEdgeDistanceType edgeEdgeDistanceType(
+    dvec3 ea0,
+    dvec3 ea1,
+    dvec3 eb0,
+    dvec3 eb1)
 {
-    // u: A1 -> A2
-    // v: B1 -> B2
-    dvec3 u = a2 - a1;
-    dvec3 v = b2 - b1;
-    dvec3 w = a1 - b1;
+    // Relative sin² threshold for parallelism: treat edges as parallel when
+    // sin²(θ) < PARALLEL_THRESHOLD, scaled by a*c. This avoids misclassifying
+    // short nearly-collinear coplanar segments (which the old absolute
+    // threshold could not handle) and routes such cases to
+    // edge_edge_parallel_distance_type.
+    double PARALLEL_THRESHOLD = 2.5e-16;
 
-    double a = dot(u, u);
-    double b = dot(u, v);
-    double c = dot(v, v);
-    double d = dot(u, w);
-    double e = dot(v, w);
+    const dvec3 u = ea1 - ea0;
+    const dvec3 v = eb1 - eb0;
+    const dvec3 w = ea0 - eb0;
 
-    // ------------------------------------------------------------
-    // Degenerate edge cases
-    // ------------------------------------------------------------
+    const double a = dot(u, u); // always ≥ 0
+    const double b = dot(u, v);
+    const double c = dot(v,v); // always ≥ 0
+    const double d = dot(u, w);
+    const double e = dot(v, w);
+    const double D = a * c - b * b; // always ≥ 0
 
-    if (a <= 1e-30 && c <= 1e-30) {
-        // Both edges are points
-        return dot(a1 - b1, a1 - b1);
+    // Degenerate cases should not happen in practice, but we handle them
+    if (a == 0.0 && c == 0.0) {
+        return EdgeEdgeDistanceType(EA0_EB0);
+    } else if (a == 0.0) {
+        return EdgeEdgeDistanceType(EA0_EB);
+    } else if (c == 0.0) {
+        return EdgeEdgeDistanceType(EA_EB0);
     }
 
-    if (a <= 1e-30) {
-        // AB is a point
-        return pointSegmentDistanceSq(a1, b1, b2);
+    // Special handling for parallel edges
+    const double parallel_tolerance = PARALLEL_THRESHOLD * a * c;
+    if (dot(cross(u, v), cross(u, v)) < parallel_tolerance) {
+        return edge_edge_parallel_distance_type(ea0, ea1, eb0, eb1);
     }
 
-    if (c <= 1e-30) {
-        // CD is a point
-        return pointSegmentDistanceSq(b1, a1, a2);
-    }
+    EdgeEdgeDistanceType default_case = EdgeEdgeDistanceType(EA_EB);
 
-    // ------------------------------------------------------------
-    // Parallel test
-    // ------------------------------------------------------------
-
-    double denom = a * c - b * b;
-
-    if (denom > 1e-30) {
-
-        // --------------------------------------------------------
-        // Non-parallel case
-        // --------------------------------------------------------
-
-        double invDenom = 1.0 / denom;
-
-        double gamma = (b * e - c * d) * invDenom;
-        double beta  = (a * e - b * d) * invDenom;
-
-        // Interior-interior
-        if (gamma >= 0.0 && gamma <= 1.0 &&
-            beta  >= 0.0 && beta  <= 1.0)
-        {
-            dvec3 p = a1 + gamma * u;
-            dvec3 q = b1 + beta  * v;
-
-            return dot(p - q, p - q);
+    // compute the line parameters of the two closest points
+    const double sN = (b * e - c * d);
+    double tN;
+    double tD;   // tc = tN / tD
+    if (sN <= 0.0) { // sc < 0 ⟹ the s=0 edge is visible
+        tN = e;
+        tD = c;
+        default_case = EdgeEdgeDistanceType(EA0_EB);
+    } else if (sN >= D) { // sc > 1 ⟹ the s=1 edge is visible
+        tN = e + b;
+        tD = c;
+        default_case = EdgeEdgeDistanceType(EA1_EB);
+    } else {
+        tN = (a * e - b * d);
+        tD = D; // default tD = D ≥ 0
+        if (tN > 0.0 && tN < tD
+            && dot(cross(u, v), cross(u, v)) < parallel_tolerance) {
+            // avoid coplanar or nearly parallel EE
+            if (sN < D / 2) {
+                tN = e;
+                tD = c;
+                default_case = EdgeEdgeDistanceType(EA0_EB);
+            } else {
+                tN = e + b;
+                tD = c;
+                default_case = EdgeEdgeDistanceType(EA1_EB);
+            }
         }
-
-        // --------------------------------------------------------
-        // At least one closest point is an endpoint.
-        //
-        // Check all endpoint-to-segment possibilities.
-        // --------------------------------------------------------
-
-        double d1 = pointSegmentDistanceSq(a1, b1, b2);
-        double d2 = pointSegmentDistanceSq(a2, b1, b2);
-        double d3 = pointSegmentDistanceSq(b1, a1, a2);
-        double d4 = pointSegmentDistanceSq(b2, a1, a2);
-
-        return min(min(d1, d2), min(d3, d4));
+        // else default_case stays EdgeEdgeDistanceType::EA_EB
     }
 
-    // ------------------------------------------------------------
-    // Parallel case
-    // ------------------------------------------------------------
+    if (tN <= 0.0) { // tc < 0 ⟹ the t=0 edge is visible
+        // recompute sc for this edge
+        if (-d <= 0.0) {
+            return EdgeEdgeDistanceType(EA0_EB0);
+        } else if (-d >= a) {
+            return EdgeEdgeDistanceType(EA1_EB0);
+        } else {
+            return EdgeEdgeDistanceType(EA_EB0);
+        }
+    } else if (tN >= tD) { // tc > 1 ⟹ the t=1 edge is visible
+        // recompute sc for this edge
+        if ((-d + b) <= 0.0) {
+            return EdgeEdgeDistanceType(EA0_EB1);
+        } else if ((-d + b) >= a) {
+            return EdgeEdgeDistanceType(EA1_EB1);
+        } else {
+            return EdgeEdgeDistanceType(EA_EB1);
+        }
+    }
 
-    double d1 = pointSegmentDistanceSq(a1, b1, b2);
-    double d2 = pointSegmentDistanceSq(a2, b1, b2);
-    double d3 = pointSegmentDistanceSq(b1, a1, a2);
-    double d4 = pointSegmentDistanceSq(b2, a1, a2);
+    return default_case;
+}
 
-    return min(min(d1, d2), min(d3, d4));
+////////////////////////////////////////////////// SQUARED DISTANCE FUNCTIONS //////////////////////////////////////////////////
+
+
+double point_point_distance(dvec3 p0, dvec3 p1)
+{
+    dvec3 p0p1 = p1 - p0;
+    return dot(p0p1, p0p1);
+}
+
+double point_line_distance(
+    dvec3 p,
+    dvec3 e0,
+    dvec3 e1)
+{
+    dvec3 ep0 = e0 - p;
+    dvec3 ep1 = e1 - p;
+    dvec3 e = e1 - e0;
+
+    dvec3 cr = cross(ep0, ep1);
+
+    return dot(cr, cr) / dot(e, e);
+}
+
+double line_line_distance(
+    dvec3 ea0,
+    dvec3 ea1,
+    dvec3 eb0,
+    dvec3 eb1)
+{
+    dvec3 ea1ea0 = ea1 - ea0;
+    dvec3 eb1eb0 = eb1 - eb0;
+    dvec3 eb0ea0 = eb0 - ea0;
+
+    const dvec3 normal = cross(ea1ea0, eb1eb0);
+    const double line_to_line = dot(eb0ea0, normal);
+    return line_to_line * line_to_line / dot(normal, normal);
+}
+
+double edge_edge_distance(
+    dvec3 ea0,
+    dvec3 ea1,
+    dvec3 eb0,
+    dvec3 eb1)
+{
+    EdgeEdgeDistanceType dtype = edgeEdgeDistanceType(ea0, ea1, eb0, eb1);
+
+    switch (dtype.type) {
+        case EA0_EB0:
+            return point_point_distance(ea0, eb0);
+
+        case EA0_EB1:
+            return point_point_distance(ea0, eb1);
+
+        case EA1_EB0:
+            return point_point_distance(ea1, eb0);
+
+        case EA1_EB1:
+            return point_point_distance(ea1, eb1);
+
+        case EA_EB0:
+            return point_line_distance(eb0, ea0, ea1);
+
+        case EA_EB1:
+            return point_line_distance(eb1, ea0, ea1);
+
+        case EA0_EB:
+            return point_line_distance(ea0, eb0, eb1);
+
+        case EA1_EB:
+            return point_line_distance(ea1, eb0, eb1);
+
+        case EA_EB:
+            return line_line_distance(ea0, ea1, eb0, eb1);
+
+        default:
+            return 0.0;
+    }
 }
 
 double edgeEdgeACCD(uint thisEdgeIndex, uint otherEdgeIndex)
@@ -222,15 +342,16 @@ double edgeEdgeACCD(uint thisEdgeIndex, uint otherEdgeIndex)
         dvec3 tb1 = b1 + db1 * t;
         dvec3 tb2 = b2 + db2 * t;
 
-        double distance = sqrt(edgeEdgeDistanceSq(ta1, ta2, tb1, tb2));
+        double d = sqrt(edge_edge_distance(ta1, ta2, tb1, tb2));
+        
 
         // Already in contact
-        if (distance <= accdContactThrehold){
+        if (d <= accdContactThrehold){
             return t;
         }
 
         // Conservative advancement
-        double dt = (distance - accdContactThrehold) / maxClosingVelocity;
+        double dt = (d - accdContactThrehold) / maxClosingVelocity;
 
         // Prevent overshooting the end of the timestep
         dt = min(dt, 1.0 - t);
@@ -244,115 +365,6 @@ double edgeEdgeACCD(uint thisEdgeIndex, uint otherEdgeIndex)
     return 1.0;
 }
 
-
-bool dabIntersects(dab a, dab b)
-{
-    return
-        a.minPos.x <= b.maxPos.x &&
-        a.maxPos.x >= b.minPos.x &&
-        a.minPos.y <= b.maxPos.y &&
-        a.maxPos.y >= b.minPos.y &&
-        a.minPos.z <= b.maxPos.z &&
-        a.maxPos.z >= b.minPos.z;
-}
-
-bool isLeaf(treenode node){
-    return node.left < 0 && node.right < 0;
-}
-
-bool edgesShareVertex(edge a, edge b)
-{
-    return
-        a.a == b.a ||
-        a.a == b.b ||
-        a.b == b.a ||
-        a.b == b.b;
-}
-
-double traverseCalculateMinTOI(uint edgeIndex, dab queryDAB){
-    double mintoi = 1.0;
-
-    const int MAX_STACK_SIZE = 64;
-    int stack[MAX_STACK_SIZE];
-
-    int stackSize = 0;
-    int root = 0;
-    
-    stack[stackSize++] = root;
-
-    while(stackSize > 0){
-
-        int nodeIdx = stack[--stackSize];
-
-        treenode node = treeNodes[nodeIdx];
-
-        // borad phase
-        if (!dabIntersects(queryDAB, treeDabs[nodeIdx]))
-        {
-            continue;
-        }
-
-        if(isLeaf(node)){
-            uint otherEdgeIndex = uint(node.objectIndex);
-            
-            if (edgesShareVertex(edges[edgeIndex], edges[otherEdgeIndex])){
-                continue;
-            }
-
-            // Don't test an edge against itself
-            if (otherEdgeIndex == edgeIndex)
-            {
-                continue;
-            }
-
-
-            double toi = edgeEdgeACCD(edgeIndex, otherEdgeIndex);
-            if(toi < mintoi){
-                mintoi = toi;
-            }
-
-        }else{
-            // Internal node
-            if (node.left >= 0)
-            {
-                stack[stackSize++] = node.left;
-            }
-
-            if (node.right >= 0)
-            {
-                stack[stackSize++] = node.right;
-            }
-        }
-    }
-
-    return mintoi;
-}
-
-
-dab EdgeDabWithDisplacement(edge e){
-    dvec3 displacementA = d3in(displacements[e.a]);
-    dvec3 displacementB = d3in(displacements[e.b]);
-
-    dvec3 posA = d3in(positions[e.a]);
-    dvec3 posB = d3in(positions[e.b]);
-
-    dvec3 sweptA = posA + displacementA;
-    dvec3 sweptB = posB + displacementB;
-
-    dvec3 minPos = min(posA, sweptA);
-    minPos = min(minPos, posB);
-    minPos = min(minPos, sweptB);
-
-    dvec3 maxPos = max(posA, sweptA);
-    maxPos = max(maxPos, posB);
-    maxPos = max(maxPos, sweptB);
-
-    minPos -= dvec3(dabPadding);
-    maxPos += dvec3(dabPadding);
-
-    return dab(d3out(minPos), d3out(maxPos));
-}
-
 void main(){
 
     uint edgeIndex = gl_GlobalInvocationID.x;
@@ -362,9 +374,45 @@ void main(){
     }
 
     edge thisEdge = edges[edgeIndex];
+    dvec3 ea0 = d3in(positions[thisEdge.a]);
+    dvec3 ea1 = d3in(positions[thisEdge.b]);
+    dvec3 dea0 = d3in(displacements[thisEdge.a]);
+    dvec3 dea1 = d3in(displacements[thisEdge.b]);
 
-    dab queryDAB = EdgeDabWithDisplacement(thisEdge);
+    double mintoi = 1.0;
+    minEdgeDistances[edgeIndex] = 1.0;
 
-    edgeTOIs[edgeIndex] = traverseCalculateMinTOI(edgeIndex, queryDAB);
+    for(int otherEdgeIndex = 0; otherEdgeIndex < numEdges; otherEdgeIndex++){
+        edge otherEdge = edges[otherEdgeIndex];
+        dvec3 eb0 = d3in(positions[otherEdge.a]);
+        dvec3 eb1 = d3in(positions[otherEdge.b]);
+            
+        if(
+            thisEdge.a == otherEdge.a ||
+            thisEdge.a == otherEdge.b ||
+            thisEdge.b == otherEdge.a ||
+            thisEdge.b == otherEdge.b
+        ){
+            continue;
+        }
 
+        // Don't test an edge against itself
+        if (otherEdgeIndex == edgeIndex)
+        {
+            continue;
+        }
+
+
+        double toi = edgeEdgeACCD(edgeIndex, otherEdgeIndex);
+        if(toi < mintoi){
+            mintoi = toi;
+        }
+
+        double d = sqrt(edge_edge_distance(ea0, ea1, eb0, eb1));
+        if(d < minEdgeDistances[edgeIndex]){
+            minEdgeDistances[edgeIndex] = d;
+        }
+    }
+
+    edgeTOIs[edgeIndex] = mintoi;
 }

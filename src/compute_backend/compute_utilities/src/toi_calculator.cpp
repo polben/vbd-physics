@@ -10,29 +10,40 @@ ToiCalculator::ToiCalculator(ComputeDispatcher* dispatcher, BvhBuilder* bvhBuild
 
 
 
-double ToiCalculator::MinEdgeTOI(const std::string& positions, const std::string& dispalcements, const std::string& edges){
+double ToiCalculator::MinEdgeTOI(const std::string& positions, const std::string& dispalcements, const std::string& edges, double dabPadding){
     int numEdges = dispatcher->GetBufferManager()->NumElements(edges);
 
     ComputeUtilities::ensureBuffer<double>(EDGE_TOI, numEdges, dispatcher->GetBufferManager());
+    
+    const std::string MinDistances = "minEdgeDistances";
+    ComputeUtilities::ensureBuffer<double>(MinDistances, numEdges, dispatcher->GetBufferManager());
 
     DispatchConfig edgeTOIConfig(numEdges);
     edgeTOIConfig.Buffer(positions);
     edgeTOIConfig.Buffer(dispalcements);
     edgeTOIConfig.Buffer(edges);
-    
-    edgeTOIConfig.Buffer(bvhBuilder->GetEdgeTreeNodes());
-    edgeTOIConfig.Buffer(bvhBuilder->GetEdgeTreeDABs());
-
     edgeTOIConfig.Buffer(EDGE_TOI);
+    edgeTOIConfig.Buffer(MinDistances);
 
     edgeTOIConfig.Uniform("numEdges", (unsigned int)numEdges);
-    edgeTOIConfig.Uniform("dabPadding", (double)0.001);
     edgeTOIConfig.Uniform("accdContactThrehold", (double)accdTolerance);
     edgeTOIConfig.Uniform("maxAccdIterations", (unsigned int)maxAccdIterations);
+    //edgeTOIConfig.Uniform("accdConservativeRescaling", (double)0.9);
 
     
     dispatcher->Dispatch("toi_edge_edge.comp", edgeTOIConfig);
     
+    std::vector<double> minDistances;
+    dispatcher->GetBufferManager()->getData(MinDistances, minDistances);
+    double minDist = 1.0;
+    for(int i = 0; i < numEdges; i++){
+        if(minDistances[i] < minDist){
+            minDist = minDistances[i];
+        }
+    }
+
+    std::cout << "ACCD result min distance: " << minDist << std::endl;
+
 
     std::vector<double> edgeTois;
     dispatcher->GetBufferManager()->getData(EDGE_TOI, edgeTois);

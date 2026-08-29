@@ -1,12 +1,14 @@
 #pragma once
 
+#include "bvh_builder.h"
 #include "compute_dispatcher.h"
+#include "graphics_data.h"
 #include "simulation_settings.h"
 #include <string>
 class ContactUtility{
 
 public:
-    ContactUtility(ComputeDispatcher* dispatcher, double barrierEpsilon);
+    ContactUtility(ComputeDispatcher* dispatcher, BvhBuilder* bvhBuilder, double barrierEpsilon);
 
 
     void BoundaryGradient(const SimulationSettings& stepSettings, const std::string& X, const std::string& GRADIENT);
@@ -15,7 +17,7 @@ public:
         const SimulationSettings& stepSettings, 
         const std::string& X, 
         const std::string& EDGES,
-        const std::string& GRADIENT);
+        const std::string& GRADIENT, GraphicsData * graphics);
     void EdgeBarrierAP(
         const SimulationSettings& stepSettings, 
         const std::string& X, 
@@ -26,8 +28,10 @@ public:
 
 private:
     ComputeDispatcher* dispatcher;
+    BvhBuilder* bvhBuilder;
+    
     double barrierEpsilon;
-    double barrierStiffness = 10000.0;
+    double barrierStiffness = 100000.0;
 
     const std::string LOCK_BUFFER = "contactLocks";
 };

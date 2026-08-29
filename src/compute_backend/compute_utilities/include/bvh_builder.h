@@ -23,9 +23,9 @@ public:
     BvhBuilder(ComputeDispatcher* dispatcher);
 
     [[nodiscard]]
-    bool BuildEdgeBvh(const std::string& positions, const std::string& edges, GraphicsData* debugData = nullptr, double* elapsed = nullptr);
-    void UpdateEnlargeEdge(const std::string& positions, const std::string& displacements, const std::string& edges, GraphicsData* debugData = nullptr);
-
+    bool BuildEdgeBvh(const std::string& positions, const std::string& edges, double dabPadding, GraphicsData* debugData = nullptr, double* elapsed = nullptr);
+    void UpdateEnlargeEdge(const std::string& positions, const std::string& displacements, const std::string& edges, double dabPadding, GraphicsData* debugData = nullptr);
+    void TestEdgeBvh(int numEdges, const std::string& positions, const std::string& edges, double dabPadding, GraphicsData* debugData);
 
     [[nodiscard]]
     const std::string& GetEdgeTreeDABs(){
@@ -38,13 +38,17 @@ public:
     }
 
     [[nodiscard]]
+    const std::string& GetEdgeDabs(){
+        return EDGE_AABB;
+    }
+
+    [[nodiscard]]
     const std::string& GetEdgeIndices(){
         return EDGE_INDEXES;
     }
 
 
 private:
-    double daabbPadding = 0.001;
     
     ComputeDispatcher* dispatcher;
     ComputeBufferManager* bufferManager;

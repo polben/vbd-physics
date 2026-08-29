@@ -45,6 +45,11 @@ layout(std430, binding = 3) coherent buffer TreeDABs
     daabb treeDABs[];
 };
 
+layout(std430, binding = 4) readonly buffer EdgeIndices
+{
+    uint edgeIndices[];
+};
+
 daabb UnionDAB(daabb a, daabb b)
 {
     daabb result;
@@ -101,7 +106,9 @@ void main(){
 
     uint leafIndex = leafOffset + leafStart;
 
-    treeDABs[leafIndex] = edgeDABs[leafOffset];
+    uint edgeIndex = edgeIndices[leafOffset];
+
+    treeDABs[leafIndex] = edgeDABs[edgeIndex];
 
     PropagateBoundsUpward(int(leafIndex));
 
