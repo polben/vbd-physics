@@ -79,9 +79,6 @@ void vertexWallPair(
 }
 
 
-/*
-    b(d) = -(d-barrierEpsilon)^2*log(d/barrierEpsilon) or 0 if d >= barrierEpsilon
-*/
 // no overload for log(double)
 double dlog(double value){
     return double(log(float(value)));
@@ -91,37 +88,26 @@ double dpow(double value, double power){
     return double(pow(float(value), float(power)));
 }
 
-double barrierDerivative(double d){
+
+double point_wall_distance(dvec3 v0, int wallIdx){
+    double d;
+    dvec3 normal;
+
+    vertexWallPair(v0, wallIdx, normal, d);
+    return d * d;
+}
+
+double barrier_derivative(double d){
     return -2 * (d - barrierEpsilon) * dlog(d / barrierEpsilon) - dpow(d - barrierEpsilon, 2.0) / d; 
 }
 
-dvec3 barrierGradientBoundary(dvec3 vertex)
-{
-    dvec3 gradient = dvec3(0.0);
+dvec3 point_wall_derivative(dvec3 v0, int wallIdx){
+    double d;
+    dvec3 normal;
 
-    for (int wallIdx = 0; wallIdx < 6; wallIdx++)
-    {
-        double d;
-        dvec3 normal;
+    vertexWallPair(v0, wallIdx, normal, d);
 
-        vertexWallPair(
-            vertex,
-            wallIdx,
-            normal,
-            d
-        );
-
-        if (d >= barrierEpsilon) {
-            continue;
-        }
-
-        // Should never happen if CCD keeps the vertex feasible.
-        d = max(d, 1e-12);
-
-        gradient += normal * barrierDerivative(d);
-    }
-
-    return gradient;
+    return normal;
 }
 
 void main()
@@ -132,12 +118,25 @@ void main()
         return;
     }
 
-    dvec3 v = d3in(positions[vertexIdx]);
-    dvec3 boundaryBarrierGradient = barrierGradientBoundary(v);
+    dvec3 v0 = d3in(positions[vertexIdx]);
 
-    dvec3 gradient = d3in(gradients[vertexIdx]);
+    dvec3 g = dvec3(0.0);
 
-    gradient += boundaryBarrierGradient * dt * dt * barrierStiffness;
-    
-    gradients[vertexIdx] = d3out(gradient);
+    for(int wallIdx = 0; wallIdx < 6; wallIdx++){
+        double dSq = point_wall_distance(v0, wallIdx);
+        if(dSq <= 0 || dSq >= barrierEpsilon * barrierEpsilon){
+            continue;
+        }
+
+        double d = sqrt(dSq);
+
+        dvec3 distance_jacobian = point_wall_derivative(v0, wallIdx);
+
+        g += distance_jacobian * barrier_derivative(d);
+    }
+
+    dvec3 oldGradient = d3in(gradients[vertexIdx]);
+    dvec3 newGradient = oldGradient + g * dt * dt* barrierStiffness;
+
+    gradients[vertexIdx] = d3out(newGradient);
 }

@@ -42,7 +42,7 @@ double ToiCalculator::MinEdgeTOI(const std::string& positions, const std::string
         }
     }
 
-    std::cout << "ACCD result min distance: " << minDist << std::endl;
+    //std::cout << "ACCD result min distance: " << minDist << std::endl;
 
 
     std::vector<double> edgeTois;
@@ -104,6 +104,7 @@ double ToiCalculator::MinBoundaryTOI(const std::string& positions, const std::st
 
     if(iterationCapReached){
         std::cerr << "accd ran out of iterations for vertex-boundary toi" << std::endl;
+        minVertexTOI = 0.0;
     }
 
     return minVertexTOI;

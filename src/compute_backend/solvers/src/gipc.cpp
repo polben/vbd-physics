@@ -68,59 +68,35 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
 
     
 
-    int MaxNewtonIterations = 30;
-    int i = 0;
-    double convergenceEpsilon = 0.001;
+    int MaxNewtonIterations = 200;
+    int iteration = 0;
+    double convergenceEpsilon = 0.0001;
     int totalCgIterations = 0;
 
     std::cout << "gipc edges: " << bufferManager->NumElements(EDGES) << std::endl;
 
-    while(i < MaxNewtonIterations){
-        
-            
-bool bvhSuccess = bvhBuilder->BuildEdgeBvh(X, EDGES, barrierEpsilon /*, debugData*/);
+    while(iteration < MaxNewtonIterations){
+        //bool bvhSuccess = bvhBuilder->BuildEdgeBvh(X, EDGES, barrierEpsilon /*, debugData*/);
 
         initialGradient(stepSettings);
         springGradient(stepSettings);
 
         contactUtility->BoundaryGradient(stepSettings, X, GRADIENT);
-        contactUtility->EdgeBarrierGradient(stepSettings, X, EDGES, GRADIENT, debugData);
-
-        double maxGradient = std::sqrt(
-            ComputeUtilities::Double3MaxLengthSquared(dispatcher.get(), NumVertices(), GRADIENT)
-        );
-        if(maxGradient <= convergenceEpsilon){
-            break;
-        }
-        i++;
-
+        //contactUtility->EdgeBarrierGradient(stepSettings, X, EDGES, GRADIENT, debugData);
         
         newtonStep(stepSettings, &totalCgIterations);
 
+        
+        bool converged = checkConvergence(stepSettings, convergenceEpsilon);
+        if(converged){
+            break;
+        }
 
-        double feasableStep = 1.0;
-
-        daabb boundary;
-        boundary.min = double3(stepSettings.bounds.min);
-        boundary.max = double3(stepSettings.bounds.max);
-
-//bvhBuilder->UpdateEnlargeEdge(X, DX, EDGES, barrierEpsilon/*, debugData*/);
-feasableStep = std::min(feasableStep, toiCalculator->MinBoundaryTOI(X, DX, boundary));
-feasableStep = std::min(feasableStep, toiCalculator->MinEdgeTOI(X, DX, EDGES, barrierEpsilon));
-        //feasableStep *= 0.99;
-
-        /*double dxNorm =
-            std::sqrt(
-                ComputeUtilities::Double3MaxLengthSquared(
-                    dispatcher.get(),
-                    NumVertices(),
-                    DX));*/
-
-        std::cout
-            << "feasible = " << feasableStep
-            //<< " | DX norm = " << dxNorm
-            << std::endl;
-
+        iteration++;
+        
+        double safety = 0.1;
+        double feasibleStep = feasibleStepSize(stepSettings) 
+            * safety;
 
         DispatchConfig finishNewtonConfig(NumVertices());
         finishNewtonConfig.Buffer(X0);
@@ -129,19 +105,17 @@ feasableStep = std::min(feasableStep, toiCalculator->MinEdgeTOI(X, DX, EDGES, ba
         finishNewtonConfig.Buffer(X);
 
         finishNewtonConfig.Uniform(NUM_VERTICES, NumVertices());
-        finishNewtonConfig.Uniform("feasableStep", feasableStep);
+        finishNewtonConfig.Uniform("feasableStep", feasibleStep);
 
         dispatcher->Dispatch("finish_newton.comp", finishNewtonConfig);
 
     }
 
-    if(i > maxNewtons){
-        maxNewtons = i;
+    if(iteration > maxNewtons){
+        maxNewtons = iteration;
     }
 
-
-
-    if(i >= MaxNewtonIterations){
+    if(iteration >= MaxNewtonIterations){
         failedToConverge = true;
     }
 
@@ -160,26 +134,57 @@ feasableStep = std::min(feasableStep, toiCalculator->MinEdgeTOI(X, DX, EDGES, ba
 
     dispatcher->Dispatch("finish_gicp.comp", finishConfig);
 
+    // info
+    {
+        CheckGlError("Integrate had GL error");
 
-    CheckGlError("Integrate had GL error");
 
+        auto end = std::chrono::system_clock::now();
+        std::chrono::duration<double> elapsedSec = end - start;
 
-    auto end = std::chrono::system_clock::now();
-    std::chrono::duration<double> elapsedSec = end - start;
+        std::cout << "GIPC: [timestep=" << timestep << ", elapsed=" << elapsedSec.count() << "s, newton=" << iteration << ", totalCg=" << totalCgIterations << "]" << std::endl;
 
-    std::cout << "GIPC: [timestep=" << timestep << ", elapsed=" << elapsedSec.count() << "s, newton=" << i << ", totalCg=" << totalCgIterations << "]" << std::endl;
+        bool printIterations = true;
+        if(printIterations){
+            std::cout << "Max newton iterations: " << maxNewtons << std::endl;
+            std::cout << "Max cg iterations: " << maxConjugates << std::endl;
+        }
 
-    bool printIterations = true;
-    if(printIterations){
-        std::cout << "Max newton iterations: " << maxNewtons << std::endl;
-        std::cout << "Max cg iterations: " << maxConjugates << std::endl;
-    }
-
-    bool printDispatchInfo = false;
-    if(printDispatchInfo){
-        printDispatchInformation();
+        bool printDispatchInfo = false;
+        if(printDispatchInfo){
+            printDispatchInformation();
+        }
     }
 }
+
+bool GIPC::checkConvergence(SimulationSettings& stepSetting, double epsilon){
+    double pMax = std::sqrt(ComputeUtilities::Double3MaxLengthSquared(dispatcher.get(), NumVertices(), 
+        DX));
+    if(pMax * (1.0 / stepSetting.deltaTime) < epsilon){
+        return true;
+    }
+
+    return false;
+}
+
+
+double GIPC::feasibleStepSize(SimulationSettings& stepSettings){
+    double feasableStep = 1.0;
+
+    daabb boundary;
+    boundary.min = double3(stepSettings.bounds.min);
+    boundary.max = double3(stepSettings.bounds.max);
+
+    //bvhBuilder->UpdateEnlargeEdge(X, DX, EDGES, barrierEpsilon/*, debugData*/);
+
+    // feasableStep = std::min(feasableStep, toiCalculator->MinBoundaryTOI(X, DX, boundary));
+    // feasableStep = std::min(feasableStep, toiCalculator->MinEdgeTOI(X, DX, EDGES, barrierEpsilon));
+
+    //std::cout << "feasible=" << feasableStep << std::endl;
+
+    return feasableStep;
+}
+
 
 void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
 
@@ -217,7 +222,7 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         springAP(stepSettings); // add to AP
 
         contactUtility->BoundaryAP(stepSettings, X, P, AP);
-        contactUtility->EdgeBarrierAP(stepSettings, X, EDGES, P, AP);
+        //contactUtility->EdgeBarrierAP(stepSettings, X, EDGES, P, AP);
         
         double pAp = ComputeUtilities::Double3Dot(
             dispatcher.get(), NumVertices(), P, AP);

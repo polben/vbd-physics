@@ -56,11 +56,11 @@ void main()
         return;
     }
 
-    dvec3 vxd = d3in(dx[index]);
+    dvec3 vdx = d3in(dx[index]);
     dvec3 vp = d3in(p[index]);
 
     dx[index] = d3out(
-        vxd + alpha * vp
+        vdx + alpha * vp
     );
 
     dvec3 vr = d3in(r[index]);

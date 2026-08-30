@@ -37,12 +37,12 @@ layout(std430, binding = 0) buffer PositionBuffer
 
 layout(std430, binding = 1) buffer CGDirectionBuffer
 {
-    double3 p[];
+    double3 Ps[];
 };
 
 layout(std430, binding = 2) buffer HessianVectorBuffer
 {
-    double3 AP[];
+    double3 APs[];
 };
 
 
@@ -91,15 +91,19 @@ double dpow(double value, double power){
     return double(pow(float(value), float(power)));
 }
 
-/*
-    b(d) = -(d-h)^2 log(d/h)
+double point_wall_distance(dvec3 v0, int wallIdx){
+    double d;
+    dvec3 normal;
 
-    b''(d) =
-        -2 log(d/h)
-        -4(d-h)/d
-        +(d-h)^2/d^2
-*/
-double barrierHessian(double d)
+    vertexWallPair(v0, wallIdx, normal, d);
+    return d * d;
+}
+
+double barrier_derivative(double d){
+    return -2 * (d - barrierEpsilon) * dlog(d / barrierEpsilon) - dpow(d - barrierEpsilon, 2.0) / d; 
+}
+
+double barrier_hessian(double d)
 {
     double h = barrierEpsilon;
 
@@ -113,41 +117,31 @@ double barrierHessian(double d)
         +(q * q) / (d * d);
 }
 
+dvec3 point_wall_derivative(dvec3 v0, int wallIdx){
+    double d;
+    dvec3 normal;
 
-dvec3 barrierHessianVector(
-    dvec3 vertex,
-    dvec3 pVertex)
-{
-    dvec3 H_p = dvec3(0.0);
+    vertexWallPair(v0, wallIdx, normal, d);
 
-    for (int wallIdx = 0; wallIdx < 6; wallIdx++)
-    {
-        double d;
-        dvec3 normal;
-
-        vertexWallPair(
-            vertex,
-            wallIdx,
-            normal,
-            d
-        );
-
-        if (d >= barrierEpsilon) {
-            continue;
-        }
-
-        // Should never happen if CCD keeps the vertex feasible.
-        d = max(d, 1e-12);
-
-        double bdd = barrierHessian(d);
-
-        double pNormal = dot(normal, pVertex);
-
-        H_p += bdd * pNormal * normal;
-    }
-
-    return H_p;
+    return normal;
 }
+
+dmat3 point_wall_second_derivative(dvec3 v0, int wallIdx){
+    double d;
+    dvec3 normal;
+
+    vertexWallPair(v0, wallIdx, normal, d);
+
+    dmat3 hess;
+
+    // derivative of constant normal? 0 -> 3x3:0
+
+    hess = dmat3(0.0);
+
+    return hess;
+}
+
+
 
 
 
@@ -159,16 +153,35 @@ void main()
         return;
     }
 
-    dvec3 vertex = d3in(positions[vertexIdx]);
-    dvec3 pVertex = d3in(p[vertexIdx]);
+    dvec3 v0 = d3in(positions[vertexIdx]);
+    dvec3 p = d3in(Ps[vertexIdx]);
 
-    dvec3 H_p =
-        barrierHessianVector(vertex, pVertex);
+    // dvec3 barrierGradient;
+    dmat3 barrierHessian = dmat3(0.0);
 
-    dvec3 APVertex =
-        d3in(AP[vertexIdx]);
+    for(int wallIdx = 0; wallIdx < 6; wallIdx++){
+        double dSq = point_wall_distance(v0, wallIdx);
+        if(dSq <= 0 || dSq >= barrierEpsilon * barrierEpsilon){
+            continue;
+        }
 
-    APVertex += H_p * dt * dt * barrierStiffness;
+        double d = sqrt(dSq);
 
-    AP[vertexIdx] = d3out(APVertex);
+        dvec3 distance_jacobian = point_wall_derivative(v0, wallIdx);
+        dmat3 distance_hessian = point_wall_second_derivative(v0, wallIdx);
+
+        // barrierGradient += distance_jacobian * barrier_derivative(d);
+
+        barrierHessian += barrier_hessian(d) * outerProduct(distance_jacobian, distance_jacobian)
+            + barrier_derivative(d) * distance_hessian;
+    }
+
+    dmat3 A = barrierHessian;
+
+    dvec3 ap = A * p;
+
+    dvec3 oldAp = d3in(APs[vertexIdx]);
+    dvec3 finalAp = oldAp + ap * dt * dt * barrierStiffness;
+
+    APs[vertexIdx] = d3out(finalAp);
 }
