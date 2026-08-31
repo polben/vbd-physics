@@ -1,0 +1,400 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+
+struct double3
+{
+    double x;
+    double y;
+    double z;
+};
+
+dvec3 d3in(double3 value)
+{
+    return dvec3(value.x, value.y, value.z);
+}
+
+double3 d3out(dvec3 value)
+{
+    double3 result;
+    result.x = value.x;
+    result.y = value.y;
+    result.z = value.z;
+    return result;
+}
+
+struct edge{
+    int a;
+    int b;
+};
+
+
+
+uniform uint numEdges;
+uniform double barrierEpsilon;
+uniform double barrierStiffness;
+uniform double deltatime;
+
+
+layout(std430, binding = 0) buffer PositionBuffer
+{
+    double3 positions[];
+};
+
+layout(std430, binding = 1) buffer EdgeBuffer
+{
+    edge edges[];
+};
+
+layout(std430, binding = 2) coherent buffer Energies
+{
+    double energies[];
+};
+
+layout(std430, binding = 3) coherent buffer GradientLockBuffer
+{
+    uint locks[];
+};
+
+bool AtomicAddDHelper(int index, double addValue)
+{
+    uint swapped = atomicCompSwap(locks[index], 0u, 1u);
+    
+    if(swapped != 0u){ return false; }
+
+    double oldValue = energies[index];
+    energies[index] = oldValue + addValue;
+    atomicExchange(locks[index], 0u);
+
+    return true;
+}
+
+void AtomicAddD(int index, double value)
+{
+    while(!AtomicAddDHelper(index, value));
+}
+
+
+
+
+////////////////////////////////////////////////// HELPERS //////////////////////////////////////////////////
+
+
+const int EA0_EB0 = 0;
+const int EA0_EB1 = 1;
+const int EA1_EB0 = 2;
+const int EA1_EB1 = 3;
+const int EA_EB0  = 4;
+const int EA_EB1  = 5;
+const int EA0_EB  = 6;
+const int EA1_EB  = 7;
+const int EA_EB   = 8;
+
+struct EdgeEdgeDistanceType{
+    int type;
+    /// 0 EA0_EB0 The edges are closest at vertex 0 of edge A and 0 of edge B.
+    /// 1 EA0_EB1 The edges are closest at vertex 0 of edge A and 1 of edge B.
+    /// 2 EA1_EB0 The edges are closest at vertex 1 of edge A and 0 of edge B.
+    /// 3 EA1_EB1 The edges are closest at vertex 1 of edge A and 1 of edge B.
+    /// 4 EA_EB0 The edges are closest at the interior of edge A and vertex 0 of edge B.
+    /// 5 EA_EB1 The edges are closest at the interior of edge A and vertex 1 of edge B.
+    /// 6 EA0_EB The edges are closest at vertex 0 of edge A and the interior of edge B.
+    /// 7 EA1_EB The edges are closest at vertex 1 of edge A and the interior of edge B.
+    /// 8 EA_EB The edges are closest at an interior point of edge A and B.
+};
+
+/// EDGE CONTACT TYPES ///
+
+EdgeEdgeDistanceType edge_edge_parallel_distance_type(
+    dvec3 ea0,
+    dvec3 ea1,
+    dvec3 eb0,
+    dvec3 eb1)
+{
+    const dvec3 ea = ea1 - ea0;
+    const double alpha = dot(eb0 - ea0, ea) / dot(ea, ea);
+    const double beta = dot(eb1 - ea0, ea) / dot(ea, ea);
+
+    uint eac; // 0: EA0, 1: EA1, 2: EA
+    uint ebc; // 0: EB0, 1: EB1, 2: EB
+    if (alpha < 0) {
+        eac = (0 <= beta && beta <= 1) ? 2 : 0;
+        ebc = (beta <= alpha) ? 0 : (beta <= 1 ? 1 : 2);
+    } else if (alpha > 1) {
+        eac = (0 <= beta && beta <= 1) ? 2 : 1;
+        ebc = (beta >= alpha) ? 0 : (0 <= beta ? 1 : 2);
+    } else {
+        eac = 2;
+        ebc = 0;
+    }
+
+    // f(0, 0) = 0000 = 0 -> EA0_EB0
+    // f(0, 1) = 0001 = 1 -> EA0_EB1
+    // f(1, 0) = 0010 = 2 -> EA1_EB0
+    // f(1, 1) = 0011 = 3 -> EA1_EB1
+    // f(2, 0) = 0100 = 4 -> EA_EB0
+    // f(2, 1) = 0101 = 5 -> EA_EB1
+    // f(0, 2) = 0110 = 6 -> EA0_EB
+    // f(1, 2) = 0111 = 7 -> EA1_EB
+    // f(2, 2) = 1000 = 8 -> EA_EB
+
+    //assert(eac != 2 || ebc != 2); // This case results in a degenerate line-line
+    return EdgeEdgeDistanceType(ebc < 2 ? (eac << 1 | ebc) : (6 + eac));
+}
+
+
+EdgeEdgeDistanceType edgeEdgeDistanceType(
+    dvec3 ea0,
+    dvec3 ea1,
+    dvec3 eb0,
+    dvec3 eb1)
+{
+    // Relative sin² threshold for parallelism: treat edges as parallel when
+    // sin²(θ) < PARALLEL_THRESHOLD, scaled by a*c. This avoids misclassifying
+    // short nearly-collinear coplanar segments (which the old absolute
+    // threshold could not handle) and routes such cases to
+    // edge_edge_parallel_distance_type.
+    double PARALLEL_THRESHOLD = 2.5e-16;
+
+    const dvec3 u = ea1 - ea0;
+    const dvec3 v = eb1 - eb0;
+    const dvec3 w = ea0 - eb0;
+
+    const double a = dot(u, u); // always ≥ 0
+    const double b = dot(u, v);
+    const double c = dot(v,v); // always ≥ 0
+    const double d = dot(u, w);
+    const double e = dot(v, w);
+    const double D = a * c - b * b; // always ≥ 0
+
+    // Degenerate cases should not happen in practice, but we handle them
+    if (a == 0.0 && c == 0.0) {
+        return EdgeEdgeDistanceType(EA0_EB0);
+    } else if (a == 0.0) {
+        return EdgeEdgeDistanceType(EA0_EB);
+    } else if (c == 0.0) {
+        return EdgeEdgeDistanceType(EA_EB0);
+    }
+
+    // Special handling for parallel edges
+    const double parallel_tolerance = PARALLEL_THRESHOLD * a * c;
+    if (dot(cross(u, v), cross(u, v)) < parallel_tolerance) {
+        return edge_edge_parallel_distance_type(ea0, ea1, eb0, eb1);
+    }
+
+    EdgeEdgeDistanceType default_case = EdgeEdgeDistanceType(EA_EB);
+
+    // compute the line parameters of the two closest points
+    const double sN = (b * e - c * d);
+    double tN;
+    double tD;   // tc = tN / tD
+    if (sN <= 0.0) { // sc < 0 ⟹ the s=0 edge is visible
+        tN = e;
+        tD = c;
+        default_case = EdgeEdgeDistanceType(EA0_EB);
+    } else if (sN >= D) { // sc > 1 ⟹ the s=1 edge is visible
+        tN = e + b;
+        tD = c;
+        default_case = EdgeEdgeDistanceType(EA1_EB);
+    } else {
+        tN = (a * e - b * d);
+        tD = D; // default tD = D ≥ 0
+        if (tN > 0.0 && tN < tD
+            && dot(cross(u, v), cross(u, v)) < parallel_tolerance) {
+            // avoid coplanar or nearly parallel EE
+            if (sN < D / 2) {
+                tN = e;
+                tD = c;
+                default_case = EdgeEdgeDistanceType(EA0_EB);
+            } else {
+                tN = e + b;
+                tD = c;
+                default_case = EdgeEdgeDistanceType(EA1_EB);
+            }
+        }
+        // else default_case stays EdgeEdgeDistanceType::EA_EB
+    }
+
+    if (tN <= 0.0) { // tc < 0 ⟹ the t=0 edge is visible
+        // recompute sc for this edge
+        if (-d <= 0.0) {
+            return EdgeEdgeDistanceType(EA0_EB0);
+        } else if (-d >= a) {
+            return EdgeEdgeDistanceType(EA1_EB0);
+        } else {
+            return EdgeEdgeDistanceType(EA_EB0);
+        }
+    } else if (tN >= tD) { // tc > 1 ⟹ the t=1 edge is visible
+        // recompute sc for this edge
+        if ((-d + b) <= 0.0) {
+            return EdgeEdgeDistanceType(EA0_EB1);
+        } else if ((-d + b) >= a) {
+            return EdgeEdgeDistanceType(EA1_EB1);
+        } else {
+            return EdgeEdgeDistanceType(EA_EB1);
+        }
+    }
+
+    return default_case;
+}
+
+/// DISTANCE FUNCTIONS ///
+
+double point_point_distance(dvec3 p0, dvec3 p1)
+{
+    dvec3 p0p1 = p1 - p0;
+    return dot(p0p1, p0p1);
+}
+
+double point_line_distance(
+    dvec3 p,
+    dvec3 e0,
+    dvec3 e1)
+{
+    dvec3 ep0 = e0 - p;
+    dvec3 ep1 = e1 - p;
+    dvec3 e = e1 - e0;
+
+    dvec3 cr = cross(ep0, ep1);
+
+    return dot(cr, cr) / dot(e, e);
+}
+
+double line_line_distance(
+    dvec3 ea0,
+    dvec3 ea1,
+    dvec3 eb0,
+    dvec3 eb1)
+{
+    dvec3 ea1ea0 = ea1 - ea0;
+    dvec3 eb1eb0 = eb1 - eb0;
+    dvec3 eb0ea0 = eb0 - ea0;
+
+    const dvec3 normal = cross(ea1ea0, eb1eb0);
+    const double line_to_line = dot(eb0ea0, normal);
+    return line_to_line * line_to_line / dot(normal, normal);
+}
+
+double edge_edge_distance(
+    dvec3 ea0,
+    dvec3 ea1,
+    dvec3 eb0,
+    dvec3 eb1)
+{
+    EdgeEdgeDistanceType dtype = edgeEdgeDistanceType(ea0, ea1, eb0, eb1);
+
+    switch (dtype.type) {
+        case EA0_EB0:
+            return point_point_distance(ea0, eb0);
+
+        case EA0_EB1:
+            return point_point_distance(ea0, eb1);
+
+        case EA1_EB0:
+            return point_point_distance(ea1, eb0);
+
+        case EA1_EB1:
+            return point_point_distance(ea1, eb1);
+
+        case EA_EB0:
+            return point_line_distance(eb0, ea0, ea1);
+
+        case EA_EB1:
+            return point_line_distance(eb1, ea0, ea1);
+
+        case EA0_EB:
+            return point_line_distance(ea0, eb0, eb1);
+
+        case EA1_EB:
+            return point_line_distance(ea1, eb0, eb1);
+
+        case EA_EB:
+            return line_line_distance(ea0, ea1, eb0, eb1);
+
+        default:
+            return 0.0;
+    }
+}
+
+////////////////////////////////////////////////// HELPERS //////////////////////////////////////////////////
+double dlog(double v){
+    return double(log(float(v)));
+}
+
+double barrier_energy(
+    double d2,
+    double dhat2)
+{
+    if (d2 <= 0.0 || d2 >= dhat2)
+        return 0.0;
+
+    double diff = d2 - dhat2;
+
+    return -diff * diff * dlog(d2 / dhat2);
+}
+
+
+
+
+void main()
+{
+    uint edgeIndex = gl_GlobalInvocationID.x;
+
+    if (edgeIndex >= numEdges){
+        return;
+    }
+
+    edge thisEdge = edges[edgeIndex];
+
+    dvec3 a0 = d3in(positions[thisEdge.a]);
+    dvec3 a1 = d3in(positions[thisEdge.b]);
+
+    
+
+    for(int otherEdgeIdx = 0; otherEdgeIdx < numEdges; otherEdgeIdx++){
+        if (otherEdgeIdx == edgeIndex)
+        {
+            continue;
+        }
+
+        // symmetrically acuumulate gradients, for a single edge-edge collision, update all 4 vertices
+        if(otherEdgeIdx < edgeIndex){
+            continue;
+        }
+        
+        edge otherEdge = edges[otherEdgeIdx];
+
+        // Adjacent edges do not participate in this barrier.
+        if (
+            otherEdge.a == thisEdge.a ||
+            otherEdge.a == thisEdge.b ||
+            otherEdge.b == thisEdge.a ||
+            otherEdge.b == thisEdge.b
+        )
+        {
+            continue;
+        }
+
+        dvec3 b0 = d3in(positions[otherEdge.a]);
+        dvec3 b1 = d3in(positions[otherEdge.b]);
+        double dhatSq = barrierEpsilon * barrierEpsilon;
+
+        double dSq = edge_edge_distance(a0, a1, b0, b1);
+
+        if(dSq <= 0.0 || dSq >= dhatSq){
+            continue;
+        }
+
+        
+        double barrierEnergy = barrier_energy(dSq, dhatSq) * barrierStiffness * deltatime * deltatime;
+
+        AtomicAddD(thisEdge.a, barrierEnergy * 0.25);
+        AtomicAddD(thisEdge.b, barrierEnergy * 0.25);
+        AtomicAddD(otherEdge.a, barrierEnergy * 0.25);
+        AtomicAddD(otherEdge.b, barrierEnergy * 0.25);
+
+    }
+
+
+}

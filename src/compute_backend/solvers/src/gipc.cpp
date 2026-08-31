@@ -1,13 +1,16 @@
 #include "gipc.h"
 #include "bvh_builder.h"
+#include "color_utils.h"
 #include "compute_dispatcher.h"
 #include "contact_utilities.h"
+#include "potential_evaluator.h"
 #include "toi_calculator.h"
 #include "dispatch_config.h"
 #include "graphics_data.h"
 #include "scalars_math.h"
 #include "simulation_settings.h"
 #include "solver_base.h"
+#include <X11/Xutil.h>
 #include <iostream>
 #include <memory>
 #include <random>
@@ -21,10 +24,10 @@ GIPC::GIPC(OpenglContext* solverContext) : SolverBase(solverContext){
     this->bvhBuilder = std::make_unique<BvhBuilder>(dispatcher.get());
     this->toiCalculator = std::make_unique<ToiCalculator>(dispatcher.get(), bvhBuilder.get());
     this->contactUtility = std::make_unique<ContactUtility>(dispatcher.get(), bvhBuilder.get(), barrierEpsilon);
+    this->potentialEvaluator = std::make_unique<PotentialEvaluator>(dispatcher.get(), bvhBuilder.get(), barrierEpsilon);
 
     bufferManager->addBuffer(GRADIENT);
     bufferManager->addBuffer(X);
-    bufferManager->addBuffer(SUM_DX);
 
     bufferManager->addBuffer(R);
     bufferManager->addBuffer(P);
@@ -36,6 +39,7 @@ GIPC::GIPC(OpenglContext* solverContext) : SolverBase(solverContext){
     bufferManager->addBuffer(MIN_FEASABLE_STEP_SIZE);
 
     bufferManager->addBuffer(LOCK_BUFFER);
+
 
 
 }
@@ -50,6 +54,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
         return;
     }
 
+
     timestep++;
 
     auto start = std::chrono::system_clock::now();
@@ -62,53 +67,126 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
     initConfig.Buffer(MASS); // = info.mass
     initConfig.Buffer(X); // = positions
     initConfig.Buffer(DX); // = 0
-    initConfig.Buffer(SUM_DX); // = 0
     initConfig.Uniform(NUM_VERTICES, NumVertices());
     dispatcher->Dispatch("init_gipc.comp", initConfig);
 
     
 
-    int MaxNewtonIterations = 200;
+    int MaxNewtonIterations = 50;
+    int MaxLineSerchIterations = 1;
     int iteration = 0;
     double convergenceEpsilon = 0.0001;
     int totalCgIterations = 0;
-
+    
     std::cout << "gipc edges: " << bufferManager->NumElements(EDGES) << std::endl;
 
+    double ePrev = potentialEvaluator->TotalPotentialEnergy(
+        "icpPotentialEnergy",
+        stepSettings,
+        gravity,
+        springStiffness,
+        ContactUtility::barrierStiffness,
+        barrierEpsilon,
+        X0,
+        X,
+        VELOCITY,
+        MASS,
+        DISTANCE,
+        EDGES
+    );
+
     while(iteration < MaxNewtonIterations){
-        //bool bvhSuccess = bvhBuilder->BuildEdgeBvh(X, EDGES, barrierEpsilon /*, debugData*/);
 
-        initialGradient(stepSettings);
-        springGradient(stepSettings);
+        //initialGradient(stepSettings);
+        //springGradient(stepSettings);
+        //contactUtility->BoundaryGradient(stepSettings, X, GRADIENT);
 
-        contactUtility->BoundaryGradient(stepSettings, X, GRADIENT);
-        //contactUtility->EdgeBarrierGradient(stepSettings, X, EDGES, GRADIENT, debugData);
+        potentialEvaluator->PotentialGradient(
+            GRADIENT,
+            stepSettings, 
+            gravity, 
+            springStiffness, 
+            ContactUtility::barrierStiffness, 
+            barrierEpsilon, 
+            X0, 
+            X, 
+            V0, 
+            MASS, 
+            DISTANCE, 
+            EDGES
+        );
+
         
         newtonStep(stepSettings, &totalCgIterations);
 
         
-        bool converged = checkConvergence(stepSettings, convergenceEpsilon);
-        if(converged){
+        if(checkConvergence(stepSettings, convergenceEpsilon)){
             break;
         }
 
         iteration++;
         
-        double safety = 0.1;
-        double feasibleStep = feasibleStepSize(stepSettings) 
-            * safety;
+        double alpha = feasibleStepSize(stepSettings, 0.5);
+        int lineSearchIteration = 0;
+        bool accepted = false;
+        double acceptedAlpha = 0.0;
+        double Etrial = 0.0;
 
-        DispatchConfig finishNewtonConfig(NumVertices());
-        finishNewtonConfig.Buffer(X0);
-        finishNewtonConfig.Buffer(SUM_DX);
-        finishNewtonConfig.Buffer(DX);
-        finishNewtonConfig.Buffer(X);
+        for(int lineIteration = 0; lineIteration < MaxLineSerchIterations; lineIteration++){
+            DispatchConfig finishNewtonConfig(NumVertices());
+            finishNewtonConfig.Buffer(X);
+            finishNewtonConfig.Buffer(DX);
+            finishNewtonConfig.Buffer(X_FEASIBLE);
 
-        finishNewtonConfig.Uniform(NUM_VERTICES, NumVertices());
-        finishNewtonConfig.Uniform("feasableStep", feasibleStep);
+            finishNewtonConfig.Uniform("numVertices", NumVertices());
+            finishNewtonConfig.Uniform("feasableStep", alpha);
 
-        dispatcher->Dispatch("finish_newton.comp", finishNewtonConfig);
+            dispatcher->Dispatch("step_feasible.comp", finishNewtonConfig);
 
+
+            Etrial = potentialEvaluator->TotalPotentialEnergy(
+                "icpPotentialEnergy",
+                stepSettings,
+                gravity,
+                springStiffness,
+                ContactUtility::barrierStiffness,
+                barrierEpsilon,
+                X0,
+                X_FEASIBLE,
+                VELOCITY,
+                MASS,
+                DISTANCE,
+                EDGES
+            );
+
+
+            if(Etrial < ePrev || MaxLineSerchIterations == 1){
+                std::cout << "line_iter=" << lineSearchIteration << ", potential=" << Etrial << std::endl;
+                accepted = true;
+                acceptedAlpha = alpha;
+                break;
+            }
+
+            lineSearchIteration++;
+            alpha /= 2.0;
+
+
+        }
+
+        if(!accepted){
+            std::cerr << "Line search failed" << std::endl;
+            failedToConverge = true;
+            break;
+        }else{
+            DispatchConfig updateXConfig(NumVertices());
+            updateXConfig.Buffer(X_FEASIBLE);
+            updateXConfig.Buffer(X);
+            updateXConfig.Uniform("numVertices", (unsigned int)NumVertices());
+            dispatcher->Dispatch("finish_newton.comp", updateXConfig);
+
+            ePrev = Etrial;
+
+        }
     }
 
     if(iteration > maxNewtons){
@@ -168,8 +246,8 @@ bool GIPC::checkConvergence(SimulationSettings& stepSetting, double epsilon){
 }
 
 
-double GIPC::feasibleStepSize(SimulationSettings& stepSettings){
-    double feasableStep = 1.0;
+double GIPC::feasibleStepSize(SimulationSettings& stepSettings, double initalSafety){
+    double feasableStep = initalSafety;
 
     daabb boundary;
     boundary.min = double3(stepSettings.bounds.min);
@@ -177,7 +255,7 @@ double GIPC::feasibleStepSize(SimulationSettings& stepSettings){
 
     //bvhBuilder->UpdateEnlargeEdge(X, DX, EDGES, barrierEpsilon/*, debugData*/);
 
-    // feasableStep = std::min(feasableStep, toiCalculator->MinBoundaryTOI(X, DX, boundary));
+    //feasableStep = std::min(feasableStep, toiCalculator->MinBoundaryTOI(X, DX, boundary));
     // feasableStep = std::min(feasableStep, toiCalculator->MinEdgeTOI(X, DX, EDGES, barrierEpsilon));
 
     //std::cout << "feasible=" << feasableStep << std::endl;
@@ -220,9 +298,7 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
 
         initialAP(stepSettings); // sets AP values to inertal and gravity hessian, reset each iteration
         springAP(stepSettings); // add to AP
-
         contactUtility->BoundaryAP(stepSettings, X, P, AP);
-        //contactUtility->EdgeBarrierAP(stepSettings, X, EDGES, P, AP);
         
         double pAp = ComputeUtilities::Double3Dot(
             dispatcher.get(), NumVertices(), P, AP);
@@ -284,8 +360,9 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
 
 void GIPC::initialGradient(SimulationSettings& stepSettings){
     DispatchConfig initalConfig(NumVertices());
-    initalConfig.Buffer(SUM_DX);
+    initalConfig.Buffer(X0);
     initalConfig.Buffer(V0);
+    initalConfig.Buffer(X);
     initalConfig.Buffer(MASS);
     initalConfig.Buffer(GRADIENT);
 
@@ -374,10 +451,11 @@ void GIPC::matchNewestSizes(){
     int numPositions = NumVertices();
     int numGradients = bufferManager->NumElements(GRADIENT);
 
+    ComputeUtilities::ensureBuffer<double3>(X_FEASIBLE, numPositions, bufferManager.get());
+
     if(numPositions > numGradients){
         bufferManager->AppendData(GRADIENT, std::vector<double3>(numPositions - numGradients));
         bufferManager->AppendData(X, std::vector<double3>(numPositions - numGradients));
-        bufferManager->AppendData(SUM_DX, std::vector<double3>(numPositions - numGradients));
 
         bufferManager->AppendData(R, std::vector<double3>(numPositions - numGradients));
         bufferManager->AppendData(P, std::vector<double3>(numPositions - numGradients));

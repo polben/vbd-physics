@@ -9,61 +9,28 @@ struct double3
     double z;
 };
 
-dvec3 d3in(double3 value)
-{
-    return dvec3(value.x, value.y, value.z);
-}
+uniform uint numVertices;
 
-double3 d3out(dvec3 value)
+layout(std430, binding = 0) buffer XFeasible
 {
-    double3 result;
-    result.x = value.x;
-    result.y = value.y;
-    result.z = value.z;
-    return result;
-}
-
-uniform int numVertices;
-uniform double feasableStep;
-
-layout(std430, binding = 0) buffer X0
-{
-    double3 x0s[];
+    double3 xFeasible[];
 };
 
-layout(std430, binding = 1) buffer SUMDX
-{
-    double3 sumDxs[];
-};
-
-layout(std430, binding = 2) buffer DX
-{
-    double3 dxs[];
-};
-
-layout(std430, binding = 3) buffer X
+layout(std430, binding = 1) buffer X
 {
     double3 x[];
 };
 
 
+
 void main()
 {
-    int index = int(gl_GlobalInvocationID.x);
+    uint index = gl_GlobalInvocationID.x;
 
-    if (index >= numVertices)
-    {
+    if (index >= numVertices){
         return;
     }
 
-    dvec3 sumDx = d3in(sumDxs[index]);
-    dvec3 dx = d3in(dxs[index]) * feasableStep;
-
-    sumDx += dx;
-
-    sumDxs[index] = d3out(sumDx);
-
-    dvec3 x0 = d3in(x0s[index]);
-
-    x[index] = d3out(x0 + sumDx);
+    x[index] = xFeasible[index];
+    
 }

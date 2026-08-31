@@ -1,0 +1,58 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+struct double3
+{
+    double x;
+    double y;
+    double z;
+};
+
+dvec3 d3in(double3 value)
+{
+    return dvec3(value.x, value.y, value.z);
+}
+
+double3 d3out(dvec3 value)
+{
+    double3 result;
+    result.x = value.x;
+    result.y = value.y;
+    result.z = value.z;
+    return result;
+}
+
+uniform int numVertices;
+uniform double feasableStep;
+
+layout(std430, binding = 0) buffer CurrentPosition
+{
+    double3 currentPosition[];
+};
+
+layout(std430, binding = 1) buffer NewtonDelta
+{
+    double3 newtonDelta[];
+};
+
+layout(std430, binding = 2) buffer XFeasible
+{
+    double3 xFeasible[];
+};
+
+
+void main()
+{
+    int index = int(gl_GlobalInvocationID.x);
+
+    if (index >= numVertices)
+    {
+        return;
+    }
+
+    dvec3 x = d3in(currentPosition[index]);
+    dvec3 dx = d3in(newtonDelta[index]);
+
+    xFeasible[index] = d3out(x + dx * feasableStep);
+}

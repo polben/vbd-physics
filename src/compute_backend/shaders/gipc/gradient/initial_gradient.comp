@@ -27,22 +27,27 @@ uniform int numVertices;
 uniform dvec3 gravity;
 uniform double dt;
 
-layout(std430, binding = 0) buffer SUMDX
+layout(std430, binding = 0) buffer InitialPositions
 {
-    double3 sumDxs[];
+    double3 initialPositions[];
 };
 
-layout(std430, binding = 1) buffer V0
+layout(std430, binding = 1) buffer InitialVelocities
 {
-    double3 v0s[];
+    double3 initialVelocities[];
 };
 
-layout(std430, binding = 2) buffer Masses
+layout(std430, binding = 2) buffer CurrentPositions
+{
+    double3 currentPositions[];
+};
+
+layout(std430, binding = 3) buffer Masses
 {
     double masses[];
 };
 
-layout(std430, binding = 3) buffer Gradient
+layout(std430, binding = 4) buffer Gradient
 {
     double3 gradients[];
 };
@@ -57,13 +62,15 @@ void main()
         return;
     }
 
-    dvec3 v0 = d3in(v0s[index]);
-    dvec3 sumDx = d3in(sumDxs[index]);
-
+    dvec3 v0 = d3in(initialVelocities[index]);
+    dvec3 x0 = d3in(initialPositions[index]);
+    dvec3 x = d3in(currentPositions[index]);
     double mass = masses[index];
 
+    dvec3 inertalPrediction = x0 + v0 * dt;
+    
     dvec3 gravityGradient = -gravity * mass * dt * dt;
-    dvec3 inertalGradient = sumDx - v0 * dt * mass;
+    dvec3 inertalGradient = (x - inertalPrediction) * mass;
 
     // instead, multiply forces by dt^2
     dvec3 initinalGradient = inertalGradient + gravityGradient;

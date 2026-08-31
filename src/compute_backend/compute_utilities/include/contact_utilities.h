@@ -26,12 +26,13 @@ public:
         const std::string& AP
     );
 
+    static inline double barrierStiffness = 100000.0;
+
 private:
     ComputeDispatcher* dispatcher;
     BvhBuilder* bvhBuilder;
     
     double barrierEpsilon;
-    double barrierStiffness = 100000.0;
 
     const std::string LOCK_BUFFER = "contactLocks";
 };

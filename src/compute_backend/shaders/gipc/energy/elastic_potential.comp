@@ -1,0 +1,128 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+struct double3
+{
+    double x;
+    double y;
+    double z;
+};
+
+struct distanceconstraint
+{
+    int indexA;
+    int indexB;
+    float length;
+    float lambda;
+};
+
+
+dvec3 d3in(double3 value)
+{
+    return dvec3(value.x, value.y, value.z);
+}
+
+double3 d3out(dvec3 value)
+{
+    double3 result;
+
+    result.x = value.x;
+    result.y = value.y;
+    result.z = value.z;
+
+    return result;
+}
+
+
+uniform uint numDistances;
+uniform double deltatime;
+uniform double springStiffness;
+
+
+layout(std430, binding = 0) buffer Positions
+{
+    double3 positions[];
+};
+
+layout(std430, binding = 1) buffer EdgeBuffer
+{
+    distanceconstraint distanceConstraints[];
+};
+
+layout(std430, binding = 2) coherent buffer Energy
+{
+    double energies[];
+};
+
+layout(std430, binding = 3) coherent buffer LockBuffer
+{
+    uint locks[];
+};
+
+bool AtomicAddDHelper(int index, double addValue)
+{
+    uint swapped = atomicCompSwap(locks[index], 0u, 1u);
+    
+    if(swapped != 0u){
+        return false;
+    }
+
+    // because of coherent
+    double oldValue = energies[index];
+        
+    energies[index] = oldValue + addValue;
+
+    atomicExchange(locks[index], 0u);
+
+    return true;
+}
+
+
+void AtomicAddD(
+    int index,
+    double value)
+{
+    while(!AtomicAddDHelper(index, value));
+}
+
+
+
+void main()
+{
+    uint springIndex = gl_GlobalInvocationID.x;
+
+    if (springIndex >= numDistances)
+    {
+        return;
+    }
+
+    distanceconstraint spring = distanceConstraints[springIndex];
+    int indexA = spring.indexA;
+    int indexB = spring.indexB;
+    dvec3 positionA = d3in(positions[indexA]);
+    dvec3 positionB = d3in(positions[indexB]);
+    
+    double restLength = double(spring.length);
+
+    dvec3 delta = positionB - positionA;
+    double distanceSquared = dot(delta, delta);
+
+    if (distanceSquared < 1e-12)
+    {
+        return;
+    }
+
+    double distance = sqrt(distanceSquared);
+
+    double constraint = distance - restLength;
+
+    double springEnergy =
+        0.5 * springStiffness *
+        constraint * constraint *
+        deltatime * deltatime;
+
+
+    AtomicAddD(indexA, springEnergy * 0.5);
+    AtomicAddD(indexB, springEnergy * 0.5);
+}

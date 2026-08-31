@@ -2,6 +2,7 @@
 #include "compute_dispatcher.h"
 #include "contact_utilities.h"
 #include "contact_utilities.h"
+#include "potential_evaluator.h"
 #include "toi_calculator.h"
 #include "graphics_data.h"
 #include "opengl_context.h"
@@ -19,7 +20,7 @@ private:
     double3 gravity = double3(float3(0, -9.81, 0));
     //double3 gravity = double3(float3(0, 0, 0));
 
-    double barrierEpsilon = 0.01;
+    double barrierEpsilon = 0.1;
     double springStiffness = 20000.0;
 
 private:
@@ -27,7 +28,7 @@ private:
     std::string GRADIENT = "gradient";
     std::string MASS = "mass";
     std::string X = "newtonPosition";
-    std::string SUM_DX = "summedNewtonDeltas"; // more float precision
+    std::string X_FEASIBLE = "xFeasiblePosition";
 
     // Ax = b -> Hx = -grad
     std::string R = "residuals";
@@ -44,6 +45,7 @@ private:
     std::unique_ptr<BvhBuilder> bvhBuilder;
     std::unique_ptr<ToiCalculator> toiCalculator;
     std::unique_ptr<ContactUtility> contactUtility;
+    std::unique_ptr<PotentialEvaluator> potentialEvaluator;
 
     const std::string NUM_VERTICES = "numVertices";
 
@@ -68,7 +70,7 @@ private:
     void springAP(SimulationSettings& settings);
     
     void finishIteration(SimulationSettings& stepSettings);
-    double feasibleStepSize(SimulationSettings& stepSetting);
+    double feasibleStepSize(SimulationSettings& stepSetting, double initalSafety);
     bool checkConvergence(SimulationSettings& stepSetting, double epsilon);
 
 private:

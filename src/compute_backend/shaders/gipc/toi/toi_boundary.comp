@@ -20,7 +20,7 @@ double3 d3out(dvec3 value)
 }
 
 uniform uint numVertices;
-uniform double accdContactThrehold;
+uniform double minDistanceTarget;
 uniform uint maxAccdIterations;
 uniform dvec3 minBounds;
 uniform dvec3 maxBounds;
@@ -40,67 +40,131 @@ layout(std430, binding = 2) buffer VertexTOIs
     double vertexTOIs[];
 };
 
-double vertexBoundaryDistance(dvec3 vertex)
+layout(std430, binding = 3) buffer MinDistances
 {
-    double dx = min(
-        vertex.x - minBounds.x,
-        maxBounds.x - vertex.x
-    );
+    double minDistances[];
+};
 
-    double dy = min(
-        vertex.y - minBounds.y,
-        maxBounds.y - vertex.y
-    );
+void vertexWallPair(
+    in dvec3 vertex,
+    in int wallIndex,
+    out dvec3 normal,
+    out double d)
+{
+    normal = dvec3(0.0);
+    d = 0.0;
 
-    double dz = min(
-        vertex.z - minBounds.z,
-        maxBounds.z - vertex.z
-    );
-
-    return min(dx, min(dy, dz));
-
+    if (wallIndex == 0) {
+        normal = dvec3( 1.0, 0.0, 0.0);
+        d = vertex.x - minBounds.x;
+    }
+    else if (wallIndex == 1) {
+        normal = dvec3(-1.0, 0.0, 0.0);
+        d = maxBounds.x - vertex.x;
+    }
+    else if (wallIndex == 2) {
+        normal = dvec3(0.0,  1.0, 0.0);
+        d = vertex.y - minBounds.y;
+    }
+    else if (wallIndex == 3) {
+        normal = dvec3(0.0, -1.0, 0.0);
+        d = maxBounds.y - vertex.y;
+    }
+    else if (wallIndex == 4) {
+        normal = dvec3(0.0, 0.0,  1.0);
+        d = vertex.z - minBounds.z;
+    }
+    else if (wallIndex == 5) {
+        normal = dvec3(0.0, 0.0, -1.0);
+        d = maxBounds.z - vertex.z;
+    }
 }
 
-double vertexBoundaryToiACCD(dvec3 vertex, dvec3 displacement){
-    
-    
-    double maxClosingVelocity = length(displacement);
+double point_wall_distance(dvec3 v0, int wallIdx){
+    double d;
+    dvec3 normal;
 
-    if (maxClosingVelocity <= 0.0) {
+    vertexWallPair(v0, wallIdx, normal, d);
+    return d * d;
+}
+
+double toi(uint vertexIdx, dvec3 v0, dvec3 d0){
+    double minDSq = 9999.0;
+    for(int wallIdx = 0; wallIdx < 6; wallIdx++){
+        double dSq = point_wall_distance(v0, wallIdx);
+        if(dSq < minDSq){
+            minDSq = dSq;
+        }
+    }
+    double d = sqrt(minDSq);
+
+    minDistances[vertexIdx] = d;
+
+    double maxClosingVelocity = length(d0);
+
+    double toi = (d - minDistanceTarget) / maxClosingVelocity;
+    if (toi >= 1.0){
         return 1.0;
     }
 
-    double t = 0.0;
-    int iter = 0;
 
+    return max(minDistanceTarget / maxClosingVelocity, toi);
+}
+
+double accd(uint vertexIdx, dvec3 v0, dvec3 d0){
+
+    double maxClosingVelocity = length(d0);
+
+    
+
+    double t = 0.0;
+    int iteration = 0;
 
     while(t < 1.0){
-        if(iter >= maxAccdIterations){
+        if(iteration >= maxAccdIterations){
             return -t;
         }
 
-        dvec3 tv = vertex + displacement * t;
+        dvec3 fv0 = v0 + d0 * t;
+        
+        double minDSq = 9999.0;
+        for(int wallIdx = 0; wallIdx < 6; wallIdx++){
+            double dSq = point_wall_distance(fv0, wallIdx);
+            if(dSq < minDSq){
+                minDSq = dSq;
+            }
+        }
 
-        double distance = vertexBoundaryDistance(tv);
+        if(iteration == 0){
+            minDistances[vertexIdx] = sqrt(minDSq);
+        }
 
-        // Already in contact
-        if (distance <= accdContactThrehold){
+        double minD = sqrt(minDSq);
+
+        if(maxClosingVelocity <= 0){
+            if(minD <= minDistanceTarget){
+                return minDistanceTarget;
+            }else{
+                return 1.0;
+            }
+        }
+
+        if(minD <= minDistanceTarget){
             return t;
         }
 
-        // Conservative advancement
-        double dt = (distance - accdContactThrehold) / maxClosingVelocity;
+        double conservativeDt = (minD - minDistanceTarget) / maxClosingVelocity;
+        if (t + conservativeDt >= 1.0){
+            return 1.0;
+        }
 
-        // Prevent overshooting the end of the timestep
-        dt = min(dt, 1.0 - t);
+        t += conservativeDt;
+        iteration++;
 
-        t += dt;
-        iter++;
     }
 
     return 1.0;
 }
-
 
 void main(){
 
@@ -110,9 +174,12 @@ void main(){
         return;
     }
 
-    dvec3 v = d3in(positions[vertexIdx]);
-    dvec3 vd = d3in(displacements[vertexIdx]);
+    dvec3 v0 = d3in(positions[vertexIdx]);
+    dvec3 d0 = d3in(displacements[vertexIdx]);
 
-    vertexTOIs[vertexIdx] = vertexBoundaryToiACCD(v, vd);
+    //double accdTOI = accd(vertexIdx, v0, d0);
+    double accdTOI = toi(vertexIdx, v0, d0);
+
+    vertexTOIs[vertexIdx] = accdTOI;
 
 }

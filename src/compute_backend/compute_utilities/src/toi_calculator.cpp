@@ -26,7 +26,7 @@ double ToiCalculator::MinEdgeTOI(const std::string& positions, const std::string
     edgeTOIConfig.Buffer(MinDistances);
 
     edgeTOIConfig.Uniform("numEdges", (unsigned int)numEdges);
-    edgeTOIConfig.Uniform("accdContactThrehold", (double)accdTolerance);
+    edgeTOIConfig.Uniform("accdContactThrehold", (double)minDistanceTarget);
     edgeTOIConfig.Uniform("maxAccdIterations", (unsigned int)maxAccdIterations);
     //edgeTOIConfig.Uniform("accdConservativeRescaling", (double)0.9);
 
@@ -71,19 +71,25 @@ double ToiCalculator::MinBoundaryTOI(const std::string& positions, const std::st
 
     ComputeUtilities::ensureBuffer<double>(VERTEX_TOI, numVertices, dispatcher->GetBufferManager());
 
+    std::string MinDistances = "minDistancesWallPoint";
+
+    ComputeUtilities::ensureBuffer<double>(MinDistances, numVertices, dispatcher->GetBufferManager());
+
     DispatchConfig vertexBoundaryTOIConfig(numVertices);
     vertexBoundaryTOIConfig.Buffer(positions);
     vertexBoundaryTOIConfig.Buffer(dispalcements);
     vertexBoundaryTOIConfig.Buffer(VERTEX_TOI);
+    vertexBoundaryTOIConfig.Buffer(MinDistances);
 
     vertexBoundaryTOIConfig.Uniform("numVertices", (unsigned int)numVertices);
-    vertexBoundaryTOIConfig.Uniform("accdContactThrehold", (double)accdTolerance);
-    vertexBoundaryTOIConfig.Uniform("maxAccdIterations", (unsigned int)maxAccdIterations);
+    vertexBoundaryTOIConfig.Uniform("minDistanceTarget", (double)minDistanceTarget);
+    //vertexBoundaryTOIConfig.Uniform("maxAccdIterations", (unsigned int)maxAccdIterations);
     vertexBoundaryTOIConfig.Uniform("minBounds", boundary.min);
     vertexBoundaryTOIConfig.Uniform("maxBounds", boundary.max);
 
     
     dispatcher->Dispatch("toi_boundary.comp", vertexBoundaryTOIConfig);
+    
     
 
     std::vector<double> vertexTOIs;
@@ -101,6 +107,18 @@ double ToiCalculator::MinBoundaryTOI(const std::string& positions, const std::st
             minVertexTOI = std::abs(toi);
         }
     }
+
+    std::vector<double> minDistances;
+    dispatcher->GetBufferManager()->getData(MinDistances, minDistances);
+    double minDist = 9999.0;
+    for(int i = 0; i < minDistances.size(); i++) {
+        if(minDistances[i] < minDist){
+            minDist = minDistances[i];
+        }
+    }
+
+    //std::cout << "min_distance=" << minDist << std::endl;
+    //std::cout << "toi_for_this_step=" << minVertexTOI << std::endl;
 
     if(iterationCapReached){
         std::cerr << "accd ran out of iterations for vertex-boundary toi" << std::endl;

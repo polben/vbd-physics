@@ -1,0 +1,82 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+struct double3
+{
+    double x;
+    double y;
+    double z;
+};
+
+dvec3 d3in(double3 value)
+{
+    return dvec3(value.x, value.y, value.z);
+}
+
+double3 d3out(dvec3 value)
+{
+    double3 result;
+    result.x = value.x;
+    result.y = value.y;
+    result.z = value.z;
+    return result;
+}
+
+
+uniform uint numVertices;
+uniform double deltatime;
+uniform dvec3 gravity;
+
+layout(std430, binding = 0) buffer InitialPositions
+{
+    double3 initialPositions[];
+};
+
+layout(std430, binding = 1) buffer Positions
+{
+    double3 positions[];
+};
+
+layout(std430, binding = 2) buffer Velocities
+{
+    double3 velocities[];
+};
+
+layout(std430, binding = 3) buffer Masses
+{
+    double masses[];
+};
+
+layout(std430, binding = 4) buffer PotentialEnergy
+{
+    double energies[];
+};
+
+void main()
+{
+    uint index = gl_GlobalInvocationID.x;
+
+    if (index >= numVertices)
+    {
+        return;
+    }
+
+    dvec3 initPosition = d3in(initialPositions[index]);
+    dvec3 position = d3in(positions[index]);
+    dvec3 velocity = d3in(velocities[index]);
+    double mass = masses[index];
+    dvec3 inertalPrediction = initPosition + velocity * deltatime;
+
+    dvec3 inertalVector = inertalPrediction - position;
+    double inertalEnergy = 0.5 * mass * dot(inertalVector, inertalVector);
+
+    double gravityEnergy = -mass * deltatime * deltatime * dot(gravity, position);
+
+
+    double oldEnergy = energies[index];
+    double newEnergy = oldEnergy + inertalEnergy + gravityEnergy;
+
+    energies[index] = newEnergy;
+
+}
