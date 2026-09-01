@@ -20,8 +20,8 @@ private:
     double3 gravity = double3(float3(0, -9.81, 0));
     //double3 gravity = double3(float3(0, 0, 0));
 
-    double barrierEpsilon = 0.1;
-    double springStiffness = 20000.0;
+    double barrierEpsilon = 0.5;
+    double springStiffness = 5000.0;
 
 private:
 

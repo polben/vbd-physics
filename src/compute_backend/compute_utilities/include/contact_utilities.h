@@ -26,7 +26,7 @@ public:
         const std::string& AP
     );
 
-    static inline double barrierStiffness = 100000.0;
+    static inline double barrierStiffness = 10000.0;
 
 private:
     ComputeDispatcher* dispatcher;

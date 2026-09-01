@@ -42,7 +42,7 @@ bool FemLoader::TransferToSimulation(const FemData* femData, bodyid* outLoadedBo
 
     float randomVelocityScale = 0.0f; 
     for(int i = 0; i < initialVelocities.size(); i++){
-        initialVelocities[i] = float3(0,-1,0) * 0.01f; //randomVelocity(randomVelocityScale);
+        initialVelocities[i] = randomVelocity(randomVelocityScale);
     }
 
     const int bodyIndex = solver->GetLoadedBodies().size();

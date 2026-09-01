@@ -97,10 +97,11 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
 
     while(iteration < MaxNewtonIterations){
 
-        //initialGradient(stepSettings);
-        //springGradient(stepSettings);
-        //contactUtility->BoundaryGradient(stepSettings, X, GRADIENT);
+        initialGradient(stepSettings);
+        springGradient(stepSettings);
+        contactUtility->BoundaryGradient(stepSettings, X, GRADIENT);
 
+/*
         potentialEvaluator->PotentialGradient(
             GRADIENT,
             stepSettings, 
@@ -115,7 +116,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
             DISTANCE, 
             EDGES
         );
-
+*/
         
         newtonStep(stepSettings, &totalCgIterations);
 
@@ -300,6 +301,73 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         springAP(stepSettings); // add to AP
         contactUtility->BoundaryAP(stepSettings, X, P, AP);
         
+/*
+std::vector<double3> apAnal;
+bufferManager->getData(AP, apAnal);
+
+const std::string numAp = "numDifAp";
+ComputeUtilities::ensureBuffer<double3>(numAp, (unsigned int)NumVertices(), bufferManager.get());
+
+potentialEvaluator->HessianVectorProduct(
+    numAp,
+    P,
+    stepSettings, 
+    gravity, 
+    springStiffness, 
+    ContactUtility::barrierStiffness, 
+    barrierEpsilon, 
+    X0, 
+    X, 
+    V0, 
+    MASS, 
+    DISTANCE, 
+    EDGES
+);
+
+
+std::vector<double3> apFin;
+bufferManager->getData(numAp, apFin);
+
+double analyticNorm2 = 0.0;
+double diffNorm2 = 0.0;
+
+for (int i = 0; i < static_cast<int>(apFin.size()); i++)
+{
+    double3 aPa = apAnal[i];
+    double3 aPf = apFin[i];
+
+    double dx = aPf.x - aPa.x;
+    double dy = aPf.y - aPa.y;
+    double dz = aPf.z - aPa.z;
+
+    analyticNorm2 +=
+        aPa.x * aPa.x +
+        aPa.y * aPa.y +
+        aPa.z * aPa.z;
+
+    diffNorm2 +=
+        dx * dx +
+        dy * dy +
+        dz * dz;
+}
+
+double analyticNorm = std::sqrt(analyticNorm2);
+double differenceNorm = std::sqrt(diffNorm2);
+
+double relativeError =
+    differenceNorm / std::max(analyticNorm, 1e-30);
+
+// Only print meaningful differences
+if (relativeError > 1e-4)
+{
+    std::cout << "\n===== HVP DIFFERENCE =====\n";
+    std::cout << "Analytic ||AP||    : " << analyticNorm << "\n";
+    std::cout << "Difference ||dAP|| : " << differenceNorm << "\n";
+    std::cout << "Relative error     : " << relativeError << "\n";
+}
+*/
+        
+
         double pAp = ComputeUtilities::Double3Dot(
             dispatcher.get(), NumVertices(), P, AP);
         if(pAp <= 0.0)

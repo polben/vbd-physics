@@ -13,7 +13,7 @@ struct distanceconstraint
 {
     int indexA;
     int indexB;
-    float length;
+    float rlen;
     float lambda;
 };
 
@@ -87,6 +87,25 @@ void AtomicAddD(
 }
 
 
+double spring_energy(dvec3 v0, dvec3 v1, double restLength, double springStiff, double dt){
+    dvec3 delta = v1 - v0;
+    double distanceSquared = dot(delta, delta);
+    if (distanceSquared < 1e-12)
+    {
+        // return large?
+        return 0.0;
+    }
+    double d = sqrt(distanceSquared);
+
+    double constraint = d - restLength;
+
+    double springEnergy =
+        0.5 * springStiff *
+        constraint * constraint *
+        dt * dt;
+
+    return springEnergy;
+}
 
 void main()
 {
@@ -103,24 +122,11 @@ void main()
     dvec3 positionA = d3in(positions[indexA]);
     dvec3 positionB = d3in(positions[indexB]);
     
-    double restLength = double(spring.length);
+    double restLength = double(spring.rlen);
 
-    dvec3 delta = positionB - positionA;
-    double distanceSquared = dot(delta, delta);
-
-    if (distanceSquared < 1e-12)
-    {
-        return;
-    }
-
-    double distance = sqrt(distanceSquared);
-
-    double constraint = distance - restLength;
-
-    double springEnergy =
-        0.5 * springStiffness *
-        constraint * constraint *
-        deltatime * deltatime;
+    double springEnergy = spring_energy(
+        positionA, positionB, restLength, springStiffness, deltatime
+    );
 
 
     AtomicAddD(indexA, springEnergy * 0.5);

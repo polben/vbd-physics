@@ -81,6 +81,23 @@ double wall_distance(dvec3 vertex, int wallIndex)
     return maxBounds.z - vertex.z;
 }
 
+double vertex_boundary_energy(dvec3 v0, double barrierEpsilon, double barrierStiffness, double deltatime){
+    double energy = 0.0;
+    
+    for (int wallIdx = 0; wallIdx < 6; ++wallIdx)
+    {
+        double d = wall_distance(v0, wallIdx);
+
+        if (d >= barrierEpsilon){
+            continue;
+        }
+
+        energy += barrier_energy(d, barrierEpsilon);
+    }
+
+    return energy * barrierStiffness * deltatime * deltatime;
+}
+
 void main()
 {
     uint vertexIdx = gl_GlobalInvocationID.x;
@@ -90,22 +107,9 @@ void main()
 
     dvec3 vertex = d3in(positions[vertexIdx]);
 
-    double dhat = barrierEpsilon;
+    double vertexEnergy = vertex_boundary_energy(
+        vertex, barrierEpsilon, barrierStiffness, deltatime
+    );
 
-    double energy = 0.0;
-
-    for (int wallIdx = 0; wallIdx < 6; ++wallIdx)
-    {
-        double d = wall_distance(vertex, wallIdx);
-
-        if (d >= dhat){
-            continue;
-        }
-
-        energy += barrier_energy(d, dhat);
-    }
-
-    energy *= barrierStiffness * deltatime * deltatime;
-
-    energies[vertexIdx] += energy;
+    energies[vertexIdx] += vertexEnergy;
 }

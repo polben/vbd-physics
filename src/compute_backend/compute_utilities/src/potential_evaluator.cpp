@@ -104,124 +104,146 @@ void PotentialEvaluator::PotentialGradient(
     const std::string& DISTANCE_CONSTRAINTS,
     const std::string& EDGES
 ){
-    double epsilon = 0.00001;
     std::string DIFF_POS = "finiteDifferencePositions";
 
-    unsigned int numGradients = dispatcher->GetBufferManager()->NumElements(GRADIENT);
-    unsigned int numPositions = dispatcher->GetBufferManager()->NumElements(POSITIONS);
+    unsigned int numVertices = dispatcher->GetBufferManager()->NumElements(GRADIENT);
+    unsigned int numDistances = dispatcher->GetBufferManager()->NumElements(DISTANCE_CONSTRAINTS);
+    unsigned int numEdges = dispatcher->GetBufferManager()->NumElements(EDGES);
 
-    ComputeUtilities::ensureBuffer<double3>(GRADIENT,numPositions,dispatcher->GetBufferManager());
-    ComputeUtilities::ensureBuffer<double3>(DIFF_POS, numPositions, dispatcher->GetBufferManager());
+    ComputeUtilities::ensureBuffer<double3>(GRADIENT, numVertices,dispatcher->GetBufferManager());
+
+    // calculate 1 gradient per 1 vertex
+
+    // inertal + gravity energies finite differenced
+    DispatchConfig initGradientConfig(numVertices);
+    initGradientConfig.Buffer(INITIAL_POSITIONS);
+    initGradientConfig.Buffer(VELOCITIES);
+    initGradientConfig.Buffer(POSITIONS);
+    initGradientConfig.Buffer(MASSES);
+    initGradientConfig.Buffer(GRADIENT);
+
+    initGradientConfig.Uniform("numVertices", (unsigned int)numVertices);
+    initGradientConfig.Uniform("epsilon", (double)epsilon);
+    initGradientConfig.Uniform("gravity", (double3)gravity);
+    initGradientConfig.Uniform("deltatime", (double)stepSettings.deltaTime);
+
+    dispatcher->Dispatch("inerta_gravity_fd.comp", initGradientConfig);
 
 
 
-    double baseEnergy = TotalPotentialEnergy(
-            "basePotential",
-        stepSettings,
-        gravity,
+    // spring finite diff
+    DispatchConfig springGradientConfig(numVertices);
+    springGradientConfig.Buffer(POSITIONS);
+    springGradientConfig.Buffer(DISTANCE_CONSTRAINTS);
+    springGradientConfig.Buffer(GRADIENT);
+
+    springGradientConfig.Uniform("numVertices", (unsigned int)numVertices);
+    springGradientConfig.Uniform("numDistances", (unsigned int)numDistances);
+    springGradientConfig.Uniform("epsilon", (double)epsilon);
+    springGradientConfig.Uniform("deltatime", (double)stepSettings.deltaTime);
+    springGradientConfig.Uniform("springStiffness", (double)springStiffness);
+
+    dispatcher->Dispatch("spring_fd.comp", springGradientConfig);
+
+
+
+    // boundary barrier finite diff
+    DispatchConfig boundaryBarrierGradientConfig(numVertices);
+    boundaryBarrierGradientConfig.Buffer(POSITIONS);
+    boundaryBarrierGradientConfig.Buffer(GRADIENT);
+
+    boundaryBarrierGradientConfig.Uniform("numVertices", (unsigned int)numVertices);
+    boundaryBarrierGradientConfig.Uniform("epsilon", (double)epsilon);
+    boundaryBarrierGradientConfig.Uniform("deltatime", (double)stepSettings.deltaTime);
+    boundaryBarrierGradientConfig.Uniform("barrierStiffness", (double)barrierStiffness);
+    boundaryBarrierGradientConfig.Uniform("barrierEpsilon", (double)barrierEpsilon);
+    boundaryBarrierGradientConfig.Uniform("minBounds", (double3)stepSettings.bounds.min);
+    boundaryBarrierGradientConfig.Uniform("maxBounds", (double3)stepSettings.bounds.max);
+
+    dispatcher->Dispatch("boundary_barrier_fd.comp", boundaryBarrierGradientConfig);
+    
+}
+
+void PotentialEvaluator::HessianVectorProduct(
+    const std::string& AP,
+    const std::string& P,
+    const SimulationSettings& stepSettings,
+    const double3& gravity,
+    const double& springStiffness,
+    const double& barrierStiffness,
+    const double& barrierEpsilon,const std::string& INITIAL_POSITIONS,
+    const std::string& POSITIONS,
+    const std::string& VELOCITIES,
+    const std::string& MASSES,
+    const std::string& DISTANCE_CONSTRAINTS,
+    const std::string& EDGES
+){
+    unsigned int numVertices = dispatcher->GetBufferManager()->NumElements(POSITIONS);
+
+    const std::string GRAD_TMP_1 = "tempHVPGradient1";
+    const std::string GRAD_TMP_2 = "tempHVPGradient2";
+
+    ComputeUtilities::ensureBuffer<double3>(GRAD_TMP_1, numVertices, dispatcher->GetBufferManager());
+    ComputeUtilities::ensureBuffer<double3>(GRAD_TMP_2, numVertices, dispatcher->GetBufferManager());
+
+    const std::string POS_TMP = "tempHVPPosition1";
+
+    ComputeUtilities::ensureBuffer<double3>(POS_TMP, numVertices, dispatcher->GetBufferManager());
+
+    DispatchConfig vectorNudgePositionConfigAddP(numVertices);
+    vectorNudgePositionConfigAddP.Buffer(POSITIONS);
+    vectorNudgePositionConfigAddP.Buffer(POS_TMP);
+    vectorNudgePositionConfigAddP.Buffer(P);
+    vectorNudgePositionConfigAddP.Uniform("numVertices", (unsigned int)numVertices);
+    vectorNudgePositionConfigAddP.Uniform("signedEpsilon", (double)epsilon);
+    dispatcher->Dispatch("vector_nudge_positions.comp", vectorNudgePositionConfigAddP);
+
+    PotentialGradient(
+        GRAD_TMP_1, 
+        stepSettings, 
+        gravity, 
         springStiffness, 
-        barrierStiffness,
-        barrierEpsilon,
-        INITIAL_POSITIONS,
-            POSITIONS,
-        VELOCITIES,
-        MASSES,
-        DISTANCE_CONSTRAINTS,
+        barrierStiffness, 
+        barrierEpsilon, 
+        INITIAL_POSITIONS, 
+        POS_TMP, 
+        VELOCITIES, 
+        MASSES, 
+        DISTANCE_CONSTRAINTS, 
         EDGES
     );
-    
-    
-    std::vector<double3> gradients(numGradients);
-    std::vector<double3> positions;
-    dispatcher->GetBufferManager()->getData(POSITIONS, positions);
-    std::vector<double3> modifiedPositions;
 
-    modifiedPositions = positions;
+    DispatchConfig vectorNudgePositionConfigSubP(numVertices);
+    vectorNudgePositionConfigSubP.Buffer(POSITIONS);
+    vectorNudgePositionConfigSubP.Buffer(POS_TMP);
+    vectorNudgePositionConfigSubP.Buffer(P);
+    vectorNudgePositionConfigSubP.Uniform("numVertices", (unsigned int)numVertices);
+    vectorNudgePositionConfigSubP.Uniform("signedEpsilon", (double)-epsilon);
+    dispatcher->Dispatch("vector_nudge_positions.comp", vectorNudgePositionConfigSubP);
 
-    for(int i = 0; i < numPositions; i++){
+    PotentialGradient(
+        GRAD_TMP_2, 
+        stepSettings, 
+        gravity, 
+        springStiffness, 
+        barrierStiffness, 
+        barrierEpsilon, 
+        INITIAL_POSITIONS, 
+        POS_TMP, 
+        VELOCITIES, 
+        MASSES, 
+        DISTANCE_CONSTRAINTS, 
+        EDGES
+    );
 
-        double3 p = positions[i];
-        p.x += epsilon;
-        modifiedPositions[i] = p;
-
-        dispatcher->GetBufferManager()->setData(DIFF_POS, modifiedPositions);
-
-        modifiedPositions[i] = positions[i];
-
-        double potentialDx = TotalPotentialEnergy(
-                "pE",
-            stepSettings,
-            gravity,
-            springStiffness, 
-            barrierStiffness,
-            barrierEpsilon,
-            INITIAL_POSITIONS,
-                DIFF_POS,
-            VELOCITIES,
-            MASSES,
-            DISTANCE_CONSTRAINTS,
-            EDGES
-        );
-
-        p = positions[i];
-        p.y += epsilon;
-        modifiedPositions[i] = p;
-
-        dispatcher->GetBufferManager()->setData(DIFF_POS, modifiedPositions);
-
-        modifiedPositions[i] = positions[i];
-
-        double potentialDy = TotalPotentialEnergy(
-                "pE",
-            stepSettings,
-            gravity,
-            springStiffness, 
-            barrierStiffness,
-            barrierEpsilon,
-            INITIAL_POSITIONS,
-                DIFF_POS,
-            VELOCITIES,
-            MASSES,
-            DISTANCE_CONSTRAINTS,
-            EDGES
-        );
-
-        p = positions[i];
-        p.z += epsilon;
-        modifiedPositions[i] = p;
-
-        dispatcher->GetBufferManager()->setData(DIFF_POS, modifiedPositions);
-
-        modifiedPositions[i] = positions[i];
-
-        double potentialDz = TotalPotentialEnergy(
-                "pE",
-            stepSettings,
-            gravity,
-            springStiffness, 
-            barrierStiffness,
-            barrierEpsilon,
-            INITIAL_POSITIONS,
-                DIFF_POS,
-            VELOCITIES,
-            MASSES,
-            DISTANCE_CONSTRAINTS,
-            EDGES
-        );
-
-
-        double3 grad;
-        grad.x = (potentialDx - baseEnergy) / epsilon;
-        grad.y = (potentialDy - baseEnergy) / epsilon;
-        grad.z = (potentialDz - baseEnergy) / epsilon;
-
-        gradients[i] = grad;
-
-    }
-    
-
-    dispatcher->GetBufferManager()->setData(GRADIENT, gradients);
-    
+    DispatchConfig centralDiffGradientConfig(numVertices);
+    centralDiffGradientConfig.Buffer(GRAD_TMP_1);
+    centralDiffGradientConfig.Buffer(GRAD_TMP_2);
+    centralDiffGradientConfig.Buffer(AP);
+    centralDiffGradientConfig.Uniform("numVertices", (unsigned int)numVertices);
+    centralDiffGradientConfig.Uniform("epsilon", (double)epsilon);
+    //centralDiffGradientConfig.Uniform("deltatime", (double)stepSettings.deltaTime);
+    dispatcher->Dispatch("central_diff_gradients.comp", centralDiffGradientConfig);
 }
 
         

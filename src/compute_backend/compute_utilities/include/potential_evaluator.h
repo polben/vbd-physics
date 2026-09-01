@@ -8,6 +8,8 @@
 class PotentialEvaluator{
 
 public:
+    double epsilon = 1e-5;
+
     PotentialEvaluator(ComputeDispatcher* dispatcher, BvhBuilder* bvhBuilder, double barrierEpsilon);
 
     double TotalPotentialEnergy(    
@@ -26,6 +28,21 @@ public:
 
     void PotentialGradient(
         const std::string& GRADIENT,
+        const SimulationSettings& stepSettings,
+        const double3& gravity,
+        const double& springStiffness,
+        const double& barrierStiffness,
+        const double& barrierEpsilon,const std::string& INITIAL_POSITIONS,
+        const std::string& POSITIONS,
+        const std::string& VELOCITIES,
+        const std::string& MASSES,
+        const std::string& DISTANCE_CONSTRAINTS,
+        const std::string& EDGES
+    );
+
+    void HessianVectorProduct(
+        const std::string& AP,
+        const std::string& P,
         const SimulationSettings& stepSettings,
         const double3& gravity,
         const double& springStiffness,

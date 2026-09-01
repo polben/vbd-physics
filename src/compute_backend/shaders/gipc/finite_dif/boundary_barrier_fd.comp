@@ -1,0 +1,165 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+struct double3
+{
+    double x;
+    double y;
+    double z;
+};
+
+dvec3 d3in(double3 value)
+{
+    return dvec3(value.x, value.y, value.z);
+}
+
+double3 d3out(dvec3 value)
+{
+    double3 result;
+    result.x = value.x;
+    result.y = value.y;
+    result.z = value.z;
+    return result;
+}
+
+uniform uint numVertices;
+uniform double epsilon;
+uniform double deltatime;
+uniform double barrierStiffness;
+uniform double barrierEpsilon;
+uniform dvec3 minBounds;
+uniform dvec3 maxBounds;
+
+layout(std430, binding = 0) readonly buffer CurrentPositions
+{
+    double3 currentPositions[];
+};
+
+layout(std430, binding = 1) buffer Gradients
+{
+    double3 gradients[];
+};
+
+double dlog(double v){
+    return double(log(float(v)));
+}
+
+double barrier_energy(double d, double dhat)
+{
+    if (d >= dhat)
+        return 0.0;
+
+    // d <= 0 means an invalid configuration.
+    // The IPC barrier tends to +infinity as d -> 0.
+    if (d <= 0.0){
+        return 1e100lf;
+    }
+
+    double diff = d - dhat;
+
+    return -diff * diff * dlog(d / dhat);
+}
+
+double wall_distance(dvec3 vertex, int wallIndex)
+{
+    if (wallIndex == 0)
+        return vertex.x - minBounds.x;
+
+    if (wallIndex == 1)
+        return maxBounds.x - vertex.x;
+
+    if (wallIndex == 2)
+        return vertex.y - minBounds.y;
+
+    if (wallIndex == 3)
+        return maxBounds.y - vertex.y;
+
+    if (wallIndex == 4)
+        return vertex.z - minBounds.z;
+
+    // wallIndex == 5
+    return maxBounds.z - vertex.z;
+}
+
+double vertex_boundary_energy(dvec3 v0, double barrierEpsilon, double barrierStiffness, double deltatime){
+    double energy = 0.0;
+    
+    for (int wallIdx = 0; wallIdx < 6; ++wallIdx)
+    {
+        double d = wall_distance(v0, wallIdx);
+
+        if (d >= barrierEpsilon){
+            continue;
+        }
+
+        energy += barrier_energy(d, barrierEpsilon);
+    }
+
+    return energy * barrierStiffness * deltatime * deltatime;
+}
+
+void main(){
+
+    uint idx = gl_GlobalInvocationID.x;
+
+    if(idx >= numVertices){
+        return;
+    }
+
+    dvec3 grad = dvec3(0.0);
+    double e2 = epsilon * 2.0;
+    dvec3 fd1, fd2;
+    double E1, E2;
+
+    // central finite difference
+
+    dvec3 x = d3in(currentPositions[idx]);
+    
+        //x
+        fd1 = x + dvec3(epsilon, 0, 0);
+        fd2 = x + dvec3(-epsilon, 0, 0);
+
+        E1 = vertex_boundary_energy(
+            fd1, barrierEpsilon, barrierStiffness, deltatime
+        );
+
+        E2 = vertex_boundary_energy(
+            fd2, barrierEpsilon, barrierStiffness, deltatime
+        );
+
+    grad.x = (E1 - E2) / e2;
+
+        //y
+        fd1 = x + dvec3(0, epsilon, 0);
+        fd2 = x + dvec3(0, -epsilon, 0);
+
+        E1 = vertex_boundary_energy(
+            fd1, barrierEpsilon, barrierStiffness, deltatime
+        );
+
+        E2 = vertex_boundary_energy(
+            fd2, barrierEpsilon, barrierStiffness, deltatime
+        );
+
+    grad.y = (E1 - E2) / e2;
+
+        //z
+        fd1 = x + dvec3(0, 0, epsilon);
+        fd2 = x + dvec3(0, 0, -epsilon);
+
+        E1 = vertex_boundary_energy(
+            fd1, barrierEpsilon, barrierStiffness, deltatime
+        );
+
+        E2 = vertex_boundary_energy(
+            fd2, barrierEpsilon, barrierStiffness, deltatime
+        );
+
+    grad.z = (E1 - E2) / e2;
+
+
+    dvec3 oldGrad = d3in(gradients[idx]);
+    gradients[idx] = d3out(oldGrad + grad);
+
+}

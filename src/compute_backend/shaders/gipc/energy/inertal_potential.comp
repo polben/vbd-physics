@@ -53,6 +53,17 @@ layout(std430, binding = 4) buffer PotentialEnergy
     double energies[];
 };
 
+double inertal_gravity_energy(dvec3 x0, dvec3 v0, dvec3 x, dvec3 gravity, double mass, double deltaTime){
+    
+    dvec3 inertalPrediction = x0 + v0 * deltaTime;
+
+    dvec3 inertalVector = inertalPrediction - x;
+    double inertalEnergy = 0.5 * mass * dot(inertalVector, inertalVector);
+
+    double gravityEnergy = -mass * deltaTime * deltaTime * dot(gravity, x);
+
+    return inertalEnergy + gravityEnergy;
+}
 void main()
 {
     uint index = gl_GlobalInvocationID.x;
@@ -68,14 +79,10 @@ void main()
     double mass = masses[index];
     dvec3 inertalPrediction = initPosition + velocity * deltatime;
 
-    dvec3 inertalVector = inertalPrediction - position;
-    double inertalEnergy = 0.5 * mass * dot(inertalVector, inertalVector);
-
-    double gravityEnergy = -mass * deltatime * deltatime * dot(gravity, position);
-
 
     double oldEnergy = energies[index];
-    double newEnergy = oldEnergy + inertalEnergy + gravityEnergy;
+    double newEnergy = oldEnergy + 
+        inertal_gravity_energy(initPosition, velocity, position, gravity, mass, deltatime);
 
     energies[index] = newEnergy;
 

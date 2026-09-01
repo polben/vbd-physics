@@ -1,0 +1,132 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+struct double3
+{
+    double x;
+    double y;
+    double z;
+};
+
+dvec3 d3in(double3 value)
+{
+    return dvec3(value.x, value.y, value.z);
+}
+
+double3 d3out(dvec3 value)
+{
+    double3 result;
+    result.x = value.x;
+    result.y = value.y;
+    result.z = value.z;
+    return result;
+}
+
+uniform uint numVertices;
+uniform double epsilon;
+uniform dvec3 gravity;
+uniform double deltatime;
+
+layout(std430, binding = 0) readonly buffer InitPositions
+{
+    double3 initPositions[];
+};
+
+layout(std430, binding = 1) readonly buffer InitVelocities
+{
+    double3 initVelocities[];
+};
+
+layout(std430, binding = 2) readonly buffer CurrentPositions
+{
+    double3 currentPositions[];
+};
+
+layout(std430, binding = 3) readonly buffer Masses
+{
+    double masses[];
+};
+
+layout(std430, binding = 4) buffer Gradients
+{
+    double3 gradients[];
+};
+
+double inertal_gravity_energy(dvec3 x0, dvec3 v0, dvec3 x, dvec3 gravity, double mass, double deltaTime){
+    
+    dvec3 inertalPrediction = x0 + v0 * deltaTime;
+
+    dvec3 inertalVector = inertalPrediction - x;
+    double inertalEnergy = 0.5 * mass * dot(inertalVector, inertalVector);
+
+    double gravityEnergy = -mass * deltaTime * deltaTime * dot(gravity, x);
+
+    return inertalEnergy + gravityEnergy;
+}
+
+void main(){
+
+    uint idx = gl_GlobalInvocationID.x;
+
+    if(idx >= numVertices){
+        return;
+    }
+
+    dvec3 grad = dvec3(0.0);
+    double e2 = epsilon * 2.0;
+    dvec3 fd1x, fd2x;
+    double E1, E2;
+
+    // central finite difference
+
+    dvec3 x0 = d3in(initPositions[idx]);
+    dvec3 v0 = d3in(initVelocities[idx]);
+    dvec3 x = d3in(currentPositions[idx]);
+    double mass = masses[idx];
+    
+        //x
+        fd1x = x + dvec3(epsilon, 0, 0);
+        fd2x = x + dvec3(-epsilon, 0, 0);
+
+        E1 = inertal_gravity_energy(
+            x0, v0, fd1x, gravity, mass, deltatime
+        );
+
+        E2 = inertal_gravity_energy(
+            x0, v0, fd2x, gravity, mass, deltatime
+        );
+
+    grad.x = (E1 - E2) / e2;
+
+        //y
+        fd1x = x + dvec3(0, epsilon, 0);
+        fd2x = x + dvec3(0, -epsilon, 0);
+
+        E1 = inertal_gravity_energy(
+            x0, v0, fd1x, gravity, mass, deltatime
+        );
+
+        E2 = inertal_gravity_energy(
+            x0, v0, fd2x, gravity, mass, deltatime
+        );
+
+    grad.y = (E1 - E2) / e2;
+
+        //z
+        fd1x = x + dvec3(0, 0, epsilon);
+        fd2x = x + dvec3(0, 0, -epsilon);
+
+        E1 = inertal_gravity_energy(
+            x0, v0, fd1x, gravity, mass, deltatime
+        );
+
+        E2 = inertal_gravity_energy(
+            x0, v0, fd2x, gravity, mass, deltatime
+        );
+
+    grad.z = (E1 - E2) / e2;
+
+    gradients[idx] = d3out(grad);
+
+}
