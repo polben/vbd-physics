@@ -23,6 +23,11 @@ double3 d3out(dvec3 v)
     return result;
 }
 
+struct plane{
+    dvec3 planePoint;
+    dvec3 planeNormal;
+};
+
 uniform uint numVertices;
 uniform double barrierEpsilon;
 uniform double dt;
@@ -46,38 +51,46 @@ layout(std430, binding = 2) buffer HessianVectorBuffer
 };
 
 
-void vertexWallPair(
-    in dvec3 vertex,
-    in int wallIndex,
-    out dvec3 normal,
-    out double d)
+double point_plane_distance(dvec3 point, plane p)
 {
-    normal = dvec3(0.0);
-    d = 0.0;
+    double signedDistance = dot(
+        point - p.planePoint,
+        p.planeNormal
+    );
 
-    if (wallIndex == 0) {
-        normal = dvec3( 1.0, 0.0, 0.0);
-        d = vertex.x - minBounds.x;
-    }
-    else if (wallIndex == 1) {
-        normal = dvec3(-1.0, 0.0, 0.0);
-        d = maxBounds.x - vertex.x;
-    }
-    else if (wallIndex == 2) {
-        normal = dvec3(0.0,  1.0, 0.0);
-        d = vertex.y - minBounds.y;
-    }
-    else if (wallIndex == 3) {
-        normal = dvec3(0.0, -1.0, 0.0);
-        d = maxBounds.y - vertex.y;
-    }
-    else if (wallIndex == 4) {
-        normal = dvec3(0.0, 0.0,  1.0);
-        d = vertex.z - minBounds.z;
-    }
-    else if (wallIndex == 5) {
-        normal = dvec3(0.0, 0.0, -1.0);
-        d = maxBounds.z - vertex.z;
+    return signedDistance * signedDistance;
+}
+
+dvec3 point_plane_normal(dvec3 point, plane p)
+{
+    double signedDistance = dot(
+        point - p.planePoint,
+        p.planeNormal
+    );
+
+    if (signedDistance >= 0.0)
+        return p.planeNormal;
+
+    return -p.planeNormal;
+}
+
+plane plane_from_wall_id(int wallIndex){
+    switch(wallIndex){
+        case 0:
+            return plane(minBounds, dvec3(1,0,0));
+        case 1:
+            return plane(minBounds, dvec3(0,1,0));
+        case 2:
+            return plane(minBounds, dvec3(0,0,1));
+        case 3:
+            return plane(maxBounds, dvec3(-1,0,0));
+        case 4:
+            return plane(maxBounds, dvec3(0,-1,0));
+        case 5:
+            return plane(maxBounds, dvec3(0,0,-1));
+        default:
+            return plane(dvec3(0), dvec3(0));
+            break;
     }
 }
 
@@ -89,14 +102,6 @@ double dlog(double value){
 
 double dpow(double value, double power){
     return double(pow(float(value), float(power)));
-}
-
-double point_wall_distance(dvec3 v0, int wallIdx){
-    double d;
-    dvec3 normal;
-
-    vertexWallPair(v0, wallIdx, normal, d);
-    return d * d;
 }
 
 double barrier_derivative(double d){
@@ -118,19 +123,16 @@ double barrier_hessian(double d)
 }
 
 dvec3 point_wall_derivative(dvec3 v0, int wallIdx){
-    double d;
-    dvec3 normal;
+    plane w = plane_from_wall_id(wallIdx);
 
-    vertexWallPair(v0, wallIdx, normal, d);
-
+    dvec3 normal = point_plane_normal(v0, w);
     return normal;
 }
 
 dmat3 point_wall_second_derivative(dvec3 v0, int wallIdx){
-    double d;
-    dvec3 normal;
+    plane w = plane_from_wall_id(wallIdx);
 
-    vertexWallPair(v0, wallIdx, normal, d);
+    dvec3 normal = point_plane_normal(v0, w);
 
     dmat3 hess;
 
@@ -160,12 +162,13 @@ void main()
     dmat3 barrierHessian = dmat3(0.0);
 
     for(int wallIdx = 0; wallIdx < 6; wallIdx++){
-        double dSq = point_wall_distance(v0, wallIdx);
-        if(dSq <= 0 || dSq >= barrierEpsilon * barrierEpsilon){
+        plane w = plane_from_wall_id(wallIdx);
+        double dSq = point_plane_distance(v0, w);
+        double d = sqrt(dSq);
+        if(d >= barrierEpsilon){
             continue;
         }
 
-        double d = sqrt(dSq);
 
         dvec3 distance_jacobian = point_wall_derivative(v0, wallIdx);
         dmat3 distance_hessian = point_wall_second_derivative(v0, wallIdx);

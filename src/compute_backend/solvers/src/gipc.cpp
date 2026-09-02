@@ -48,6 +48,48 @@ bool failedToConverge = false;
 int maxNewtons = 0;
 int maxConjugates = 0;
 
+bool GIPC::TestEnergy(SimulationSettings& stepSettings){
+    double EcurrentTotal = potentialEvaluator->TotalPotentialEnergy(
+        "icpPotentialEnergy",
+        stepSettings,
+        gravity,
+        springStiffness,
+        ContactUtility::barrierStiffness,
+        barrierEpsilon,
+        X0,
+        X,
+        VELOCITY,
+        MASS,
+        DISTANCE,
+        EDGES
+    );
+
+    double Edebug = potentialEvaluator->PotentialGradient(
+        GRADIENT,
+        stepSettings, 
+        gravity, 
+        springStiffness, 
+        ContactUtility::barrierStiffness, 
+        barrierEpsilon, 
+        X0, 
+        X, 
+        V0, 
+        MASS, 
+        DISTANCE, 
+        EDGES
+    );
+
+    if(EcurrentTotal != Edebug){
+        std::cout << "Etotal=" << EcurrentTotal << std::endl;
+        std::cout << "Edebug=" << Edebug << std::endl;
+        std::cout << "ENERGY OFF################################" << std::endl;
+        return false;
+    }
+
+    std::cout << "iteration_pe=" << EcurrentTotal << std::endl;
+    return true;
+}
+
 void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
 
     if(failedToConverge){
@@ -73,50 +115,42 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
     
 
     int MaxNewtonIterations = 50;
-    int MaxLineSerchIterations = 1;
     int iteration = 0;
     double convergenceEpsilon = 0.0001;
     int totalCgIterations = 0;
     
-    std::cout << "gipc edges: " << bufferManager->NumElements(EDGES) << std::endl;
+    if(!TestEnergy(stepSettings)){
+        std::cerr << "Energies did not match\n";
+        //failedToConverge = true;
+        //return;
+    } 
 
-    double ePrev = potentialEvaluator->TotalPotentialEnergy(
-        "icpPotentialEnergy",
-        stepSettings,
-        gravity,
-        springStiffness,
-        ContactUtility::barrierStiffness,
-        barrierEpsilon,
-        X0,
-        X,
-        VELOCITY,
-        MASS,
-        DISTANCE,
-        EDGES
-    );
+    
 
     while(iteration < MaxNewtonIterations){
 
-        initialGradient(stepSettings);
-        springGradient(stepSettings);
-        contactUtility->BoundaryGradient(stepSettings, X, GRADIENT);
+        bool analytic = true;
+        if(analytic){
+            initialGradient(stepSettings);
+            springGradient(stepSettings);
+            contactUtility->BoundaryGradient(stepSettings, X, GRADIENT);
+        }else{
+            potentialEvaluator->PotentialGradient(
+                GRADIENT,
+                stepSettings, 
+                gravity, 
+                springStiffness, 
+                ContactUtility::barrierStiffness, 
+                barrierEpsilon, 
+                X0, 
+                X, 
+                V0, 
+                MASS, 
+                DISTANCE, 
+                EDGES
+            );
+        }
 
-/*
-        potentialEvaluator->PotentialGradient(
-            GRADIENT,
-            stepSettings, 
-            gravity, 
-            springStiffness, 
-            ContactUtility::barrierStiffness, 
-            barrierEpsilon, 
-            X0, 
-            X, 
-            V0, 
-            MASS, 
-            DISTANCE, 
-            EDGES
-        );
-*/
         
         newtonStep(stepSettings, &totalCgIterations);
 
@@ -127,13 +161,28 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
 
         iteration++;
         
-        double alpha = feasibleStepSize(stepSettings, 0.5);
-        int lineSearchIteration = 0;
-        bool accepted = false;
-        double acceptedAlpha = 0.0;
-        double Etrial = 0.0;
+        double minAlpha = 1e-5;
+        double alpha = feasibleStepSize(stepSettings);
+        double Abest = alpha;
+        double Ebest = potentialEvaluator->TotalPotentialEnergy(
+            "icpPotentialEnergy",
+            stepSettings,
+            gravity,
+            springStiffness,
+            ContactUtility::barrierStiffness,
+            barrierEpsilon,
+            X0,
+            X,
+            VELOCITY,
+            MASS,
+            DISTANCE,
+            EDGES
+        );
+        double Estart = Ebest;
+        
+        int lineIterDone = 0;
+        while(alpha >= minAlpha){
 
-        for(int lineIteration = 0; lineIteration < MaxLineSerchIterations; lineIteration++){
             DispatchConfig finishNewtonConfig(NumVertices());
             finishNewtonConfig.Buffer(X);
             finishNewtonConfig.Buffer(DX);
@@ -145,7 +194,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
             dispatcher->Dispatch("step_feasible.comp", finishNewtonConfig);
 
 
-            Etrial = potentialEvaluator->TotalPotentialEnergy(
+            double Etrial = potentialEvaluator->TotalPotentialEnergy(
                 "icpPotentialEnergy",
                 stepSettings,
                 gravity,
@@ -161,37 +210,56 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
             );
 
 
-            if(Etrial < ePrev || MaxLineSerchIterations == 1){
-                std::cout << "line_iter=" << lineSearchIteration << ", potential=" << Etrial << std::endl;
-                accepted = true;
-                acceptedAlpha = alpha;
+            if(Etrial < Ebest){
+                Abest = alpha;
+                Ebest = Etrial;
                 break;
             }
 
-            lineSearchIteration++;
             alpha /= 2.0;
-
+            lineIterDone++;
 
         }
 
-        if(!accepted){
-            std::cerr << "Line search failed" << std::endl;
+        if(Ebest == Estart){
+            std::cout << "Line search did not decrease energy\n";
+        }else if(Ebest < Estart && lineIterDone > 0){
+            std::cout << "Line search worked! ITERS="<< lineIterDone << "\n";
+        }else if(Ebest > Estart){
+            std::cout << "HUH?="<< lineIterDone << "\n";
             failedToConverge = true;
             break;
-        }else{
-            DispatchConfig updateXConfig(NumVertices());
-            updateXConfig.Buffer(X_FEASIBLE);
-            updateXConfig.Buffer(X);
-            updateXConfig.Uniform("numVertices", (unsigned int)NumVertices());
-            dispatcher->Dispatch("finish_newton.comp", updateXConfig);
-
-            ePrev = Etrial;
-
         }
+
+        if(Ebest > Estart){
+            std::cout << "Error? E not decreasing between newton steps!" << std::endl;
+            //failedToConverge = true;
+            //break;
+        }
+
+        DispatchConfig stepFeasibleConfig(NumVertices());
+        stepFeasibleConfig.Buffer(X);
+        stepFeasibleConfig.Buffer(DX);
+        stepFeasibleConfig.Buffer(X_FEASIBLE);
+
+        stepFeasibleConfig.Uniform("numVertices", NumVertices());
+        stepFeasibleConfig.Uniform("feasableStep", Abest);
+
+        dispatcher->Dispatch("step_feasible.comp", stepFeasibleConfig);
+
+        DispatchConfig updateXConfig(NumVertices());
+        updateXConfig.Buffer(X_FEASIBLE);
+        updateXConfig.Buffer(X);
+        updateXConfig.Uniform("numVertices", (unsigned int)NumVertices());
+        dispatcher->Dispatch("finish_newton.comp", updateXConfig);
+
     }
+
+
 
     if(iteration > maxNewtons){
         maxNewtons = iteration;
+        std::cout << "max_newtons=" << maxNewtons << std::endl;
     }
 
     if(iteration >= MaxNewtonIterations){
@@ -221,12 +289,11 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
         auto end = std::chrono::system_clock::now();
         std::chrono::duration<double> elapsedSec = end - start;
 
-        std::cout << "GIPC: [timestep=" << timestep << ", elapsed=" << elapsedSec.count() << "s, newton=" << iteration << ", totalCg=" << totalCgIterations << "]" << std::endl;
 
-        bool printIterations = true;
+        bool printIterations = false;
         if(printIterations){
-            std::cout << "Max newton iterations: " << maxNewtons << std::endl;
-            std::cout << "Max cg iterations: " << maxConjugates << std::endl;
+            std::cout << "GIPC: [timestep=" << timestep << ", elapsed=" << elapsedSec.count() << "s, newton=" << iteration << ", totalCg=" << totalCgIterations << "]" << std::endl;
+            std::cout << "newton_its=" << iteration << std::endl;
         }
 
         bool printDispatchInfo = false;
@@ -247,22 +314,19 @@ bool GIPC::checkConvergence(SimulationSettings& stepSetting, double epsilon){
 }
 
 
-double GIPC::feasibleStepSize(SimulationSettings& stepSettings, double initalSafety){
-    double feasableStep = initalSafety;
+double GIPC::feasibleStepSize(SimulationSettings& stepSettings){
+    double feasableStep = 1.0;
 
     daabb boundary;
     boundary.min = double3(stepSettings.bounds.min);
     boundary.max = double3(stepSettings.bounds.max);
 
-    //bvhBuilder->UpdateEnlargeEdge(X, DX, EDGES, barrierEpsilon/*, debugData*/);
-
-    //feasableStep = std::min(feasableStep, toiCalculator->MinBoundaryTOI(X, DX, boundary));
-    // feasableStep = std::min(feasableStep, toiCalculator->MinEdgeTOI(X, DX, EDGES, barrierEpsilon));
-
-    //std::cout << "feasible=" << feasableStep << std::endl;
+    feasableStep = std::min(feasableStep, toiCalculator->MinBoundaryTOI(X, DX, boundary));
 
     return feasableStep;
 }
+
+double maxAxis = 0.0;
 
 
 void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
@@ -297,10 +361,28 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
     while(i < maxConjugateGradientiterations){
         i++;
 
-        initialAP(stepSettings); // sets AP values to inertal and gravity hessian, reset each iteration
-        springAP(stepSettings); // add to AP
-        contactUtility->BoundaryAP(stepSettings, X, P, AP);
-        
+        bool analytic = true;
+        if(analytic){
+            initialAP(stepSettings); // sets AP values to inertal and gravity hessian, reset each iteration
+            springAP(stepSettings); // add to AP
+            contactUtility->BoundaryAP(stepSettings, X, P, AP);
+        }else{
+            potentialEvaluator->HessianVectorProduct(
+                AP,
+                P,
+                stepSettings, 
+                gravity, 
+                springStiffness, 
+                ContactUtility::barrierStiffness, 
+                barrierEpsilon, 
+                X0, 
+                X, 
+                V0, 
+                MASS, 
+                DISTANCE, 
+                EDGES
+            );
+        }
 /*
 std::vector<double3> apAnal;
 bufferManager->getData(AP, apAnal);
@@ -340,6 +422,19 @@ for (int i = 0; i < static_cast<int>(apFin.size()); i++)
     double dy = aPf.y - aPa.y;
     double dz = aPf.z - aPa.z;
 
+    if(dx > maxAxis){
+        maxAxis = dx;
+    }
+
+    if(dy > maxAxis){
+        maxAxis = dy;
+    }
+
+
+    if(dz > maxAxis){
+        maxAxis = dz;
+    }
+
     analyticNorm2 +=
         aPa.x * aPa.x +
         aPa.y * aPa.y +
@@ -364,6 +459,7 @@ if (relativeError > 1e-4)
     std::cout << "Analytic ||AP||    : " << analyticNorm << "\n";
     std::cout << "Difference ||dAP|| : " << differenceNorm << "\n";
     std::cout << "Relative error     : " << relativeError << "\n";
+    std::cout << "MAXAXIS     : " << maxAxis << "\n";
 }
 */
         
@@ -415,6 +511,7 @@ if (relativeError > 1e-4)
 
     if(i > maxConjugates){
         maxConjugates = i;
+        std::cout << "max_cg=" << maxConjugates << std::endl;
     }
 
     *totalCgIterations += i;

@@ -55,7 +55,8 @@ void main(){
 
     dvec3 xOut;
 
-    xOut = x + d * signedEpsilon;
+    double lenD = length(d);
+    xOut = x + (d / lenD) * signedEpsilon;
 
     outPositions[id] = d3out(xOut);
 }

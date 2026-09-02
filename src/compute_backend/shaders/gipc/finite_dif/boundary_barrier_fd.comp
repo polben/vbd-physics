@@ -41,6 +41,11 @@ layout(std430, binding = 1) buffer Gradients
     double3 gradients[];
 };
 
+layout(std430, binding = 5) buffer DebugEnergy
+{
+    double debugEnergy[];
+};
+
 double dlog(double v){
     return double(log(float(v)));
 }
@@ -161,5 +166,13 @@ void main(){
 
     dvec3 oldGrad = d3in(gradients[idx]);
     gradients[idx] = d3out(oldGrad + grad);
+
+
+
+    E1 = vertex_boundary_energy(
+        x, barrierEpsilon, barrierStiffness, deltatime
+    );
+
+    debugEnergy[idx] += E1;
 
 }

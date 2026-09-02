@@ -125,5 +125,6 @@ double ToiCalculator::MinBoundaryTOI(const std::string& positions, const std::st
         minVertexTOI = 0.0;
     }
 
+    //std::cout << minVertexTOI << std::endl;
     return minVertexTOI;
 }

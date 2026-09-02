@@ -53,6 +53,11 @@ layout(std430, binding = 4) buffer Gradients
     double3 gradients[];
 };
 
+layout(std430, binding = 5) buffer DebugEnergy
+{
+    double debugEnergy[];
+};
+
 double inertal_gravity_energy(dvec3 x0, dvec3 v0, dvec3 x, dvec3 gravity, double mass, double deltaTime){
     
     dvec3 inertalPrediction = x0 + v0 * deltaTime;
@@ -128,5 +133,14 @@ void main(){
     grad.z = (E1 - E2) / e2;
 
     gradients[idx] = d3out(grad);
+
+
+    // debug energy
+    E1 = inertal_gravity_energy(
+        x0, v0, x, gravity, mass, deltatime
+    );
+
+    debugEnergy[idx] = E1;
+        
 
 }

@@ -91,7 +91,7 @@ double PotentialEvaluator::TotalPotentialEnergy(
     return totalPotential;
 }
 
-void PotentialEvaluator::PotentialGradient(
+double PotentialEvaluator::PotentialGradient(
     const std::string& GRADIENT,
     const SimulationSettings& stepSettings,
     const double3& gravity,
@@ -105,12 +105,14 @@ void PotentialEvaluator::PotentialGradient(
     const std::string& EDGES
 ){
     std::string DIFF_POS = "finiteDifferencePositions";
+    std::string DEBUG_ENERGY = "energyDebug";
 
     unsigned int numVertices = dispatcher->GetBufferManager()->NumElements(GRADIENT);
     unsigned int numDistances = dispatcher->GetBufferManager()->NumElements(DISTANCE_CONSTRAINTS);
     unsigned int numEdges = dispatcher->GetBufferManager()->NumElements(EDGES);
 
     ComputeUtilities::ensureBuffer<double3>(GRADIENT, numVertices,dispatcher->GetBufferManager());
+    ComputeUtilities::ensureBuffer<double>(DEBUG_ENERGY, numVertices,dispatcher->GetBufferManager());
 
     // calculate 1 gradient per 1 vertex
 
@@ -121,6 +123,7 @@ void PotentialEvaluator::PotentialGradient(
     initGradientConfig.Buffer(POSITIONS);
     initGradientConfig.Buffer(MASSES);
     initGradientConfig.Buffer(GRADIENT);
+    initGradientConfig.Buffer(DEBUG_ENERGY);
 
     initGradientConfig.Uniform("numVertices", (unsigned int)numVertices);
     initGradientConfig.Uniform("epsilon", (double)epsilon);
@@ -136,6 +139,7 @@ void PotentialEvaluator::PotentialGradient(
     springGradientConfig.Buffer(POSITIONS);
     springGradientConfig.Buffer(DISTANCE_CONSTRAINTS);
     springGradientConfig.Buffer(GRADIENT);
+    springGradientConfig.Buffer(DEBUG_ENERGY);
 
     springGradientConfig.Uniform("numVertices", (unsigned int)numVertices);
     springGradientConfig.Uniform("numDistances", (unsigned int)numDistances);
@@ -151,6 +155,7 @@ void PotentialEvaluator::PotentialGradient(
     DispatchConfig boundaryBarrierGradientConfig(numVertices);
     boundaryBarrierGradientConfig.Buffer(POSITIONS);
     boundaryBarrierGradientConfig.Buffer(GRADIENT);
+    boundaryBarrierGradientConfig.Buffer(DEBUG_ENERGY);
 
     boundaryBarrierGradientConfig.Uniform("numVertices", (unsigned int)numVertices);
     boundaryBarrierGradientConfig.Uniform("epsilon", (double)epsilon);
@@ -162,6 +167,16 @@ void PotentialEvaluator::PotentialGradient(
 
     dispatcher->Dispatch("boundary_barrier_fd.comp", boundaryBarrierGradientConfig);
     
+
+    std::vector<double> debugEnergies;
+    dispatcher->GetBufferManager()->getData(DEBUG_ENERGY, debugEnergies);
+
+    double totalEnergy = 0.0;
+    for(int i = 0; i < debugEnergies.size(); i++){
+        totalEnergy += debugEnergies[i];
+    }
+
+    return totalEnergy;
 }
 
 void PotentialEvaluator::HessianVectorProduct(
@@ -239,6 +254,7 @@ void PotentialEvaluator::HessianVectorProduct(
     DispatchConfig centralDiffGradientConfig(numVertices);
     centralDiffGradientConfig.Buffer(GRAD_TMP_1);
     centralDiffGradientConfig.Buffer(GRAD_TMP_2);
+    centralDiffGradientConfig.Buffer(P);
     centralDiffGradientConfig.Buffer(AP);
     centralDiffGradientConfig.Uniform("numVertices", (unsigned int)numVertices);
     centralDiffGradientConfig.Uniform("epsilon", (double)epsilon);

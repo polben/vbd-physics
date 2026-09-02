@@ -20,8 +20,8 @@ private:
     double3 gravity = double3(float3(0, -9.81, 0));
     //double3 gravity = double3(float3(0, 0, 0));
 
-    double barrierEpsilon = 0.5;
-    double springStiffness = 5000.0;
+    double barrierEpsilon = 0.01;
+    double springStiffness = 10000.0;
 
 private:
 
@@ -70,9 +70,10 @@ private:
     void springAP(SimulationSettings& settings);
     
     void finishIteration(SimulationSettings& stepSettings);
-    double feasibleStepSize(SimulationSettings& stepSetting, double initalSafety);
+    double feasibleStepSize(SimulationSettings& stepSetting);
     bool checkConvergence(SimulationSettings& stepSetting, double epsilon);
 
+    bool TestEnergy(SimulationSettings& stepSettings);
 private:
     void CheckGlError(const char* caller);
     void printDouble3Buffer(std::string b, int numElements, int stride);

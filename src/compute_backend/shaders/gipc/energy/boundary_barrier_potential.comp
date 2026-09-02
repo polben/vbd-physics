@@ -23,6 +23,11 @@ double3 d3out(dvec3 value)
     return result;
 }
 
+struct plane{
+    dvec3 planePoint;
+    dvec3 planeNormal;
+};
+
 uniform uint numVertices;
 uniform double barrierEpsilon;
 uniform double barrierStiffness;
@@ -60,25 +65,47 @@ double barrier_energy(double d, double dhat)
     return -diff * diff * dlog(d / dhat);
 }
 
-double wall_distance(dvec3 vertex, int wallIndex)
+double point_plane_distance(dvec3 point, plane p)
 {
-    if (wallIndex == 0)
-        return vertex.x - minBounds.x;
+    double signedDistance = dot(
+        point - p.planePoint,
+        p.planeNormal
+    );
 
-    if (wallIndex == 1)
-        return maxBounds.x - vertex.x;
+    return signedDistance * signedDistance;
+}
 
-    if (wallIndex == 2)
-        return vertex.y - minBounds.y;
+dvec3 point_plane_normal(dvec3 point, plane p)
+{
+    double signedDistance = dot(
+        point - p.planePoint,
+        p.planeNormal
+    );
 
-    if (wallIndex == 3)
-        return maxBounds.y - vertex.y;
+    if (signedDistance >= 0.0)
+        return p.planeNormal;
 
-    if (wallIndex == 4)
-        return vertex.z - minBounds.z;
+    return -p.planeNormal;
+}
 
-    // wallIndex == 5
-    return maxBounds.z - vertex.z;
+plane plane_from_wall_id(int wallIndex){
+    switch(wallIndex){
+        case 0:
+            return plane(minBounds, dvec3(1,0,0));
+        case 1:
+            return plane(minBounds, dvec3(0,1,0));
+        case 2:
+            return plane(minBounds, dvec3(0,0,1));
+        case 3:
+            return plane(maxBounds, dvec3(-1,0,0));
+        case 4:
+            return plane(maxBounds, dvec3(0,-1,0));
+        case 5:
+            return plane(maxBounds, dvec3(0,0,-1));
+        default:
+            return plane(dvec3(0), dvec3(0));
+            break;
+    }
 }
 
 double vertex_boundary_energy(dvec3 v0, double barrierEpsilon, double barrierStiffness, double deltatime){
@@ -86,7 +113,9 @@ double vertex_boundary_energy(dvec3 v0, double barrierEpsilon, double barrierSti
     
     for (int wallIdx = 0; wallIdx < 6; ++wallIdx)
     {
-        double d = wall_distance(v0, wallIdx);
+        plane wall = plane_from_wall_id(wallIdx);
+
+        double d = sqrt(point_plane_distance(v0, wall));
 
         if (d >= barrierEpsilon){
             continue;

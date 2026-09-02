@@ -52,6 +52,11 @@ layout(std430, binding = 2) buffer Gradients
     double3 gradients[];
 };
 
+layout(std430, binding = 3) buffer DebugEnergy
+{
+    double debugEnergy[];
+};
+
 double spring_energy(dvec3 v0, dvec3 v1, double restLength, double springStiffness, double deltatime){
     dvec3 delta = v1 - v0;
     double distanceSquared = dot(delta, delta);
@@ -144,6 +149,14 @@ void main(){
             );
 
             grad.z += (E1 - E2) / e2;
+
+
+            // Debug energy
+            E1 = spring_energy(
+                x, otherPos, double(dc.rlen), springStiffness, deltatime
+            );
+
+            debugEnergy[idx] += E1 * 0.5;
         }
 
     }

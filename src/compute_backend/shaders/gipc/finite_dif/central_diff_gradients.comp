@@ -37,7 +37,12 @@ layout(std430, binding = 1) readonly buffer GradientsMinus
     double3 gradMinus[];
 };
 
-layout(std430, binding = 2) buffer HVP
+layout(std430, binding = 2) readonly buffer P
+{
+    double3 p[];
+};
+
+layout(std430, binding = 3) buffer HVP
 {
     double3 hvp[];
 };
@@ -51,9 +56,13 @@ void main(){
         return;
     }
 
-    dvec3 gPlus = d3in(gradPlus[id]);
-    dvec3 gMinus = d3in(gradMinus[id]);
+    dvec3 pv = d3in(p[id]);
 
+    double lenD = length(pv);
+
+    dvec3 gPlus = d3in(gradPlus[id]) * lenD;
+    dvec3 gMinus = d3in(gradMinus[id]) * lenD; 
+    
     double e2 = 2.0 * epsilon;
 
     dvec3 ap = (gPlus - gMinus) / e2;
