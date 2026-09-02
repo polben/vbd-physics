@@ -11,8 +11,8 @@ public:
     double MinEdgeTOI(const std::string& positions, const std::string& dispalcements, const std::string& edges, double dabPadding);
     double MinBoundaryTOI(const std::string& positions, const std::string& dispalcements, const daabb& boundary);
 
-    unsigned int maxAccdIterations = 1000;
-    double minDistanceTarget = 0.01;
+    unsigned int maxAccdIterations = 10000;
+    double minDistanceTarget = 0.0001;
 
 private:
 

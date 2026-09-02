@@ -114,7 +114,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
 
     
 
-    int MaxNewtonIterations = 50;
+    int MaxNewtonIterations = 100;
     int iteration = 0;
     double convergenceEpsilon = 0.0001;
     int totalCgIterations = 0;
@@ -134,6 +134,8 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
             initialGradient(stepSettings);
             springGradient(stepSettings);
             contactUtility->BoundaryGradient(stepSettings, X, GRADIENT);
+            //contactUtility->EdgeBarrierGradient(stepSettings, X, EDGES, GRADIENT, debugData);
+
         }else{
             potentialEvaluator->PotentialGradient(
                 GRADIENT,
@@ -162,7 +164,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
         iteration++;
         
         double minAlpha = 1e-5;
-        double alpha = feasibleStepSize(stepSettings);
+        double alpha = feasibleStepSize(stepSettings) * 0.99;
         double Abest = alpha;
         double Ebest = potentialEvaluator->TotalPotentialEnergy(
             "icpPotentialEnergy",
@@ -322,7 +324,7 @@ double GIPC::feasibleStepSize(SimulationSettings& stepSettings){
     boundary.max = double3(stepSettings.bounds.max);
 
     feasableStep = std::min(feasableStep, toiCalculator->MinBoundaryTOI(X, DX, boundary));
-
+    //feasableStep = std::min(feasableStep, toiCalculator->MinEdgeTOI(X, DX, EDGES, barrierEpsilon));
     return feasableStep;
 }
 
@@ -366,6 +368,7 @@ void GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
             initialAP(stepSettings); // sets AP values to inertal and gravity hessian, reset each iteration
             springAP(stepSettings); // add to AP
             contactUtility->BoundaryAP(stepSettings, X, P, AP);
+            //contactUtility->EdgeBarrierAP(stepSettings, X, EDGES, P, AP);
         }else{
             potentialEvaluator->HessianVectorProduct(
                 AP,

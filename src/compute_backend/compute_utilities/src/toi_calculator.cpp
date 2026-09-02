@@ -58,7 +58,7 @@ double ToiCalculator::MinEdgeTOI(const std::string& positions, const std::string
 
     if(minEdgeToi < 0){
         std::cerr << "accd ran out of iterations for edge-edge toi" << std::endl;
-        return 0.0;
+        //return 0.0;
     }
 
     // std::cout << minEdgeToi << std::endl;
