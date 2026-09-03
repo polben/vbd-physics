@@ -8,31 +8,43 @@
 class ContactUtility{
 
 public:
-    ContactUtility(ComputeDispatcher* dispatcher, BvhBuilder* bvhBuilder, double barrierEpsilon);
+    ContactUtility(ComputeDispatcher* dispatcher, BvhBuilder* bvhBuilder);
 
 
-    void BoundaryGradient(const SimulationSettings& stepSettings, const std::string& X, const std::string& GRADIENT);
-    void BoundaryAP(const SimulationSettings& stepSettings, const std::string& X, const std::string& P, const std::string& AP);
+    void BoundaryGradient(const SimulationSettings& stepSettings, const std::string& X, const std::string& GRADIENT, double barrierStiffness, double barrierEpsilon);
+    void BoundaryAP(const SimulationSettings& stepSettings, const std::string& X, const std::string& P, const std::string& AP, double barrierStiffness, double barrierEpsilon);
     void EdgeBarrierGradient(
         const SimulationSettings& stepSettings, 
         const std::string& X, 
         const std::string& EDGES,
-        const std::string& GRADIENT, GraphicsData * graphics);
+        const std::string& GRADIENT, GraphicsData * graphics,
+        double barrierStiffness, double barrierEpsilon
+)   ;
     void EdgeBarrierAP(
         const SimulationSettings& stepSettings, 
         const std::string& X, 
         const std::string& EDGES,
         const std::string& P,
-        const std::string& AP
+        const std::string& AP,
+        double barrierStiffness, double barrierEpsilon
     );
 
-    static inline double barrierStiffness = 1000000.0;
+    static double MinEdgeDistance(
+        const std::string& POSITIONS,
+        const std::string& EDGES,
+        ComputeDispatcher* dispatcher
+    );
+
+    static double VertexWallMinDistance(
+        const std::string& POSITIONS,
+        const daabb& boundary,
+        ComputeDispatcher* dispatcher
+    );
 
 private:
     ComputeDispatcher* dispatcher;
     BvhBuilder* bvhBuilder;
     
-    double barrierEpsilon;
 
     const std::string LOCK_BUFFER = "contactLocks";
 };

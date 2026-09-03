@@ -21,6 +21,7 @@ private:
     //double3 gravity = double3(float3(0, 0, 0));
 
     double barrierEpsilon = 0.001;
+    double barrierStiffness = 100000000000.0;
     double springStiffness = 10000.0;
 
 private:
@@ -64,7 +65,7 @@ private:
     void initialGradient(SimulationSettings& stepSettings);
     void springGradient(SimulationSettings& stepSettings);
 
-    void newtonStep(SimulationSettings& stepSettings, int* totalCgIterations);
+    bool newtonStep(SimulationSettings& stepSettings, int* totalCgIterations);
 
     void initialAP(SimulationSettings& settings);
     void springAP(SimulationSettings& settings);

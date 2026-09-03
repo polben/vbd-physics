@@ -2,7 +2,6 @@
 
 layout(local_size_x = 64) in;
 
-
 struct double3
 {
     double x;
@@ -17,12 +16,9 @@ dvec3 d3in(double3 value)
 
 double3 d3out(dvec3 value)
 {
-    double3 result;
-    result.x = value.x;
-    result.y = value.y;
-    result.z = value.z;
-    return result;
+    return double3(value.x, value.y, value.z);
 }
+
 
 struct edge{
     int a;
@@ -30,55 +26,22 @@ struct edge{
 };
 
 
-
 uniform uint numEdges;
-uniform double barrierEpsilon;
-uniform double barrierStiffness;
-uniform double deltatime;
 
-
-layout(std430, binding = 0) buffer PositionBuffer
+layout(std430, binding = 0) buffer Positions
 {
     double3 positions[];
 };
 
-layout(std430, binding = 1) buffer EdgeBuffer
+layout(std430, binding = 1) buffer Edges
 {
     edge edges[];
 };
 
-layout(std430, binding = 2) coherent buffer Energies
+layout(std430, binding = 2) buffer MinDistances
 {
-    double energies[];
+    double minEdgeDistances[];
 };
-
-layout(std430, binding = 3) coherent buffer GradientLockBuffer
-{
-    uint locks[];
-};
-
-bool AtomicAddDHelper(int index, double addValue)
-{
-    uint swapped = atomicCompSwap(locks[index], 0u, 1u);
-    
-    if(swapped != 0u){ return false; }
-
-    double oldValue = energies[index];
-    energies[index] = oldValue + addValue;
-    atomicExchange(locks[index], 0u);
-
-    return true;
-}
-
-void AtomicAddD(int index, double value)
-{
-    while(!AtomicAddDHelper(index, value));
-}
-
-
-
-
-////////////////////////////////////////////////// HELPERS //////////////////////////////////////////////////
 
 
 const int EA0_EB0 = 0;
@@ -103,8 +66,6 @@ struct EdgeEdgeDistanceType{
     /// 7 EA1_EB The edges are closest at vertex 1 of edge A and the interior of edge B.
     /// 8 EA_EB The edges are closest at an interior point of edge A and B.
 };
-
-/// EDGE CONTACT TYPES ///
 
 EdgeEdgeDistanceType edge_edge_parallel_distance_type(
     dvec3 ea0,
@@ -239,7 +200,8 @@ EdgeEdgeDistanceType edgeEdgeDistanceType(
     return default_case;
 }
 
-/// DISTANCE FUNCTIONS ///
+////////////////////////////////////////////////// SQUARED DISTANCE FUNCTIONS //////////////////////////////////////////////////
+
 
 double point_point_distance(dvec3 p0, dvec3 p1)
 {
@@ -317,84 +279,50 @@ double edge_edge_distance(
     }
 }
 
-////////////////////////////////////////////////// HELPERS //////////////////////////////////////////////////
-double dlog(double v){
-    return double(log(float(v)));
-}
-
-double barrier_energy(
-    double d2,
-    double dhat2)
-{
-    if (d2 <= 0.0 || d2 >= dhat2)
-        return 0.0;
-
-    double diff = d2 - dhat2;
-
-    return -diff * diff * dlog(d2 / dhat2);
-}
 
 
+void main(){
 
-
-void main()
-{
     uint edgeIndex = gl_GlobalInvocationID.x;
 
-    if (edgeIndex >= numEdges){
+    if(edgeIndex >= numEdges){
         return;
     }
 
     edge thisEdge = edges[edgeIndex];
+    dvec3 ea0 = d3in(positions[thisEdge.a]);
+    dvec3 ea1 = d3in(positions[thisEdge.b]);
 
-    dvec3 a0 = d3in(positions[thisEdge.a]);
-    dvec3 a1 = d3in(positions[thisEdge.b]);
+    double minDist = 99999.0;
 
-    
-
-    for(int otherEdgeIdx = 0; otherEdgeIdx < numEdges; otherEdgeIdx++){
-        if (otherEdgeIdx == edgeIndex)
+    for(int otherEdgeIndex = 0; otherEdgeIndex < numEdges; otherEdgeIndex++){
+        if (otherEdgeIndex == edgeIndex)
         {
             continue;
         }
 
-        // symmetrically acuumulate gradients, for a single edge-edge collision, update all 4 vertices
-        if(otherEdgeIdx < edgeIndex){
-            continue;
-        }
-        
-        edge otherEdge = edges[otherEdgeIdx];
+        edge otherEdge = edges[otherEdgeIndex];
 
-        // Adjacent edges do not participate in this barrier.
-        if (
-            otherEdge.a == thisEdge.a ||
-            otherEdge.a == thisEdge.b ||
-            otherEdge.b == thisEdge.a ||
-            otherEdge.b == thisEdge.b
-        )
-        {
-            continue;
-        }
-
-        dvec3 b0 = d3in(positions[otherEdge.a]);
-        dvec3 b1 = d3in(positions[otherEdge.b]);
-        double dhatSq = barrierEpsilon * barrierEpsilon;
-
-        double dSq = edge_edge_distance(a0, a1, b0, b1);
-
-        if(dSq <= 0.0 || dSq >= dhatSq){
+        dvec3 eb0 = d3in(positions[otherEdge.a]);
+        dvec3 eb1 = d3in(positions[otherEdge.b]);
+            
+        if(
+            thisEdge.a == otherEdge.a ||
+            thisEdge.a == otherEdge.b ||
+            thisEdge.b == otherEdge.a ||
+            thisEdge.b == otherEdge.b
+        ){
             continue;
         }
 
         
-        double barrierEnergy = barrier_energy(dSq, dhatSq) * barrierStiffness * deltatime * deltatime;
 
-        AtomicAddD(thisEdge.a, barrierEnergy * 0.25);
-        AtomicAddD(thisEdge.b, barrierEnergy * 0.25);
-        AtomicAddD(otherEdge.a, barrierEnergy * 0.25);
-        AtomicAddD(otherEdge.b, barrierEnergy * 0.25);
 
+        double d = sqrt(edge_edge_distance(ea0, ea1, eb0, eb1));
+        if(d < minDist){
+            minDist = d;
+        }
     }
 
-
+    minEdgeDistances[edgeIndex] = minDist;
 }

@@ -37,8 +37,6 @@ struct treenode{
 };
 
 uniform uint numEdges;
-uniform double accdContactThrehold;
-uniform uint maxAccdIterations;
 
 layout(std430, binding = 0) buffer Positions
 {
@@ -58,11 +56,6 @@ layout(std430, binding = 2) buffer Edges
 layout(std430, binding = 3) buffer EdgeTOIs
 {
     double edgeTOIs[];
-};
-
-layout(std430, binding = 4) buffer MinDistances
-{
-    double minEdgeDistances[];
 };
 
 
@@ -301,68 +294,21 @@ double edge_edge_distance(
     }
 }
 
-double edgeEdgeACCD(uint thisEdgeIndex, uint otherEdgeIndex)
+double edgeEdgeACCD(
+    dvec3 ea0,
+    dvec3 ea1,
+    dvec3 eb0,
+    dvec3 eb1,
+    dvec3 da0,
+    dvec3 da1,
+    dvec3 db0,
+    dvec3 db1
+)
 {
-    edge thisEdge  = edges[thisEdgeIndex];
-    edge otherEdge = edges[otherEdgeIndex];
+    double velocityCap = max(length(da0), length(da1)) + max(length(db0), length(db1));
+    double d = sqrt(edge_edge_distance(ea0, ea1, eb0, eb1));
 
-    dvec3 a1 = d3in(positions[thisEdge.a]);
-    dvec3 a2 = d3in(positions[thisEdge.b]);
-
-    dvec3 b1 = d3in(positions[otherEdge.a]);
-    dvec3 b2 = d3in(positions[otherEdge.b]);
-
-
-    dvec3 da1 = d3in(displacements[thisEdge.a]);
-    dvec3 da2 = d3in(displacements[thisEdge.b]);
-
-    dvec3 db1 = d3in(displacements[otherEdge.a]);
-    dvec3 db2 = d3in(displacements[otherEdge.b]);
-
-    dvec3 commonVelocity = 0.25 * (da1 + da2 + db1 + db2);
-    da1 -= commonVelocity;
-    da2 -= commonVelocity;
-    db1 -= commonVelocity;
-    db2 -= commonVelocity;
-
-    // for an edge, the fastest point is one of the endpoints
-    // for two edges, the max closing distance is the sum of the fastest moving points
-    double maxClosingVelocity = max(length(da1), length(da2)) + max(length(db1), length(db2));
-
-    double t = 0.0;
-    uint iter = 0;
-
-    while(t < 1.0){
-        if(iter >= maxAccdIterations){
-            return -1.0;
-        }
-
-        dvec3 ta1 = a1 + da1 * t;
-        dvec3 ta2 = a2 + da2 * t;
-        dvec3 tb1 = b1 + db1 * t;
-        dvec3 tb2 = b2 + db2 * t;
-
-        double d = sqrt(edge_edge_distance(ta1, ta2, tb1, tb2));
-        
-
-        // Already in contact
-        if (d <= accdContactThrehold){
-            return t;
-        }
-
-        // Conservative advancement
-        double dt = (d - accdContactThrehold) / maxClosingVelocity;
-
-        // Prevent overshooting the end of the timestep
-        dt = min(dt, 1.0 - t);
-
-        t += dt;
-        iter++;
-    }
-
-
-
-    return 1.0;
+    return d / velocityCap;
 }
 
 void main(){
@@ -376,16 +322,22 @@ void main(){
     edge thisEdge = edges[edgeIndex];
     dvec3 ea0 = d3in(positions[thisEdge.a]);
     dvec3 ea1 = d3in(positions[thisEdge.b]);
-    dvec3 dea0 = d3in(displacements[thisEdge.a]);
-    dvec3 dea1 = d3in(displacements[thisEdge.b]);
+
+    dvec3 da0 = d3in(displacements[thisEdge.a]);
+    dvec3 da1 = d3in(displacements[thisEdge.b]);
 
     double mintoi = 1.0;
-    minEdgeDistances[edgeIndex] = 1.0;
 
     for(int otherEdgeIndex = 0; otherEdgeIndex < numEdges; otherEdgeIndex++){
+
+        if (otherEdgeIndex == edgeIndex)
+        {
+            continue;
+        }
+
+
         edge otherEdge = edges[otherEdgeIndex];
-        dvec3 eb0 = d3in(positions[otherEdge.a]);
-        dvec3 eb1 = d3in(positions[otherEdge.b]);
+        
             
         if(
             thisEdge.a == otherEdge.a ||
@@ -396,23 +348,22 @@ void main(){
             continue;
         }
 
-        // Don't test an edge against itself
-        if (otherEdgeIndex == edgeIndex)
-        {
-            continue;
-        }
+        
+
+        dvec3 eb0 = d3in(positions[otherEdge.a]);
+        dvec3 eb1 = d3in(positions[otherEdge.b]);
+
+        dvec3 db0 = d3in(displacements[otherEdge.a]);
+        dvec3 db1 = d3in(displacements[otherEdge.b]);
 
 
-        double toi = edgeEdgeACCD(edgeIndex, otherEdgeIndex);
+        double toi = edgeEdgeACCD(ea0, ea1, eb0, eb1, da0, da1, db0, db1);
         if(toi < mintoi){
             mintoi = toi;
-        }
-
-        double d = sqrt(edge_edge_distance(ea0, ea1, eb0, eb1));
-        if(d < minEdgeDistances[edgeIndex]){
-            minEdgeDistances[edgeIndex] = d;
         }
     }
 
     edgeTOIs[edgeIndex] = mintoi;
+
+    
 }

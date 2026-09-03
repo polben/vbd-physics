@@ -1,0 +1,116 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+struct double3
+{
+    double x;
+    double y;
+    double z;
+};
+
+dvec3 d3in(double3 value)
+{
+    return dvec3(value.x, value.y, value.z);
+}
+
+double3 d3out(dvec3 value)
+{
+    double3 result;
+    result.x = value.x;
+    result.y = value.y;
+    result.z = value.z;
+    return result;
+}
+
+struct plane{
+    dvec3 planePoint;
+    dvec3 planeNormal;
+};
+
+uniform uint numVertices;
+uniform dvec3 minBounds;
+uniform dvec3 maxBounds;
+
+layout(std430, binding = 0) buffer PositionBuffer
+{
+    double3 positions[];
+};
+
+layout(std430, binding = 1) buffer MinDists
+{
+    double minDists[];
+};
+
+
+double point_plane_distance(dvec3 point, plane p)
+{
+    double signedDistance = dot(
+        point - p.planePoint,
+        p.planeNormal
+    );
+
+    return signedDistance * signedDistance;
+}
+
+dvec3 point_plane_normal(dvec3 point, plane p)
+{
+    double signedDistance = dot(
+        point - p.planePoint,
+        p.planeNormal
+    );
+
+    if (signedDistance >= 0.0)
+        return p.planeNormal;
+
+    return -p.planeNormal;
+}
+
+plane plane_from_wall_id(int wallIndex){
+    switch(wallIndex){
+        case 0:
+            return plane(minBounds, dvec3(1,0,0));
+        case 1:
+            return plane(minBounds, dvec3(0,1,0));
+        case 2:
+            return plane(minBounds, dvec3(0,0,1));
+        case 3:
+            return plane(maxBounds, dvec3(-1,0,0));
+        case 4:
+            return plane(maxBounds, dvec3(0,-1,0));
+        case 5:
+            return plane(maxBounds, dvec3(0,0,-1));
+        default:
+            return plane(dvec3(0), dvec3(0));
+            break;
+    }
+}
+
+double vertex_boundary_distance(dvec3 v0){
+    double minD = 99999.0;
+    
+    for (int wallIdx = 0; wallIdx < 6; ++wallIdx)
+    {
+        plane wall = plane_from_wall_id(wallIdx);
+
+        double d = sqrt(point_plane_distance(v0, wall));
+
+        if (d < minD){
+            minD = d;
+        }
+    }
+
+    return minD;
+}
+
+void main()
+{
+    uint vertexIdx = gl_GlobalInvocationID.x;
+
+    if (vertexIdx >= numVertices)
+        return;
+
+    dvec3 v0 = d3in(positions[vertexIdx]);
+
+    minDists[vertexIdx] = vertex_boundary_distance(v0);
+}

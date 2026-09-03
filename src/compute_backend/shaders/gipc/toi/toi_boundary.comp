@@ -102,69 +102,15 @@ double toi(uint vertexIdx, dvec3 v0, dvec3 d0){
 
     double maxClosingVelocity = length(d0);
 
-    double toi = (d - minDistanceTarget) / maxClosingVelocity;
+    double toi = d / maxClosingVelocity;
     if (toi >= 1.0){
         return 1.0;
     }
 
 
-    return max(minDistanceTarget / maxClosingVelocity, toi);
+    return toi;
 }
 
-double accd(uint vertexIdx, dvec3 v0, dvec3 d0){
-
-    double maxClosingVelocity = length(d0);
-
-    
-
-    double t = 0.0;
-    int iteration = 0;
-
-    while(t < 1.0){
-        if(iteration >= maxAccdIterations){
-            return -t;
-        }
-
-        dvec3 fv0 = v0 + d0 * t;
-        
-        double minDSq = 9999.0;
-        for(int wallIdx = 0; wallIdx < 6; wallIdx++){
-            double dSq = point_wall_distance(fv0, wallIdx);
-            if(dSq < minDSq){
-                minDSq = dSq;
-            }
-        }
-
-        if(iteration == 0){
-            minDistances[vertexIdx] = sqrt(minDSq);
-        }
-
-        double minD = sqrt(minDSq);
-
-        if(maxClosingVelocity <= 0){
-            if(minD <= minDistanceTarget){
-                return minDistanceTarget;
-            }else{
-                return 1.0;
-            }
-        }
-
-        if(minD <= minDistanceTarget){
-            return t;
-        }
-
-        double conservativeDt = (minD - minDistanceTarget) / maxClosingVelocity;
-        if (t + conservativeDt >= 1.0){
-            return 1.0;
-        }
-
-        t += conservativeDt;
-        iteration++;
-
-    }
-
-    return 1.0;
-}
 
 void main(){
 
@@ -177,9 +123,6 @@ void main(){
     dvec3 v0 = d3in(positions[vertexIdx]);
     dvec3 d0 = d3in(displacements[vertexIdx]);
 
-    //double accdTOI = accd(vertexIdx, v0, d0);
-    double accdTOI = toi(vertexIdx, v0, d0);
-
-    vertexTOIs[vertexIdx] = accdTOI;
+    vertexTOIs[vertexIdx] = toi(vertexIdx, v0, d0);
 
 }

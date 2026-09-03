@@ -69,7 +69,7 @@ double PotentialEvaluator::TotalPotentialEnergy(
     );
 
 
-    /*EdgeBarrierEnergy(
+    EdgeBarrierEnergy(
         POTENTIAL_ENERGY_OUT,
         numEdges,
         stepSettings,
@@ -77,7 +77,7 @@ double PotentialEvaluator::TotalPotentialEnergy(
         barrierEpsilon,
         POSITIONS,
         EDGES
-    );*/
+    );
 
 
     std::vector<double> potentials;
@@ -337,7 +337,7 @@ void PotentialEvaluator::BoundaryBarrierEnergy(
     boundaryBarrierEnergyConfig.Uniform("minBounds", (double3)stepSettings.bounds.min);
     boundaryBarrierEnergyConfig.Uniform("maxBounds", (double3)stepSettings.bounds.max);
 
-    dispatcher->Dispatch("boundary_barrier_potential.comp", boundaryBarrierEnergyConfig);
+    dispatcher->Dispatch("wall_barrier_potential.comp", boundaryBarrierEnergyConfig);
 }
 
 void PotentialEvaluator::EdgeBarrierEnergy(
@@ -349,10 +349,6 @@ void PotentialEvaluator::EdgeBarrierEnergy(
     const std::string& POSITIONS,
     const std::string& EDGES
 ){
-    std::cout << "Edge barrier energy currently returns" << std::endl;
-
-    return;
-
     DispatchConfig barrierEnergyConfig(numEdges);
     barrierEnergyConfig.Buffer(POSITIONS);
     barrierEnergyConfig.Buffer(EDGES);
@@ -364,5 +360,5 @@ void PotentialEvaluator::EdgeBarrierEnergy(
     barrierEnergyConfig.Uniform("barrierStiffness", (double)barrierStiffness);
     barrierEnergyConfig.Uniform("barrierEpsilon", (double)barrierEpsilon);
 
-    dispatcher->Dispatch("barrier_potential.comp", barrierEnergyConfig);
+    dispatcher->Dispatch("edge_barrier_potential.comp", barrierEnergyConfig);
 }
