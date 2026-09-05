@@ -98,18 +98,12 @@ void PropagateBoundsUpward(
 
 void main(){
 
-    uint leafOffset = gl_GlobalInvocationID.x;
+    uint edgeIndex = gl_GlobalInvocationID.x;
 
-    if(leafOffset >= numLeafs){
+    if(edgeIndex >= numLeafs){
         return;
     }
 
-    uint leafIndex = leafOffset + leafStart;
 
-    uint edgeIndex = edgeIndices[leafOffset];
-
-    treeDABs[leafIndex] = edgeDABs[edgeIndex];
-
-    PropagateBoundsUpward(int(leafIndex));
-
+    PropagateBoundsUpward(int(edgeIndex + leafStart));
 }

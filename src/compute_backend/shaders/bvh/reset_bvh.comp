@@ -1,0 +1,77 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+struct double3
+{
+    double x;
+    double y;
+    double z;
+};
+
+dvec3 d3in(double3 value)
+{
+    return dvec3(value.x, value.y, value.z);
+}
+
+double3 d3out(dvec3 value)
+{
+    return double3(value.x, value.y, value.z);
+}
+
+struct dab{
+    double3 minPos;
+    double3 maxPos;
+};
+
+struct edge{
+    int a;
+    int b;
+};
+
+uniform uint numLeafs;
+uniform uint leafStart;
+
+
+layout(std430, binding = 0) buffer EdgeDabs
+{
+    dab edgeDabs[];
+};
+
+layout(std430, binding = 1) buffer EdgeIndices
+{
+    uint edgeIndices[];
+};
+
+layout(std430, binding = 2) buffer TreeDabs
+{
+    dab treeDabs[];
+};
+
+layout(std430, binding = 3) buffer TreeAtomics
+{
+    uint treeAtomics[];
+};
+
+
+
+
+
+
+void main(){
+
+    uint leafIdx = gl_GlobalInvocationID.x;
+
+    if(leafIdx >= numLeafs){
+        return;
+    }
+
+    // numLeafs - 1 internal nodes
+    if(leafIdx < leafStart){
+        treeAtomics[leafIdx] = 0;
+    }
+
+    uint sortedLeafIdx = edgeIndices[leafIdx];
+
+    treeDabs[leafIdx + leafStart] = edgeDabs[sortedLeafIdx];
+}

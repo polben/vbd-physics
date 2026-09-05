@@ -1,4 +1,5 @@
 #include "toi_calculator.h"
+#include "bvh_builder.h"
 #include "compute_utilities.h"
 #include "contact_utilities.h"
 #include "dispatch_config.h"
@@ -11,24 +12,33 @@ ToiCalculator::ToiCalculator(ComputeDispatcher* dispatcher, BvhBuilder* bvhBuild
 
 
 
-double ToiCalculator::MinEdgeTOI(const std::string& positions, const std::string& dispalcements, const std::string& edges, double dabPadding){
+double ToiCalculator::MinEdgeTOI(const std::string& positions, const std::string& dispalcements, const std::string& edges, double barrierEpsilon){
     int numEdges = dispatcher->GetBufferManager()->NumElements(edges);
 
     ComputeUtilities::ensureBuffer<double>(EDGE_TOI, numEdges, dispatcher->GetBufferManager());
+    
+    bvhBuilder->UpdateEnlargeEdge(
+        positions, 
+        dispalcements, 
+        edges,
+        barrierEpsilon
+    );
     
     DispatchConfig edgeTOIConfig(numEdges);
     edgeTOIConfig.Buffer(positions);
     edgeTOIConfig.Buffer(dispalcements);
     edgeTOIConfig.Buffer(edges);
     edgeTOIConfig.Buffer(EDGE_TOI);
+    edgeTOIConfig.Buffer(bvhBuilder->GetEdgeTreeNodes());
+    edgeTOIConfig.Buffer(bvhBuilder->GetEdgeTreeDABs());
 
     edgeTOIConfig.Uniform("numEdges", (unsigned int)numEdges);
+    edgeTOIConfig.Uniform("maxAccdIters", (unsigned int)maxAccdIterations);
+    edgeTOIConfig.Uniform("barrierEpsilon", (double)barrierEpsilon);
 
     
     dispatcher->Dispatch("toi_edge_edge.comp", edgeTOIConfig);
-    
-    
-
+ 
     std::vector<double> edgeTois;
     dispatcher->GetBufferManager()->getData(EDGE_TOI, edgeTois);
 
@@ -53,7 +63,7 @@ double ToiCalculator::MinEdgeTOI(const std::string& positions, const std::string
     return minEdgeToi;
 }
 
-double ToiCalculator::MinBoundaryTOI(const std::string& positions, const std::string& dispalcements, const daabb& boundary){
+double ToiCalculator::MinBoundaryTOI(const std::string& positions, const std::string& dispalcements, const double3& minBounds, const double3& maxBounds){
     
     
     
@@ -66,12 +76,9 @@ double ToiCalculator::MinBoundaryTOI(const std::string& positions, const std::st
     vertexBoundaryTOIConfig.Buffer(positions);
     vertexBoundaryTOIConfig.Buffer(dispalcements);
     vertexBoundaryTOIConfig.Buffer(VERTEX_TOI);
-
     vertexBoundaryTOIConfig.Uniform("numVertices", (unsigned int)numVertices);
-    vertexBoundaryTOIConfig.Uniform("minBounds", boundary.min);
-    vertexBoundaryTOIConfig.Uniform("maxBounds", boundary.max);
-
-    
+    vertexBoundaryTOIConfig.Uniform("minBounds", (double3)minBounds);
+    vertexBoundaryTOIConfig.Uniform("maxBounds", (double3)maxBounds);
     dispatcher->Dispatch("toi_boundary.comp", vertexBoundaryTOIConfig);
     
     

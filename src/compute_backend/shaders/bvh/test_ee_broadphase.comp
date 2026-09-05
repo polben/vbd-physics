@@ -38,6 +38,7 @@ struct treenode{
 
 uniform uint numEdges;
 uniform double dabPadding;
+uniform uint maxPairs;
 
 layout(std430, binding = 0) readonly buffer  Positions
 {
@@ -59,14 +60,18 @@ layout(std430, binding = 3) readonly buffer  EdgeTreeDABs
     dab treeDabs[];
 };
 
-layout(std430, binding = 4) buffer IntHelper
+layout(std430, binding = 4) buffer PairBuffer
 {
-    int intHelper[];
+    int pairBuffer[];
 };
 
-bool dabIntersects(dab a, dab b)
+layout(std430, binding = 5) buffer Displacements
 {
-    return
+    double3 displacements[];
+};
+
+bool intersect(dab a, dab b){
+    return 
         a.minPos.x <= b.maxPos.x &&
         a.maxPos.x >= b.minPos.x &&
         a.minPos.y <= b.maxPos.y &&
@@ -88,12 +93,23 @@ bool edgesShareVertex(edge a, edge b)
         a.b == b.b;
 }
 
-dab EdgeDab(edge e, double padding){
-    dvec3 posA = d3in(positions[e.a]);
-    dvec3 posB = d3in(positions[e.b]);
+dab EdgeDab(dvec3 ea0, dvec3 ea1, dvec3 dea0, dvec3 dea1, double padding){
+    dvec3 displacementA = dea0;
+    dvec3 displacementB = dea1;
 
-    dvec3 minPos = min(posA, posB);
-    dvec3 maxPos = max(posA, posB);
+    dvec3 posA = ea0;
+    dvec3 posB = ea1;
+
+    dvec3 sweptA = posA + displacementA;
+    dvec3 sweptB = posB + displacementB;
+
+    dvec3 minPos = min(posA, sweptA);
+    minPos = min(minPos, posB);
+    minPos = min(minPos, sweptB);
+
+    dvec3 maxPos = max(posA, sweptA);
+    maxPos = max(maxPos, posB);
+    maxPos = max(maxPos, sweptB);
 
     minPos -= dvec3(padding);
     maxPos += dvec3(padding);
@@ -111,8 +127,6 @@ void main(){
         return;
     }
 
-    intHelper[edgeIndex] = 0;
-
     const int MAX_STACK_SIZE = 64;
     int stack[MAX_STACK_SIZE];
 
@@ -122,7 +136,17 @@ void main(){
     stack[stackSize++] = root;
 
     edge thisEdge = edges[edgeIndex];
-    dab queryDAB = EdgeDab(thisEdge, dabPadding);
+    dvec3 ea0 = d3in(positions[thisEdge.a]);
+    dvec3 ea1 = d3in(positions[thisEdge.b]);
+    dvec3 da0 = d3in(displacements[thisEdge.a]);
+    dvec3 da1 = d3in(displacements[thisEdge.b]);
+    dab queryDAB = EdgeDab(ea0, ea1, da0, da1, dabPadding);
+
+    uint pairCount = 0;
+    uint pairBase = edgeIndex * maxPairs;
+    for(uint i = pairBase; i < pairBase + maxPairs; i++){
+        pairBuffer[i] = -1;
+    }
 
     while(stackSize > 0){
 
@@ -133,7 +157,7 @@ void main(){
         // borad phase
         // bug: this is pruning valid subtrees
         // solved: grow trees was buggy, edge object index was not considered
-        if (!dabIntersects(queryDAB, treeDabs[nodeIdx]))
+        if (!intersect(queryDAB, treeDabs[nodeIdx]))
         {
             continue;
         }
@@ -142,12 +166,39 @@ void main(){
         if(isLeaf(node)){
             uint otherEdgeIndex = uint(node.objectIndex);
             
+            if(otherEdgeIndex == edgeIndex){
+                continue;
+            }
+
+            
+
             edge otherEdge = edges[otherEdgeIndex];
-            dab otherEdgeDab = EdgeDab(otherEdge, dabPadding);
 
-            if(dabIntersects(queryDAB, otherEdgeDab)){
+            if(
+                thisEdge.a == otherEdge.a ||
+                thisEdge.a == otherEdge.b ||
+                thisEdge.b == otherEdge.a ||
+                thisEdge.b == otherEdge.b
+            ){
+                continue;
+            }
 
-                intHelper[edgeIndex]++;
+            /*if(otherEdgeIndex < edgeIndex){
+                continue;
+            }*/
+
+
+            dvec3 eb0 = d3in(positions[otherEdge.a]);
+            dvec3 eb1 = d3in(positions[otherEdge.b]);
+            dvec3 db0 = d3in(displacements[otherEdge.a]);
+            dvec3 db1 = d3in(displacements[otherEdge.b]);
+
+            dab otherEdgeDab = EdgeDab(eb0, eb1, db0, db1, dabPadding);
+
+            if(intersect(queryDAB, otherEdgeDab)){
+
+                pairBuffer[pairBase + pairCount] = int(otherEdgeIndex);
+                pairCount++;
             }
 
 
@@ -164,27 +215,4 @@ void main(){
             }
         }
     }
-
-    /*
-    uint edgeIndex = gl_GlobalInvocationID.x;
-
-    if (edgeIndex >= numEdges)
-        return;
-
-    intHelper[edgeIndex] = 0;
-
-    edge thisEdge = edges[edgeIndex];
-    dab queryDAB = EdgeDab(thisEdge, dabPadding);
-
-    for (uint i = 0; i < numEdges; ++i)
-    {
-        edge otherEdge = edges[i];
-        dab otherDAB = EdgeDab(otherEdge, dabPadding);
-
-        if (dabIntersects(queryDAB, otherDAB))
-        {
-            intHelper[edgeIndex]++;
-        }
-    }*/
-
 }

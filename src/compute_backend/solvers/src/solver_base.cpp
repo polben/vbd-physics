@@ -52,6 +52,20 @@ void SolverBase::AddBody(
     bufferManager->AppendData(TRIANGLES, triangles);
     bufferManager->AppendData(EDGES, edges);
 
+    bool error = false;
+    for(const edge& e : edges){
+        if(e.a < 0 || e.a >= NumVertices() || e.b < 0 || e.b >= NumVertices()){
+            std::cerr << "edge indexing is invalid solver!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!" << std::endl;
+            error = true;
+        }
+    }
+
+    if(error){
+        std::cerr << "edge indexing is invalid solver!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!" << std::endl;
+        return;
+    }else{
+        std::cout << "edges valdiated\n";
+    }
 
     loadedBodies.push_back(bodyId);
     // tetras, edges, triangles are unused for now

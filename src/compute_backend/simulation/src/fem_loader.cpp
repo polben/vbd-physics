@@ -74,6 +74,19 @@ bool FemLoader::TransferToSimulation(const FemData* femData, bodyid* outLoadedBo
 
     GlobalizeEdgeIndices(distances, particleStart);
 
+    bool error = false;
+    for(const distanceconstraint& dc : distances){
+        if(dc.indexA < 0 || dc.indexA >= particleEnd || dc.indexB < 0 || dc.indexB >= particleEnd){
+            std::cerr << "distance constraint indexing is invalid!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!" << std::endl;
+            error = true;
+        }
+    }
+
+    if(error){
+        std::cerr << "distance constraint indexing is invalid!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!" << std::endl;
+        return false;
+    }
+
     bodyid result;
 
     result.particleRange = int2(
@@ -127,6 +140,18 @@ bool FemLoader::TransferToSimulation(const FemData* femData, bodyid* outLoadedBo
         edges.push_back(edge(dc.indexA, dc.indexB));
     }
 
+    error = false;
+    for(const edge& e : edges){
+        if(e.a < 0 || e.a >= particleEnd || e.b < 0 || e.b >= particleEnd){
+            std::cerr << "edge indexing is invalid!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!" << std::endl;
+            error = true;
+        }
+    }
+
+    if(error){
+        std::cerr << "edge indexing is invalid!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!" << std::endl;
+        return false;
+    }
 
     // dummy variables
     std::vector<int> tetrahedrons;

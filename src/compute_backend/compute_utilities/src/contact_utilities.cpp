@@ -75,7 +75,8 @@ void ContactUtility::EdgeBarrierGradient(const SimulationSettings& stepSettings,
     edgeBarrierGradient.Buffer(EDGES);
     edgeBarrierGradient.Buffer(GRADIENT);
     edgeBarrierGradient.Buffer(LOCK_BUFFER);
-
+    edgeBarrierGradient.Buffer(bvhBuilder->GetEdgeTreeNodes());
+    edgeBarrierGradient.Buffer(bvhBuilder->GetEdgeTreeDABs());
 
     edgeBarrierGradient.Uniform("numEdges", (unsigned int)numEdges);
     edgeBarrierGradient.Uniform("barrierEpsilon", (double)barrierEpsilon);

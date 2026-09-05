@@ -42,6 +42,7 @@ void main(){
     if(gl_GlobalInvocationID.x >= leafStart){
         uint leafIndex = gl_GlobalInvocationID.x - leafStart;
 
+        // setting leaf node object index to its sorted edge
         treeNodes[gl_GlobalInvocationID.x] = treenode(
             -1, -1, -1, int(edgeIndices[leafIndex])
         );

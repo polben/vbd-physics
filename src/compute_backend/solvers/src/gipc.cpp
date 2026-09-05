@@ -96,6 +96,17 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
         return;
     }
 
+    std::vector<edge> edges;
+    bufferManager->getData(EDGES, edges);
+
+    int numPositions = bufferManager->NumElements(POSITION);
+    for(const edge& e : edges){
+        if(e.a < 0 || e.a >= numPositions || e.b < 0 || e.b >= numPositions){
+            std::cerr << "Edge indices dont match\n";
+            return;
+        }
+    }
+
 
     timestep++;
 
@@ -129,6 +140,19 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
 
     while(iteration < MaxNewtonIterations){
 
+        /*std::cout << "building bvh" << std::endl;
+        std::cout << "positions: " << bufferManager->NumElements(POSITION) << std::endl;
+        std::cout << "displacements: " << bufferManager->NumElements(DX) << std::endl;
+        std::cout << "edges: " << bufferManager->NumElements(EDGES) << std::endl;
+        */
+
+        bvhBuilder->BuildEdgeBvh(
+            X, 
+            EDGES, 
+            barrierEpsilon
+        );
+
+        
         initialGradient(stepSettings);
         springGradient(stepSettings);
         contactUtility->BoundaryGradient(stepSettings, X, GRADIENT, barrierStiffness, barrierEpsilon);
@@ -148,8 +172,20 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
 
         iteration++;
         
+        
+
+
+        
+
         double minAlpha = 1e-5;
-        double alpha = feasibleStepSize(stepSettings) * 1.0;
+
+        double alpha = 1.0;
+        alpha = std::min(alpha, toiCalculator->MinBoundaryTOI(
+            X, DX, stepSettings.bounds.min, stepSettings.bounds.max));
+        alpha = std::min(alpha, toiCalculator->MinEdgeTOI(
+            X, DX, EDGES, barrierEpsilon));
+        alpha *= 0.99;
+
         double Abest = alpha;
         double Ebest = potentialEvaluator->TotalPotentialEnergy(
             "icpPotentialEnergy",
@@ -169,6 +205,8 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
         
         int lineIterDone = 0;
         while(alpha >= minAlpha){
+            //skip line search
+            //break;
 
             DispatchConfig stepFeasibleConfig(NumVertices());
             stepFeasibleConfig.Buffer(X);
@@ -194,7 +232,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
                 EDGES
             );
 
-            if(lineIterDone == 0 && Etrial > 1.0){
+            /*if(lineIterDone == 0 && Etrial > 1.0){
                 daabb boundary;
                 boundary.min = stepSettings.bounds.min;
                 boundary.max = stepSettings.bounds.max;
@@ -215,7 +253,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
                 std::cout << "MIN_EDGE=" << minEdgeDistance << std::endl;
 
                 std::cout << "Big Energy at first trial position!: " << Etrial << std::endl;
-            }
+            }*/
 
             if(Etrial < Ebest){
                 Abest = alpha;
@@ -229,9 +267,9 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
         }
 
         if(Ebest == Estart){
-            std::cout << "Line search did not decrease energy\n";
+            //std::cout << "Line search did not decrease energy\n";
         }else if(Ebest < Estart && lineIterDone > 0){
-            std::cout << "Line search worked! ITERS="<< lineIterDone << "\n";
+            //std::cout << "Line search worked! ITERS="<< lineIterDone << "\n";
         }else if(Ebest > Estart){
             std::cout << "HUH?="<< lineIterDone << "\n";
             failedToConverge = true;
@@ -328,8 +366,6 @@ double GIPC::feasibleStepSize(SimulationSettings& stepSettings){
     boundary.min = double3(stepSettings.bounds.min);
     boundary.max = double3(stepSettings.bounds.max);
 
-    feasableStep = std::min(feasableStep, toiCalculator->MinBoundaryTOI(X, DX, boundary));
-    feasableStep = std::min(feasableStep, toiCalculator->MinEdgeTOI(X, DX, EDGES, barrierEpsilon));
     
     
     return feasableStep;

@@ -9,10 +9,9 @@ public:
     ToiCalculator(ComputeDispatcher* dispatcher, BvhBuilder* bvhBuilder);
 
     double MinEdgeTOI(const std::string& positions, const std::string& dispalcements, const std::string& edges, double dabPadding);
-    double MinBoundaryTOI(const std::string& positions, const std::string& dispalcements, const daabb& boundary);
+    double MinBoundaryTOI(const std::string& positions, const std::string& dispalcements, const double3& minBounds, const double3& maxBounds);
 
-    unsigned int maxAccdIterations = 1000;
-    double accdAccuracy = 0.0001;
+    unsigned int maxAccdIterations = 0;
 
 private:
 

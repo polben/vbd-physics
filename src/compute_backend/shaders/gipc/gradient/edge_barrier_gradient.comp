@@ -29,7 +29,17 @@ struct edge{
     int b;
 };
 
+struct dab{
+    double3 minPos;
+    double3 maxPos;
+};
 
+struct treenode{
+    int parent;
+    int left;
+    int right;
+    int objectIndex;
+};
 
 uniform uint numEdges;
 uniform double barrierEpsilon;
@@ -57,6 +67,17 @@ layout(std430, binding = 3) coherent buffer GradientLockBuffer
     uint locks[];
 };
 
+layout(std430, binding = 4) readonly buffer EdgeNodes
+{
+    treenode treenodes[];
+};
+
+layout(std430, binding = 5) readonly buffer EdgeDabs
+{
+    dab treedabs[];
+};
+
+
 bool AtomicAddD3Helper(int index, dvec3 addValue)
 {
     uint swapped = atomicCompSwap(locks[index], 0u, 1u);
@@ -76,8 +97,40 @@ void AtomicAddD3(int index,dvec3 value)
     while(!AtomicAddD3Helper(index, value));
 }
 
+dab EdgeDab(dvec3 ea0, dvec3 ea1, dvec3 dea0, dvec3 dea1, double padding){
+    dvec3 displacementA = dea0;
+    dvec3 displacementB = dea1;
+
+    dvec3 posA = ea0;
+    dvec3 posB = ea1;
+
+    dvec3 sweptA = posA + displacementA;
+    dvec3 sweptB = posB + displacementB;
+
+    dvec3 minPos = min(posA, sweptA);
+    minPos = min(minPos, posB);
+    minPos = min(minPos, sweptB);
+
+    dvec3 maxPos = max(posA, sweptA);
+    maxPos = max(maxPos, posB);
+    maxPos = max(maxPos, sweptB);
+
+    minPos -= dvec3(padding);
+    maxPos += dvec3(padding);
+
+    return dab(d3out(minPos), d3out(maxPos));
+}
 
 
+bool intersect(dab a, dab b){
+    return 
+        a.minPos.x <= b.maxPos.x &&
+        a.maxPos.x >= b.minPos.x &&
+        a.minPos.y <= b.maxPos.y &&
+        a.maxPos.y >= b.minPos.y &&
+        a.minPos.z <= b.maxPos.z &&
+        a.maxPos.z >= b.minPos.z;
+}
 
 ////////////////////////////////////////////////// HELPERS //////////////////////////////////////////////////
 
@@ -609,6 +662,33 @@ double barrier_derivative_squared(
         + 1.0);
 }
 
+void calculate_edge_edge_barrier(
+        dvec3 a0,      dvec3 a1,      dvec3 b0,      dvec3 b1,
+    out dvec3 ga0, out dvec3 ga1, out dvec3 gb0, out dvec3 gb1
+){
+    double dhatSq = barrierEpsilon * barrierEpsilon;
+
+    double dSq = edge_edge_distance(a0, a1, b0, b1);
+
+    if(dSq <= 0.0 || dSq >= dhatSq){
+        ga0 = dvec3(0);
+        ga1 = dvec3(0);
+        gb0 = dvec3(0);
+        gb1 = dvec3(0);
+        return;
+    }
+
+    dvec12 grad = edge_edge_distance_gradient(a0, a1, b0, b1);
+
+    double barrier = barrier_derivative_squared(dSq, dhatSq);
+
+
+    ga0 = grad.v0 * barrier * barrierStiffness * deltatime * deltatime;
+    ga1 = grad.v1 * barrier * barrierStiffness * deltatime * deltatime;
+    gb0 = grad.v2 * barrier * barrierStiffness * deltatime * deltatime;
+    gb1 = grad.v3 * barrier * barrierStiffness * deltatime * deltatime;
+
+}
 
 void main()
 {
@@ -618,6 +698,91 @@ void main()
         return;
     }
 
+#define USE_BVH
+
+#ifdef USE_BVH
+
+    edge thisEdge = edges[edgeIndex];
+    dvec3 a0 = d3in(positions[thisEdge.a]);
+    dvec3 a1 = d3in(positions[thisEdge.b]);
+
+
+    dab queryDab = EdgeDab(a0, a1, dvec3(0), dvec3(0), barrierEpsilon);
+
+    int[64] stack;
+
+    int stackSize = 0;
+    stack[stackSize] = 0;
+    stackSize++;
+
+    while(stackSize > 0){
+        int nodeIdx = stack[stackSize - 1];
+        stackSize--;
+
+        dab nodeDab = treedabs[nodeIdx];
+
+        if(!intersect(queryDab, nodeDab)){
+            continue;
+        }
+
+        treenode node = treenodes[nodeIdx];
+
+        // leaf
+        if(node.left == -1 && node.right == -1){
+            int otherEdgeIdx = node.objectIndex; // ideall would be just the node idx
+
+            // do proximity stuff
+                if (otherEdgeIdx == edgeIndex)
+                {
+                    continue;
+                }
+
+                // symmetrically acuumulate gradients, for a single edge-edge collision, update all 4 vertices
+                if(otherEdgeIdx < edgeIndex){
+                    continue;
+                }
+                
+                edge otherEdge = edges[otherEdgeIdx];
+
+                // Adjacent edges do not participate in this barrier.
+                if (
+                    otherEdge.a == thisEdge.a ||
+                    otherEdge.a == thisEdge.b ||
+                    otherEdge.b == thisEdge.a ||
+                    otherEdge.b == thisEdge.b
+                )
+                {
+                    continue;
+                }
+
+                dvec3 b0 = d3in(positions[otherEdge.a]);
+                dvec3 b1 = d3in(positions[otherEdge.b]);
+
+                dvec3 ga0, ga1, gb0, gb1;
+
+                calculate_edge_edge_barrier(
+                    a0, a1, b0, b1,
+                    ga0, ga1, gb0, gb1
+                );
+
+                AtomicAddD3(thisEdge.a, ga0);
+                AtomicAddD3(thisEdge.b, ga1);
+                AtomicAddD3(otherEdge.a, gb0);
+                AtomicAddD3(otherEdge.b, gb1);
+        }else{
+            if(node.right >= 0){
+                stack[stackSize] = node.right;
+                stackSize++;
+            }
+
+            if(node.left >= 0){
+                stack[stackSize] = node.left;
+                stackSize++;
+            }
+        }
+
+    }
+#else
     edge thisEdge = edges[edgeIndex];
 
     dvec3 a0 = d3in(positions[thisEdge.a]);
@@ -651,26 +816,14 @@ void main()
 
         dvec3 b0 = d3in(positions[otherEdge.a]);
         dvec3 b1 = d3in(positions[otherEdge.b]);
-        double dhatSq = barrierEpsilon * barrierEpsilon;
-
-        double dSq = edge_edge_distance(a0, a1, b0, b1);
-
-        if(dSq <= 0.0 || dSq >= dhatSq){
-            continue;
-        }
-
-        dvec12 grad = edge_edge_distance_gradient(a0, a1, b0, b1);
-
-        double barrier = barrier_derivative_squared(dSq, dhatSq);
 
         dvec3 ga0, ga1, gb0, gb1;
 
-        ga0 = grad.v0 * barrier * barrierStiffness * deltatime * deltatime;
-        ga1 = grad.v1 * barrier * barrierStiffness * deltatime * deltatime;
-        gb0 = grad.v2 * barrier * barrierStiffness * deltatime * deltatime;
-        gb1 = grad.v3 * barrier * barrierStiffness * deltatime * deltatime;
+        calculate_edge_edge_barrier(
+            a0, a1, b0, b1,
+            ga0, ga1, gb0, gb1
+        );
 
-        
         AtomicAddD3(thisEdge.a, ga0);
         AtomicAddD3(thisEdge.b, ga1);
         AtomicAddD3(otherEdge.a, gb0);
@@ -678,6 +831,6 @@ void main()
 
 
     }
-
+#endif
 
 }

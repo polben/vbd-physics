@@ -4,6 +4,7 @@
 #include "compute_dispatcher.h"
 #include "graphics_data.h"
 #include "scalars_math.h"
+#include <vector>
 
 struct daabb{
     public:
@@ -22,10 +23,19 @@ class BvhBuilder{
 public:
     BvhBuilder(ComputeDispatcher* dispatcher);
 
-    [[nodiscard]]
-    bool BuildEdgeBvh(const std::string& positions, const std::string& edges, double dabPadding, GraphicsData* debugData = nullptr, double* elapsed = nullptr);
-    void UpdateEnlargeEdge(const std::string& positions, const std::string& displacements, const std::string& edges, double dabPadding, GraphicsData* debugData = nullptr);
-    void TestEdgeBvh(int numEdges, const std::string& positions, const std::string& edges, double dabPadding, GraphicsData* debugData);
+    void BuildEdgeBvh(const std::string& positions, const std::string& edges, double barrierEpsilon, GraphicsData* debugData = nullptr, double* elapsed = nullptr);
+    void UpdateEnlargeEdge(const std::string& positions, const std::string& displacements, const std::string& edges, double barrierEpsilon, GraphicsData* debugData = nullptr);
+    static void TestEdgeBvh(
+        ComputeDispatcher* dispatcher,
+        int numEdges,
+        const std::string& EDGE_TREE_NODES,
+        const std::string& EDGE_TREE_DABS,
+        const std::string& EDGE_AABB,
+        const std::string& EDGES,
+        const std::string& POSITIONS,
+        double dabPadding,
+        BvhBuilder* bvhBuilder
+    );
 
     [[nodiscard]]
     const std::string& GetEdgeTreeDABs(){

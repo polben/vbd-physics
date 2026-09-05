@@ -30,8 +30,7 @@ struct edge{
 };
 
 uniform uint numEdges;
-uniform double dabPadding;
-uniform uint leafStart;
+uniform double barrierEpsilon;
 
 layout(std430, binding = 0) readonly buffer Positions
 {
@@ -60,8 +59,19 @@ layout(std430, binding = 4) buffer TreeAtomics
     uint treeAtomics[];
 };
 
+layout(std430, binding = 5) buffer TreeDabs
+{
+    dab treeDabs[];
+};
 
-dab EdgeDabWithDisplacement(dvec3 ea0, dvec3 ea1, dvec3 dea0, dvec3 dea1){
+
+layout(std430, binding = 6) buffer SortedEdgeIndices
+{
+    uint sortedEdgeIndices[];
+};
+
+
+dab EdgeDab(dvec3 ea0, dvec3 ea1, dvec3 dea0, dvec3 dea1, double padding){
     dvec3 displacementA = dea0;
     dvec3 displacementB = dea1;
 
@@ -79,8 +89,8 @@ dab EdgeDabWithDisplacement(dvec3 ea0, dvec3 ea1, dvec3 dea0, dvec3 dea1){
     maxPos = max(maxPos, posB);
     maxPos = max(maxPos, sweptB);
 
-    minPos -= dvec3(dabPadding);
-    maxPos += dvec3(dabPadding);
+    minPos -= dvec3(padding);
+    maxPos += dvec3(padding);
 
     return dab(d3out(minPos), d3out(maxPos));
 }
@@ -88,12 +98,7 @@ dab EdgeDabWithDisplacement(dvec3 ea0, dvec3 ea1, dvec3 dea0, dvec3 dea1){
 
 void main(){
 
-    uint edgeIndex = uint(gl_GlobalInvocationID.x);
-    uint internalNodeIdx = edgeIndex;
-
-    if(internalNodeIdx < leafStart){
-        treeAtomics[internalNodeIdx] = 0u;
-    }
+    uint edgeIndex = gl_GlobalInvocationID.x;
 
     if(edgeIndex >= numEdges){
         return;
@@ -104,14 +109,10 @@ void main(){
     dvec3 ea0 = d3in(positions[e.a]);
     dvec3 ea1 = d3in(positions[e.b]);
 
-    dvec3 dea0 = d3in(displacements[e.a]);
-    dvec3 dea1 = d3in(displacements[e.b]);
+    dvec3 da0 = d3in(displacements[e.a]);
+    dvec3 da1 = d3in(displacements[e.b]);
 
     
 
-
-    edgeDabs[edgeIndex] = EdgeDabWithDisplacement(ea0, ea1, dea0, dea1);
-
-    
-
+    edgeDabs[edgeIndex] = EdgeDab(ea0, ea1, da0, da1, barrierEpsilon);
 }
