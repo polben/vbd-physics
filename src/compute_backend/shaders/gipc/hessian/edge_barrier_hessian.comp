@@ -30,6 +30,18 @@ struct edge{
     int b;
 };
 
+struct dab{
+    double3 minPos;
+    double3 maxPos;
+};
+
+struct treenode{
+    int parent;
+    int left;
+    int right;
+    int objectIndex;
+};
+
 uniform uint numEdges;
 uniform double barrierEpsilon;
 uniform double barrierStiffness;
@@ -65,6 +77,16 @@ layout(std430, binding = 4) coherent buffer Locks
     uint locks[];
 };
 
+layout(std430, binding = 5) coherent buffer EdgeTreeNodes
+{
+    treenode treeNodes[];
+};
+
+layout(std430, binding = 6) coherent buffer EdgeTreeDabs
+{
+    dab treeDabs[];
+};
+
 bool AtomicAddD3Helper(int index, dvec3 addValue)
 {
     uint swapped = atomicCompSwap(locks[index], 0u, 1u);
@@ -82,6 +104,41 @@ bool AtomicAddD3Helper(int index, dvec3 addValue)
 void AtomicAddD3(int index,dvec3 value)
 {
     while(!AtomicAddD3Helper(index, value));
+}
+
+dab EdgeDab(dvec3 ea0, dvec3 ea1, dvec3 dea0, dvec3 dea1, double padding){
+    dvec3 displacementA = dea0;
+    dvec3 displacementB = dea1;
+
+    dvec3 posA = ea0;
+    dvec3 posB = ea1;
+
+    dvec3 sweptA = posA + displacementA;
+    dvec3 sweptB = posB + displacementB;
+
+    dvec3 minPos = min(posA, sweptA);
+    minPos = min(minPos, posB);
+    minPos = min(minPos, sweptB);
+
+    dvec3 maxPos = max(posA, sweptA);
+    maxPos = max(maxPos, posB);
+    maxPos = max(maxPos, sweptB);
+
+    minPos -= dvec3(padding);
+    maxPos += dvec3(padding);
+
+    return dab(d3out(minPos), d3out(maxPos));
+}
+
+
+bool intersect(dab a, dab b){
+    return 
+        a.minPos.x <= b.maxPos.x &&
+        a.maxPos.x >= b.minPos.x &&
+        a.minPos.y <= b.maxPos.y &&
+        a.maxPos.y >= b.minPos.y &&
+        a.minPos.z <= b.maxPos.z &&
+        a.maxPos.z >= b.minPos.z;
 }
 
 ////////////////////////////////////////////////// HELPERS //////////////////////////////////////////////////
@@ -1878,19 +1935,230 @@ double barrier_second_derivative_squared(
         - 3.0;
 }
 
+
+void HVPHessian(edge thisEdge, edge otherEdge, dvec3 ea0, dvec3 ea1, dvec3 eb0, dvec3 eb1){
+    double d2 = edge_edge_distance(ea0, ea1, eb0, eb1);
+
+    double dhat2 = barrierEpsilon * barrierEpsilon;
+    if (d2 <= 0.0 || d2 >= dhat2){
+        return;
+    }
+
+
+    double bp = barrier_derivative_squared(d2, dhat2);
+    double bpp = barrier_second_derivative_squared(d2, dhat2);
+
+
+    // ------------------------------------------------------------
+    // Distance gradient / Hessian
+    // ------------------------------------------------------------
+
+    dvec12 grad = edge_edge_distance_gradient(
+        ea0, ea1,
+        eb0, eb1
+    );
+
+    dmat12x12 hess = edge_edge_distance_hessian(
+        ea0, ea1,
+        eb0, eb1
+    );
+
+
+    // ------------------------------------------------------------
+    // CG direction
+    // ------------------------------------------------------------
+
+    dvec3 p0 = d3in(p[thisEdge.a]);
+    dvec3 p1 = d3in(p[thisEdge.b]);
+    dvec3 p2 = d3in(p[otherEdge.a]);
+    dvec3 p3 = d3in(p[otherEdge.b]);
+
+
+    // ------------------------------------------------------------
+    // H_d2 * p
+    // ------------------------------------------------------------
+
+    dvec3 hdp0 =
+        hess.m00 * p0
+        + hess.m01 * p1
+        + hess.m02 * p2
+        + hess.m03 * p3;
+
+    dvec3 hdp1 =
+        hess.m10 * p0
+        + hess.m11 * p1
+        + hess.m12 * p2
+        + hess.m13 * p3;
+
+    dvec3 hdp2 =
+        hess.m20 * p0
+        + hess.m21 * p1
+        + hess.m22 * p2
+        + hess.m23 * p3;
+
+    dvec3 hdp3 =
+        hess.m30 * p0
+        + hess.m31 * p1
+        + hess.m32 * p2
+        + hess.m33 * p3;
+
+
+    // ------------------------------------------------------------
+    // grad^T * p
+    // ------------------------------------------------------------
+
+    double gradDotP =
+          dot(grad.v0, p0)
+        + dot(grad.v1, p1)
+        + dot(grad.v2, p2)
+        + dot(grad.v3, p3);
+
+
+    // ------------------------------------------------------------
+    // Barrier Hessian-vector product
+    //
+    // H_B p =
+    //
+    //     B'  * (H_d2 * p)
+    //
+    //   + B'' * (grad^T p) * grad
+    // ------------------------------------------------------------
+
+    dvec3 ap0 = bp * hdp0 + bpp * gradDotP * grad.v0;
+    dvec3 ap1 = bp * hdp1 + bpp * gradDotP * grad.v1;
+    dvec3 ap2 = bp * hdp2 + bpp * gradDotP * grad.v2;
+    dvec3 ap3 = bp * hdp3 + bpp * gradDotP * grad.v3;
+
+
+    // ------------------------------------------------------------
+    // Newton objective scaling
+    // ------------------------------------------------------------
+
+    double scale =
+        barrierStiffness
+        * deltatime
+        * deltatime;
+
+    ap0 *= scale;
+    ap1 *= scale;
+    ap2 *= scale;
+    ap3 *= scale;
+
+
+    // ------------------------------------------------------------
+    // Accumulate into global AP
+    // ------------------------------------------------------------
+
+    AtomicAddD3(
+        thisEdge.a,
+        ap0
+    );
+
+    AtomicAddD3(
+        thisEdge.b,
+        ap1
+    );
+
+    AtomicAddD3(
+        otherEdge.a,
+        ap2
+    );
+
+    AtomicAddD3(
+        otherEdge.b,
+        ap3
+    );
+}
+
 void main()
 {
-    uint thisEdgeIndex = gl_GlobalInvocationID.x;
+    uint edgeIndex = gl_GlobalInvocationID.x;
 
-    if (thisEdgeIndex >= numEdges)
+    if (edgeIndex >= numEdges)
     {
         return;
     }
 
-    edge thisEdge = edges[thisEdgeIndex];
+    edge thisEdge = edges[edgeIndex];
 
-    dvec3 a0 = d3in(positions[thisEdge.a]);
-    dvec3 a1 = d3in(positions[thisEdge.b]);
+    dvec3 ea0 = d3in(positions[thisEdge.a]);
+    dvec3 ea1 = d3in(positions[thisEdge.b]);
+
+#define USE_BVH
+
+#ifdef USE_BVH
+    dab queryDab = EdgeDab(ea0, ea1, dvec3(0), dvec3(0), barrierEpsilon);
+
+    int[64] stack;
+
+    int stackSize = 0;
+    stack[stackSize] = 0;
+    stackSize++;
+
+
+    while(stackSize > 0){
+        int nodeIdx = stack[stackSize - 1];
+        stackSize--;
+
+        dab nodeDab = treeDabs[nodeIdx];
+
+        if(!intersect(queryDab, nodeDab)){
+            continue;
+        }
+
+        treenode node = treeNodes[nodeIdx];
+
+        // leaf
+        if(node.left == -1 && node.right == -1){
+            int otherEdgeIdx = node.objectIndex; // ideall would be just the node idx
+
+            // do proximity stuff
+            if (otherEdgeIdx == edgeIndex)
+            {
+                continue;
+            }
+
+            // symmetrically acuumulate hessians, for a single edge-edge collision, update all 4 vertices
+            if(otherEdgeIdx < edgeIndex){
+                continue;
+            }
+            
+            edge otherEdge = edges[otherEdgeIdx];
+
+            // Adjacent edges do not participate in this barrier.
+            if (
+                otherEdge.a == thisEdge.a ||
+                otherEdge.a == thisEdge.b ||
+                otherEdge.b == thisEdge.a ||
+                otherEdge.b == thisEdge.b
+            )
+            {
+                continue;
+            }
+
+            dvec3 eb0 = d3in(positions[otherEdge.a]);
+            dvec3 eb1 = d3in(positions[otherEdge.b]);
+            
+            HVPHessian(thisEdge, otherEdge, ea0, ea1, eb0, eb1);
+
+
+        }else{
+            if(node.right >= 0){
+                stack[stackSize] = node.right;
+                stackSize++;
+            }
+
+            if(node.left >= 0){
+                stack[stackSize] = node.left;
+                stackSize++;
+            }
+        }
+    }
+
+
+#else
+
+    
 
     for (uint otherEdgeIdx = 0;
          otherEdgeIdx < numEdges;
@@ -1920,178 +2188,13 @@ void main()
             continue;
         }
 
-        dvec3 b0 = d3in(positions[otherEdge.a]);
-        dvec3 b1 = d3in(positions[otherEdge.b]);
+        dvec3 eb0 = d3in(positions[otherEdge.a]);
+        dvec3 eb1 = d3in(positions[otherEdge.b]);
 
-
-        // ------------------------------------------------------------
-        // Squared distance
-        // ------------------------------------------------------------
-
-        double d2 =
-            edge_edge_distance(
-                a0, a1,
-                b0, b1
-            );
-
-        double dhat2 =
-            barrierEpsilon * barrierEpsilon;
-
-        // Outside the barrier region.
-        if (d2 <= 0.0 || d2 >= dhat2){
-            continue;
-        }
-
-
-        // ------------------------------------------------------------
-        // Barrier derivatives
-        // ------------------------------------------------------------
-
-        double bp =
-            barrier_derivative_squared(
-                d2,
-                dhat2
-            );
-
-        double bpp =
-            barrier_second_derivative_squared(
-                d2,
-                dhat2
-            );
-
-
-        // ------------------------------------------------------------
-        // Distance gradient / Hessian
-        // ------------------------------------------------------------
-
-        dvec12 grad =
-            edge_edge_distance_gradient(
-                a0, a1,
-                b0, b1
-            );
-
-        dmat12x12 hess =
-            edge_edge_distance_hessian(
-                a0, a1,
-                b0, b1
-            );
-
-
-        // ------------------------------------------------------------
-        // CG direction
-        // ------------------------------------------------------------
-
-        dvec3 p0 = d3in(p[thisEdge.a]);
-        dvec3 p1 = d3in(p[thisEdge.b]);
-        dvec3 p2 = d3in(p[otherEdge.a]);
-        dvec3 p3 = d3in(p[otherEdge.b]);
-
-
-        // ------------------------------------------------------------
-        // H_d2 * p
-        // ------------------------------------------------------------
-
-        dvec3 hdp0 =
-            hess.m00 * p0
-          + hess.m01 * p1
-          + hess.m02 * p2
-          + hess.m03 * p3;
-
-        dvec3 hdp1 =
-            hess.m10 * p0
-          + hess.m11 * p1
-          + hess.m12 * p2
-          + hess.m13 * p3;
-
-        dvec3 hdp2 =
-            hess.m20 * p0
-          + hess.m21 * p1
-          + hess.m22 * p2
-          + hess.m23 * p3;
-
-        dvec3 hdp3 =
-            hess.m30 * p0
-          + hess.m31 * p1
-          + hess.m32 * p2
-          + hess.m33 * p3;
-
-
-        // ------------------------------------------------------------
-        // grad^T * p
-        // ------------------------------------------------------------
-
-        double gradDotP =
-              dot(grad.v0, p0)
-            + dot(grad.v1, p1)
-            + dot(grad.v2, p2)
-            + dot(grad.v3, p3);
-
-
-        // ------------------------------------------------------------
-        // Barrier Hessian-vector product
-        //
-        // H_B p =
-        //
-        //     B'  * (H_d2 * p)
-        //
-        //   + B'' * (grad^T p) * grad
-        // ------------------------------------------------------------
-
-        dvec3 ap0 =
-            bp * hdp0
-            + bpp * gradDotP * grad.v0;
-
-        dvec3 ap1 =
-            bp * hdp1
-            + bpp * gradDotP * grad.v1;
-
-        dvec3 ap2 =
-            bp * hdp2
-            + bpp * gradDotP * grad.v2;
-
-        dvec3 ap3 =
-            bp * hdp3
-            + bpp * gradDotP * grad.v3;
-
-
-        // ------------------------------------------------------------
-        // Newton objective scaling
-        // ------------------------------------------------------------
-
-        double scale =
-            barrierStiffness
-            * deltatime
-            * deltatime;
-
-        ap0 *= scale;
-        ap1 *= scale;
-        ap2 *= scale;
-        ap3 *= scale;
-
-
-        // ------------------------------------------------------------
-        // Accumulate into global AP
-        // ------------------------------------------------------------
-
-        AtomicAddD3(
-            thisEdge.a,
-            ap0
-        );
-
-        AtomicAddD3(
-            thisEdge.b,
-            ap1
-        );
-
-        AtomicAddD3(
-            otherEdge.a,
-            ap2
-        );
-
-        AtomicAddD3(
-            otherEdge.b,
-            ap3
-        );
+        HVPHessian(thisEdge, otherEdge, ea0, ea1, eb0, eb1);
+        
 
     }
+#endif
+
 }

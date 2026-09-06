@@ -29,7 +29,17 @@ struct edge{
     int b;
 };
 
+struct dab{
+    double3 minPos;
+    double3 maxPos;
+};
 
+struct treenode{
+    int parent;
+    int left;
+    int right;
+    int objectIndex;
+};
 
 uniform uint numEdges;
 uniform double barrierEpsilon;
@@ -57,6 +67,16 @@ layout(std430, binding = 3) coherent buffer GradientLockBuffer
     uint locks[];
 };
 
+layout(std430, binding = 4) coherent buffer EdgeTreeNodes
+{
+    treenode treeNodes[];
+};
+
+layout(std430, binding = 5) coherent buffer EdgeTreeDabs
+{
+    dab treeDabs[];
+};
+
 bool AtomicAddDHelper(int index, double addValue)
 {
     uint swapped = atomicCompSwap(locks[index], 0u, 1u);
@@ -75,7 +95,40 @@ void AtomicAddD(int index, double value)
     while(!AtomicAddDHelper(index, value));
 }
 
+dab EdgeDab(dvec3 ea0, dvec3 ea1, dvec3 dea0, dvec3 dea1, double padding){
+    dvec3 displacementA = dea0;
+    dvec3 displacementB = dea1;
 
+    dvec3 posA = ea0;
+    dvec3 posB = ea1;
+
+    dvec3 sweptA = posA + displacementA;
+    dvec3 sweptB = posB + displacementB;
+
+    dvec3 minPos = min(posA, sweptA);
+    minPos = min(minPos, posB);
+    minPos = min(minPos, sweptB);
+
+    dvec3 maxPos = max(posA, sweptA);
+    maxPos = max(maxPos, posB);
+    maxPos = max(maxPos, sweptB);
+
+    minPos -= dvec3(padding);
+    maxPos += dvec3(padding);
+
+    return dab(d3out(minPos), d3out(maxPos));
+}
+
+
+bool intersect(dab a, dab b){
+    return 
+        a.minPos.x <= b.maxPos.x &&
+        a.maxPos.x >= b.minPos.x &&
+        a.minPos.y <= b.maxPos.y &&
+        a.maxPos.y >= b.minPos.y &&
+        a.minPos.z <= b.maxPos.z &&
+        a.maxPos.z >= b.minPos.z;
+}
 
 
 ////////////////////////////////////////////////// HELPERS //////////////////////////////////////////////////
@@ -339,7 +392,15 @@ double barrier_energy(double d, double dhat)
 }
 
 
+void CalculateEdgeBarrierEnergy(edge thisEdge, edge otherEdge, dvec3 ea0, dvec3 ea1, dvec3 eb0, dvec3 eb1){
+    double d = sqrt(edge_edge_distance(ea0, ea1, eb0, eb1));
+    double barrierEnergy = barrier_energy(d, barrierEpsilon) * barrierStiffness * deltatime * deltatime;
 
+    AtomicAddD(thisEdge.a, barrierEnergy * 0.25);
+    AtomicAddD(thisEdge.b, barrierEnergy * 0.25);
+    AtomicAddD(otherEdge.a, barrierEnergy * 0.25);
+    AtomicAddD(otherEdge.b, barrierEnergy * 0.25);
+}
 
 void main()
 {
@@ -351,11 +412,74 @@ void main()
 
     edge thisEdge = edges[edgeIndex];
 
-    dvec3 a0 = d3in(positions[thisEdge.a]);
-    dvec3 a1 = d3in(positions[thisEdge.b]);
+    dvec3 ea0 = d3in(positions[thisEdge.a]);
+    dvec3 ea1 = d3in(positions[thisEdge.b]);
 
-    
+#define BVH
+#ifdef BVH
+    dab queryDab = EdgeDab(ea0, ea1, dvec3(0), dvec3(0), barrierEpsilon);
 
+    int[64] stack;
+
+    int stackSize = 0;
+    stack[stackSize] = 0;
+    stackSize++;
+
+    while(stackSize > 0){
+        int nodeIdx = stack[stackSize - 1];
+        stackSize--;
+
+        dab nodeDab = treeDabs[nodeIdx];
+
+        if(!intersect(queryDab, nodeDab)){
+            continue;
+        }
+
+        treenode node = treeNodes[nodeIdx];
+
+        // leaf
+        if(node.left == -1 && node.right == -1){
+            int otherEdgeIdx = node.objectIndex; // ideall would be just the node idx
+
+            // do proximity stuff
+            if (otherEdgeIdx == edgeIndex)
+            {
+                continue;
+            }
+
+            edge otherEdge = edges[otherEdgeIdx];
+
+            // Adjacent edges do not participate in this barrier.
+            if (
+                otherEdge.a == thisEdge.a ||
+                otherEdge.a == thisEdge.b ||
+                otherEdge.b == thisEdge.a ||
+                otherEdge.b == thisEdge.b
+            )
+            {
+                continue;
+            }
+
+            dvec3 eb0 = d3in(positions[otherEdge.a]);
+            dvec3 eb1 = d3in(positions[otherEdge.b]);
+            
+            CalculateEdgeBarrierEnergy(thisEdge, otherEdge, ea0, ea1, eb0, eb1);
+
+
+
+        }else{
+            if(node.right >= 0){
+                stack[stackSize] = node.right;
+                stackSize++;
+            }
+
+            if(node.left >= 0){
+                stack[stackSize] = node.left;
+                stackSize++;
+            }
+        }
+    }
+#else
     for(int otherEdgeIdx = 0; otherEdgeIdx < numEdges; otherEdgeIdx++){
         if (otherEdgeIdx == edgeIndex)
         {
@@ -380,24 +504,12 @@ void main()
             continue;
         }
 
-        dvec3 b0 = d3in(positions[otherEdge.a]);
-        dvec3 b1 = d3in(positions[otherEdge.b]);
+        dvec3 eb0 = d3in(positions[otherEdge.a]);
+        dvec3 eb1 = d3in(positions[otherEdge.b]);
 
-        double d = sqrt(edge_edge_distance(a0, a1, b0, b1));
-
-        /*if(d <= 0.0 || d >= barrierEpsilon){
-            continue;
-        }*/
-
+        CalculateEdgeBarrierEnergy(thisEdge, otherEdge, ea0, ea1, eb0, eb1);
         
-        double barrierEnergy = barrier_energy(d, barrierEpsilon) * barrierStiffness * deltatime * deltatime;
-
-        AtomicAddD(thisEdge.a, barrierEnergy * 0.25);
-        AtomicAddD(thisEdge.b, barrierEnergy * 0.25);
-        AtomicAddD(otherEdge.a, barrierEnergy * 0.25);
-        AtomicAddD(otherEdge.b, barrierEnergy * 0.25);
 
     }
-
-
+#endif
 }

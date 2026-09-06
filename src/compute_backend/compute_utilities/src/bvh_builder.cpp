@@ -114,30 +114,8 @@ void BvhBuilder::BuildEdgeBvh(const std::string& positions, const std::string& e
     dispatcher->Dispatch("morton_codes.comp", mortonConfig);
 
 
-    //ComputeUtilities::Radix(EDGE_MORTON_CODES, EDGE_INDEXES, dispatcher, numEdges);
-    std::vector<unsigned int> mortonCodes;
-    bufferManager->getData(EDGE_MORTON_CODES, mortonCodes);
-    std::vector<unsigned int> edgeIndices;
-    bufferManager->getData(EDGE_INDEXES, edgeIndices);
-    std::vector<std::pair<unsigned int, unsigned int>> mortonPairs;
-    mortonPairs.reserve(mortonCodes.size());
-    for (size_t i = 0; i < mortonCodes.size(); ++i) {
-        mortonPairs.emplace_back(mortonCodes[i], edgeIndices[i]);
-    }
-    std::stable_sort(
-        mortonPairs.begin(),
-        mortonPairs.end(),
-        [](const auto& a, const auto& b) {
-            return a.first < b.first;
-        }
-    );
-    for (size_t i = 0; i < mortonPairs.size(); ++i) {
-        mortonCodes[i] = mortonPairs[i].first;
-        edgeIndices[i] = mortonPairs[i].second;
-    }
-    bufferManager->setData(EDGE_MORTON_CODES, mortonCodes);
-    bufferManager->setData(EDGE_INDEXES, edgeIndices);
-
+    ComputeUtilities::Radix(EDGE_MORTON_CODES, EDGE_INDEXES, dispatcher, numEdges);
+    
     // init tree
     
     DispatchConfig initTreeConfig(totalNodes);

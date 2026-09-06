@@ -430,13 +430,14 @@ void main(){
     while(stackSize > 0){
         int nodeIdx = stack[--stackSize];
 
-        // nodeIdx will also run trough leafs. hwoever the if we index into the edge array ("only leafs"), take the object idx
-        treenode node = treeNodes[nodeIdx];
 
     
         if(!intersect(queryDab, treeDabs[nodeIdx])){
             continue;
         }
+
+        // nodeIdx will also run trough leafs. hwoever the if we index into the edge array ("only leafs"), take the object idx
+        treenode node = treeNodes[nodeIdx];
 
 
         // leaf

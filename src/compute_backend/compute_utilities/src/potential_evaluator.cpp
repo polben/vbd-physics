@@ -354,6 +354,9 @@ void PotentialEvaluator::EdgeBarrierEnergy(
     barrierEnergyConfig.Buffer(EDGES);
     barrierEnergyConfig.Buffer(PE);
     barrierEnergyConfig.Buffer(ENERGY_LOCKS);
+    barrierEnergyConfig.Buffer(bvh->GetEdgeTreeNodes());
+    barrierEnergyConfig.Buffer(bvh->GetEdgeTreeDABs());
+    
 
     barrierEnergyConfig.Uniform("numEdges", (unsigned int)numEdges);
     barrierEnergyConfig.Uniform("deltatime", (double)stepSettings.deltaTime);

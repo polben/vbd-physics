@@ -10,7 +10,6 @@
 #include "scalars_math.h"
 #include "simulation_settings.h"
 #include "solver_base.h"
-#include <X11/Xutil.h>
 #include <iostream>
 #include <memory>
 #include <random>
@@ -140,12 +139,6 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
 
     while(iteration < MaxNewtonIterations){
 
-        /*std::cout << "building bvh" << std::endl;
-        std::cout << "positions: " << bufferManager->NumElements(POSITION) << std::endl;
-        std::cout << "displacements: " << bufferManager->NumElements(DX) << std::endl;
-        std::cout << "edges: " << bufferManager->NumElements(EDGES) << std::endl;
-        */
-
         bvhBuilder->BuildEdgeBvh(
             X, 
             EDGES, 
@@ -172,11 +165,6 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
 
         iteration++;
         
-        
-
-
-        
-
         double minAlpha = 1e-5;
 
         double alpha = 1.0;
@@ -602,6 +590,7 @@ void GIPC::matchNewestSizes(){
         bufferManager->AppendData(P, std::vector<double3>(numPositions - numGradients));
         bufferManager->AppendData(AP, std::vector<double3>(numPositions - numGradients));
         bufferManager->AppendData(DX, std::vector<double3>(numPositions - numGradients));
+        bufferManager->AppendData(H, std::vector<dmat3>(numPositions - numGradients));
 
         bufferManager->AppendData(MASS, std::vector<double>(numPositions - numGradients));
         

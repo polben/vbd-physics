@@ -10,6 +10,15 @@
 #include <memory>
 #include <string>
 
+
+struct dmat3{
+    /*
+    OpenGL's matrix convention is column-major, and its conventional transformations use column vectors.
+    */
+    double m00, m10, m20, m30, m01, m11, m21, m31, m02, m12, m22, m32, m03, m13, m23, m33;
+};
+
+
 class GIPC : public SolverBase{
 
 public:
@@ -20,8 +29,8 @@ private:
     double3 gravity = double3(float3(0, -9.81, 0));
     //double3 gravity = double3(float3(0, 0, 0));
 
-    double barrierEpsilon = 0.001;
-    double barrierStiffness = 100000000000.0;
+    double barrierEpsilon = 0.1;
+    double barrierStiffness = 1000000000.0;
     double springStiffness = 10000.0;
 
 private:
@@ -35,6 +44,7 @@ private:
     std::string R = "residuals";
     std::string P = "directions";
     std::string DX = "deltaX";
+    std::string H = "vertexHessians";
     std::string AP = "directionHessians";
 
     std::string MIN_FEASABLE_STEP_SIZE = "vertexTois";

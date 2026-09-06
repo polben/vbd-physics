@@ -112,8 +112,8 @@ void ContactUtility::EdgeBarrierAP(
     edgeBarrierHessian.Buffer(P);
     edgeBarrierHessian.Buffer(AP);
     edgeBarrierHessian.Buffer(LOCK_BUFFER);
-    //edgeBarrierHessian.Buffer(bvhBuilder->GetEdgeTreeNodes());
-    //edgeBarrierHessian.Buffer(bvhBuilder->GetEdgeTreeDABs());
+    edgeBarrierHessian.Buffer(bvhBuilder->GetEdgeTreeNodes());
+    edgeBarrierHessian.Buffer(bvhBuilder->GetEdgeTreeDABs());
 
     edgeBarrierHessian.Uniform("numEdges", (unsigned int)numEdges);
     edgeBarrierHessian.Uniform("barrierEpsilon", (double)barrierEpsilon);
