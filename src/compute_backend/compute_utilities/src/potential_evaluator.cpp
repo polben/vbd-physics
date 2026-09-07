@@ -69,6 +69,7 @@ double PotentialEvaluator::TotalPotentialEnergy(
     );
 
 
+    /*
     EdgeBarrierEnergy(
         POTENTIAL_ENERGY_OUT,
         numEdges,
@@ -77,7 +78,7 @@ double PotentialEvaluator::TotalPotentialEnergy(
         barrierEpsilon,
         POSITIONS,
         EDGES
-    );
+    );*/
 
 
     std::vector<double> potentials;

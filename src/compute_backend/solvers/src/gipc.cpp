@@ -3,6 +3,7 @@
 #include "color_utils.h"
 #include "compute_dispatcher.h"
 #include "contact_utilities.h"
+#include "hessian_builder.h"
 #include "potential_evaluator.h"
 #include "toi_calculator.h"
 #include "dispatch_config.h"
@@ -24,7 +25,9 @@ GIPC::GIPC(OpenglContext* solverContext) : SolverBase(solverContext){
     this->toiCalculator = std::make_unique<ToiCalculator>(dispatcher.get(), bvhBuilder.get());
     this->contactUtility = std::make_unique<ContactUtility>(dispatcher.get(), bvhBuilder.get());
     this->potentialEvaluator = std::make_unique<PotentialEvaluator>(dispatcher.get(), bvhBuilder.get(), barrierEpsilon);
-
+    this->hessianBuilder = std::make_unique<HessianBuilder>(dispatcher.get(), bvhBuilder.get());
+    
+    // todo: use ensure buffer
     bufferManager->addBuffer(GRADIENT);
     bufferManager->addBuffer(X);
 
@@ -124,7 +127,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
 
     
 
-    int MaxNewtonIterations = 300;
+    int MaxNewtonIterations = 50;
     int iteration = 0;
     double convergenceEpsilon = 0.0001;
     int totalCgIterations = 0;
@@ -219,29 +222,6 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
                 DISTANCE,
                 EDGES
             );
-
-            /*if(lineIterDone == 0 && Etrial > 1.0){
-                daabb boundary;
-                boundary.min = stepSettings.bounds.min;
-                boundary.max = stepSettings.bounds.max;
-
-                double minWallDistance = ContactUtility::VertexWallMinDistance(
-                    X_FEASIBLE,
-                    boundary,
-                    dispatcher.get()
-                );
-
-                double minEdgeDistance = ContactUtility::MinEdgeDistance(
-                    X_FEASIBLE,
-                    EDGES,
-                    dispatcher.get()
-                );
-
-                std::cout << "MIN_WALL=" << minWallDistance << std::endl;
-                std::cout << "MIN_EDGE=" << minEdgeDistance << std::endl;
-
-                std::cout << "Big Energy at first trial position!: " << Etrial << std::endl;
-            }*/
 
             if(Etrial < Ebest){
                 Abest = alpha;
@@ -388,20 +368,36 @@ bool GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         return true;
     }
 
-    int maxConjugateGradientiterations = 100;
+    int maxConjugateGradientiterations = 50;
     int i = 0;
 
     bool brokenConfig = false;
     
+
+    hessianBuilder->BuildHessians(
+        X,
+        X0,
+        MASS,
+        DISTANCE,
+        EDGES,
+        springStiffness,
+        barrierStiffness,
+        stepSettings.deltaTime
+    );
+
     while(i < maxConjugateGradientiterations){
         i++;
 
-        initialAP(stepSettings); // sets AP values to inertal and gravity hessian, reset each iteration
-        springAP(stepSettings); // add to AP
+        hessianBuilder->HVP(
+            P,
+            AP,
+            DISTANCE
+        );
+
+        //initialAP(stepSettings); // sets AP values to inertal and gravity hessian, reset each iteration
+        //springAP(stepSettings); // add to AP
         contactUtility->BoundaryAP(stepSettings, X, P, AP,  barrierStiffness, barrierEpsilon);
         contactUtility->EdgeBarrierAP(stepSettings, X, EDGES, P, AP,  barrierStiffness, barrierEpsilon);
-
-        
 
 
         double pAp = ComputeUtilities::Double3Dot(
@@ -590,7 +586,6 @@ void GIPC::matchNewestSizes(){
         bufferManager->AppendData(P, std::vector<double3>(numPositions - numGradients));
         bufferManager->AppendData(AP, std::vector<double3>(numPositions - numGradients));
         bufferManager->AppendData(DX, std::vector<double3>(numPositions - numGradients));
-        bufferManager->AppendData(H, std::vector<dmat3>(numPositions - numGradients));
 
         bufferManager->AppendData(MASS, std::vector<double>(numPositions - numGradients));
         

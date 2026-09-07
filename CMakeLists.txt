@@ -42,6 +42,7 @@ add_library(corelibs
     src/compute_backend/compute_utilities/src/toi_calculator.cpp
     src/compute_backend/compute_utilities/src/contact_utilities.cpp
     src/compute_backend/compute_utilities/src/potential_evaluator.cpp
+    src/compute_backend/compute_utilities/src/hessian_builder.cpp
 
     src/compute_backend/shader_utils/src/activate_context.cpp
     src/compute_backend/shader_utils/src/compute_buffer_manager.cpp

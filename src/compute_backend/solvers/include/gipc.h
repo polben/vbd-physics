@@ -2,6 +2,7 @@
 #include "compute_dispatcher.h"
 #include "contact_utilities.h"
 #include "contact_utilities.h"
+#include "hessian_builder.h"
 #include "potential_evaluator.h"
 #include "toi_calculator.h"
 #include "graphics_data.h"
@@ -29,7 +30,7 @@ private:
     double3 gravity = double3(float3(0, -9.81, 0));
     //double3 gravity = double3(float3(0, 0, 0));
 
-    double barrierEpsilon = 0.1;
+    double barrierEpsilon = 0.01;
     double barrierStiffness = 1000000000.0;
     double springStiffness = 10000.0;
 
@@ -44,7 +45,6 @@ private:
     std::string R = "residuals";
     std::string P = "directions";
     std::string DX = "deltaX";
-    std::string H = "vertexHessians";
     std::string AP = "directionHessians";
 
     std::string MIN_FEASABLE_STEP_SIZE = "vertexTois";
@@ -57,6 +57,7 @@ private:
     std::unique_ptr<ToiCalculator> toiCalculator;
     std::unique_ptr<ContactUtility> contactUtility;
     std::unique_ptr<PotentialEvaluator> potentialEvaluator;
+    std::unique_ptr<HessianBuilder> hessianBuilder;
 
     const std::string NUM_VERTICES = "numVertices";
 
@@ -79,6 +80,7 @@ private:
 
     void initialAP(SimulationSettings& settings);
     void springAP(SimulationSettings& settings);
+
     
     void finishIteration(SimulationSettings& stepSettings);
     double feasibleStepSize(SimulationSettings& stepSetting);

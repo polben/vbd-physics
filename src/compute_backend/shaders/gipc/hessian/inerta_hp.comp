@@ -1,0 +1,62 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+struct double3
+{
+    double x;
+    double y;
+    double z;
+};
+
+dvec3 d3in(double3 value)
+{
+    return dvec3(value.x, value.y, value.z);
+}
+
+double3 d3out(dvec3 value)
+{
+    double3 result;
+    result.x = value.x;
+    result.y = value.y;
+    result.z = value.z;
+    return result;
+}
+
+uniform uint numDirections;
+
+layout(std430, binding = 0) buffer InertaHessians
+{
+    dmat3 inertaHessians[];
+};
+
+layout(std430, binding = 1) buffer Ps
+{
+    double3 P[];
+};
+
+
+layout(std430, binding = 2) buffer HPs
+{
+    double3 HP[];
+};
+
+
+
+
+void main()
+{
+    uint index = gl_GlobalInvocationID.x;
+
+    if (index >= numDirections)
+    {
+        return;
+    }
+
+    dvec3 p = d3in(P[index]);
+    dmat3 H = inertaHessians[index];
+
+    HP[index] = d3out(H * p);
+
+    
+}

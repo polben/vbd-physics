@@ -76,5 +76,5 @@ void main()
     }
 
     ap[index] = double3(0.0, 0.0, 0.0);
-        dx[index] = double3(0.0, 0.0, 0.0);
+    dx[index] = double3(0.0, 0.0, 0.0);
 }
