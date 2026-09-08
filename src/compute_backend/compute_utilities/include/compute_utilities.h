@@ -764,7 +764,7 @@ public:
         }
         bufferManager->setData(buckets, inputData);
 
-        StensilPrefixSum(buckets, bucketsPrefixed, numElements, elementSize, dispatcher);
+        PrefixScan(buckets, bucketsPrefixed, numElements, elementSize, dispatcher);
 
 
 

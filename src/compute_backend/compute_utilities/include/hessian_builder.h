@@ -9,6 +9,8 @@
 #include <vector>
 
 
+
+
 // opengl should handle these in its own column/row representation
 // however, memory should match opengl convention here to avoid manually casting the different
 // matrices in the shader code
@@ -35,6 +37,11 @@ struct shessian {
     vhessian Hab;
     vhessian Hba;
     vhessian Hbb;
+};
+
+struct ihessian{
+    int src;
+    int dst;
 };
 
 class HessianBuilder{
@@ -88,6 +95,47 @@ public:
         dispatcher->Dispatch("spring_h.comp", springHessianConfig);
 
 
+        unsigned int numEdges = bm->NumElements(EDGES);
+        ComputeUtilities::ensureBuffer<unsigned int>(EDGE_COLLISION_COUNTS, numEdges, bm);
+        ComputeUtilities::ensureBuffer<unsigned int>(PREFIXED_EDGE_COLLISION_COUNTS, numEdges, bm);
+
+        DispatchConfig edgeCountResetConfig(numEdges);
+        edgeCountResetConfig.Buffer(EDGE_COLLISION_COUNTS);
+        edgeCountResetConfig.Uniform("numEdges", (unsigned int)numEdges);
+        dispatcher->Dispatch("reset_edge_counts.comp", edgeCountResetConfig);
+
+        DispatchConfig countEdgeBarrierInfluencesConfig(numEdges);
+        countEdgeBarrierInfluencesConfig.Buffer(X);
+        countEdgeBarrierInfluencesConfig.Buffer(EDGES);
+        countEdgeBarrierInfluencesConfig.Buffer(bvhBuilder->GetEdgeTreeNodes());
+        countEdgeBarrierInfluencesConfig.Buffer(bvhBuilder->GetEdgeTreeDABs());
+        countEdgeBarrierInfluencesConfig.Buffer(EDGE_COLLISION_COUNTS);
+        countEdgeBarrierInfluencesConfig.Uniform("numEdges", (unsigned int)numEdges);
+        countEdgeBarrierInfluencesConfig.Uniform("barrierEpsilon", (double)barrierEpsilon);
+        dispatcher->Dispatch("count_edge_barrier_influences.comp", countEdgeBarrierInfluencesConfig);
+    
+        std::vector<unsigned int> data;
+        for(int i = 0; i < 36; i++){
+            data.push_back(1);
+        }
+        bm->setData(EDGE_COLLISION_COUNTS, data);
+
+        ComputeUtilities::PrefixScan(
+            EDGE_COLLISION_COUNTS, 
+            PREFIXED_EDGE_COLLISION_COUNTS, 
+            (int)36, 
+            (int)1, 
+            dispatcher);
+
+        std::vector<unsigned int> edgeCollisions;
+        bm->getData(EDGE_COLLISION_COUNTS, edgeCollisions);
+        
+
+        for(int i = 0;i < 36; i++){
+            std::cout << edgeCollisions[i] << " ";
+        }
+        std::cout << std::endl;
+    
     }
 
     void HVP(
@@ -129,6 +177,7 @@ public:
         dispatcher->Dispatch("spring_hp.comp", springHVPConfig);
         
 
+        
     }
 
 private:
@@ -136,6 +185,11 @@ private:
     const std::string INERTA_HESSIANS = "inertaHessiansHessianBuilder";
     const std::string SPRING_HESSIANS = "springHessiansHessianBuilder";
     const std::string EDGE_HESSIANS = "edgeHessiansHessianBuilder";
+
+    const std::string VERTEX_HESSIANS = "vertexHessiansHessianBilder";
+    const std::string EDGE_COLLISION_COUNTS = "edgeCollisionCountsHB";
+    const std::string PREFIXED_EDGE_COLLISION_COUNTS = "edgeCollisionCountsHB";
+
 
 private:
     ComputeDispatcher* dispatcher;

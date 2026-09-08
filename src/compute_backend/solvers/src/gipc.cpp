@@ -381,7 +381,7 @@ bool GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         DISTANCE,
         EDGES,
         springStiffness,
-        barrierStiffness,
+        barrierEpsilon,
         stepSettings.deltaTime
     );
 
