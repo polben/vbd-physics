@@ -1,0 +1,48 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+struct double3
+{
+    double x;
+    double y;
+    double z;
+};
+
+
+double3 d3out(dvec3 value)
+{
+    double3 result;
+    result.x = value.x;
+    result.y = value.y;
+    result.z = value.z;
+    return result;
+}
+
+uniform uint numElements;
+
+layout(std430, binding = 0) writeonly buffer LockBuffer
+{
+    uint locks[];
+};
+
+
+layout(std430, binding = 1) writeonly buffer HP
+{
+    double3 hp[];
+};
+
+
+void main()
+{
+    uint index =
+        gl_GlobalInvocationID.x;
+
+    if (index >= numElements)
+    {
+        return;
+    }
+
+    locks[index] = 0;
+    hp[index] = d3out(dvec3(0.0));
+}

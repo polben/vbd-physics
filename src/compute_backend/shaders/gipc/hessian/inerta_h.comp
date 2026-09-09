@@ -23,14 +23,22 @@ double3 d3out(dvec3 value)
     return result;
 }
 
-uniform uint numVertices;
-
-layout(std430, binding = 0) buffer Hessians
-{
-    dmat3 hessians[];
+struct ihessian{
+    dmat3 m;
+    uint src;
+    uint dst;
+    uint _pad1;
+    uint _pad2;
 };
 
-layout(std430, binding = 1) buffer MASS
+uniform uint numVertices;
+
+layout(std430, binding = 0) writeonly buffer IHessians
+{
+    ihessian ihessians[];
+};
+
+layout(std430, binding = 1) readonly buffer MASS
 {
     double masses[];
 };
@@ -51,6 +59,11 @@ void main()
 
     dmat3 H = dmat3(mass);
 
-    hessians[index] = H;
+    ihessian inertaH;
+    inertaH.m = H;
+    inertaH.src = index;
+    inertaH.dst = index;
+
+    ihessians[index] = inertaH;
     
 }

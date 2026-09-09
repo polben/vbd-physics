@@ -54,6 +54,7 @@ uniform uint numEdges;
 uniform double barrierEpsilon;
 uniform double barrierStiffness;
 uniform double deltaTime;
+uniform uint hStart;
 
 
 layout(std430, binding = 0) readonly buffer PositionBuffer
@@ -2413,7 +2414,7 @@ void main()
             if(EdgeEdgeHessian(thisEdge, otherEdge, ea0, ea1, eb0, eb1, edgeH)){
 
                 uint collisionSlot = edgePrefix + collisionOrder;
-                uint iHessianBase = collisionSlot * 16;
+                uint iHessianBase = collisionSlot * 16 + hStart;
 
                 WriteEdgeEdgeIHessians(iHessianBase, edgeH, 
                     uint(thisEdge.a),

@@ -383,7 +383,8 @@ bool GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         springStiffness,
         barrierEpsilon,
         barrierStiffness,
-        stepSettings.deltaTime
+        stepSettings.deltaTime,
+        stepSettings
     );
 
     while(i < maxConjugateGradientiterations){
@@ -394,11 +395,6 @@ bool GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
             AP,
             DISTANCE
         );
-
-        //initialAP(stepSettings); // sets AP values to inertal and gravity hessian, reset each iteration
-        //springAP(stepSettings); // add to AP
-        contactUtility->BoundaryAP(stepSettings, X, P, AP,  barrierStiffness, barrierEpsilon);
-        //contactUtility->EdgeBarrierAP(stepSettings, X, EDGES, P, AP,  barrierStiffness, barrierEpsilon);
 
 
         double pAp = ComputeUtilities::Double3Dot(

@@ -5,6 +5,8 @@
 #include "compute_dispatcher.h"
 #include "compute_utilities.h"
 #include "dispatch_config.h"
+#include "scalars_math.h"
+#include "simulation_settings.h"
 #include <string>
 #include <vector>
 
@@ -18,27 +20,6 @@
 struct alignas(32) dvec3 {
     double x, y, z, _padding;
 };
-
-struct vhessian {
-    dvec3 c0;
-    dvec3 c1;
-    dvec3 c2;
-
-
-    void print(){
-        std::cout << "[" << c0.x << ", " << c0.y << ", " << c0.z << ", " << c0._padding << "]" << std::endl;
-        std::cout << "[" << c1.x << ", " << c1.y << ", " << c1.z << ", " << c1._padding << "]" << std::endl;
-        std::cout << "[" << c2.x << ", " << c2.y << ", " << c2.z << ", " << c2._padding << "]" << std::endl;
-    }
-};
-
-struct shessian {
-    vhessian Haa;
-    vhessian Hab;
-    vhessian Hba;
-    vhessian Hbb;
-};
-
 
 struct d3mat{
     dvec3 c0;
@@ -62,49 +43,34 @@ public:
         this->bvhBuilder = bvhBuilder;
     }
 
-    void BuildHessians(
-        const std::string& X,
-        const std::string& X0,
-        const std::string& MASS,
-        const std::string DISTANCES,
-        const std::string EDGES,
-        double springStiffness,
-        double barrierEpsilon,
-        double barrierStiffness,
-        double deltaTime
-
+    unsigned int NumInertaHessians(
+        const std::string& X
     ){
-        /*static_assert(sizeof(dvec3)    == 32);
-        static_assert(sizeof(vhessian)  == 96);
-        static_assert(sizeof(shessian)  == 192);*/
+        return dispatcher->GetBufferManager()->NumElements(X);
+    };
 
+    unsigned int NumBoundaryHessians(
+        const std::string& X,
+        double barrierStiffness
+    ){
+        // might need more? i think its possible to accuumulate wall hessians into one before the hvp, see shader
+        return dispatcher->GetBufferManager()->NumElements(X);
+    };
+
+    unsigned int NumSpringHessians(
+        const std::string DISTANCES
+    ){
+        return dispatcher->GetBufferManager()->NumElements(DISTANCES) * 4;
+    };
+    
+
+    unsigned int NumEdgeCollisionHessians(
+        const std::string& X,
+        const std::string EDGES,
+        double barrierEpsilon
+    ){
 
         ComputeBufferManager* bm = dispatcher->GetBufferManager();
-
-
-        // inerta hessians
-        unsigned int numVertices = bm->NumElements(X);
-        ComputeUtilities::ensureBuffer<vhessian>(INERTA_HESSIANS, numVertices, bm);
-
-        DispatchConfig initHessiansConfig(numVertices);
-        initHessiansConfig.Buffer(INERTA_HESSIANS);
-        initHessiansConfig.Buffer(MASS);
-        initHessiansConfig.Uniform("numVertices", (unsigned int)numVertices);
-        dispatcher->Dispatch("inerta_h.comp", initHessiansConfig);
-
-        //spring hessians
-        unsigned int numSprings = bm->NumElements(DISTANCES);
-        ComputeUtilities::ensureBuffer<shessian>(SPRING_HESSIANS, numSprings, bm);
-
-        DispatchConfig springHessianConfig(numSprings);
-        springHessianConfig.Buffer(SPRING_HESSIANS);
-        springHessianConfig.Buffer(X);
-        springHessianConfig.Buffer(DISTANCES);
-        springHessianConfig.Uniform("numSprings", (unsigned int)numSprings);
-        springHessianConfig.Uniform("springStiffness", (double)springStiffness);
-        springHessianConfig.Uniform("deltaTime", (double)deltaTime);
-        dispatcher->Dispatch("spring_h.comp", springHessianConfig);
-
 
         // edge collision hessians
         unsigned int numEdges = bm->NumElements(EDGES);
@@ -145,7 +111,7 @@ public:
                       << " does not exist."
                       << std::endl;
 
-            return;
+            return 0;
         }
 
         if (!bm->getBufferId(
@@ -156,12 +122,12 @@ public:
                       << " does not exist."
                       << std::endl;
 
-            return;
+            return 0;
         }
         
         if(numEdges <= 0){
             std::cout << "Hessian builder: not enough edges" << std::endl;
-            return;
+            return 0;
         }
 
         unsigned int lastEdgeCC = 0;
@@ -192,9 +158,64 @@ public:
         unsigned int totalCollisions = lastEdgeCC + lastEdgePR;
         unsigned int totalHessians = totalCollisions * 16;
 
+        return totalHessians;
+    };
+    
+    void BuildHessians(
+        const std::string& X,
+        const std::string& X0,
+        const std::string& MASS,
+        const std::string DISTANCES,
+        const std::string EDGES,
+        double springStiffness,
+        double barrierEpsilon,
+        double barrierStiffness,
+        double deltaTime,
+        const SimulationSettings& settings
+
+    ){
+
+
+        ComputeBufferManager* bm = dispatcher->GetBufferManager();
+
+        unsigned int inertaHessians = NumInertaHessians(X);
+        unsigned int springHessians = NumSpringHessians(DISTANCES);
+        unsigned int edgeCollisionHessians = NumEdgeCollisionHessians(X, EDGES, barrierEpsilon);
+        unsigned int boundaryHessians = NumBoundaryHessians(X, barrierEpsilon);
+
         ComputeUtilities::ensureBuffer<ihessian>(INDEX_HESSIANS, 
-            totalHessians, bm);
-        
+            0 
+            + inertaHessians 
+            + springHessians
+            + edgeCollisionHessians * 2 // * 2 so we dont have to allocate every collision
+            + boundaryHessians, bm);
+
+
+        // inerta hessians
+        unsigned int numVertices = bm->NumElements(X);
+
+        DispatchConfig initHessiansConfig(numVertices);
+        initHessiansConfig.Buffer(INDEX_HESSIANS);
+        initHessiansConfig.Buffer(MASS);
+        initHessiansConfig.Uniform("numVertices", (unsigned int)numVertices);
+        dispatcher->Dispatch("inerta_h.comp", initHessiansConfig);
+
+        //spring hessians
+        unsigned int numSprings = bm->NumElements(DISTANCES);
+
+        DispatchConfig springHessianConfig(numSprings);
+        springHessianConfig.Buffer(INDEX_HESSIANS);
+        springHessianConfig.Buffer(X);
+        springHessianConfig.Buffer(DISTANCES);
+        springHessianConfig.Uniform("numSprings", (unsigned int)numSprings);
+        springHessianConfig.Uniform("springStiffness", (double)springStiffness);
+        springHessianConfig.Uniform("deltaTime", (double)deltaTime);
+        springHessianConfig.Uniform("hStart", (unsigned int)inertaHessians);
+        dispatcher->Dispatch("spring_h.comp", springHessianConfig);
+
+        // e2e collision hessians
+        unsigned int numEdges = bm->NumElements(EDGES);
+
         DispatchConfig writeEdgeHessiansConfig(numEdges);
         writeEdgeHessiansConfig.Buffer(X);
         writeEdgeHessiansConfig.Buffer(EDGES);
@@ -206,9 +227,31 @@ public:
         writeEdgeHessiansConfig.Uniform("barrierEpsilon", (double)barrierEpsilon);
         writeEdgeHessiansConfig.Uniform("barrierStiffness", (double)barrierStiffness);
         writeEdgeHessiansConfig.Uniform("deltaTime", (double)deltaTime);
+        writeEdgeHessiansConfig.Uniform("hStart", (unsigned int)
+            (inertaHessians + springHessians)
+        );
         dispatcher->Dispatch("edge_h.comp", writeEdgeHessiansConfig);
     
-        lastTotalCollisions = totalCollisions;
+        // wall boundary hessians
+        unsigned int numVerticesBoundary = bm->NumElements(X);
+
+        DispatchConfig boundaryHessiansConfig(numVerticesBoundary);
+        boundaryHessiansConfig.Buffer(INDEX_HESSIANS);
+        boundaryHessiansConfig.Buffer(X);
+        boundaryHessiansConfig.Uniform("numVertices", (unsigned int)numVertices);
+        boundaryHessiansConfig.Uniform("barrierEpsilon", (double)barrierEpsilon);
+        boundaryHessiansConfig.Uniform("deltaTime", (double)deltaTime);
+        boundaryHessiansConfig.Uniform("barrierStiffness", (double)barrierStiffness);
+        boundaryHessiansConfig.Uniform("minBounds", (double3)settings.bounds.min);
+        boundaryHessiansConfig.Uniform("maxBounds", (double3)settings.bounds.max);
+        boundaryHessiansConfig.Uniform("hStart", (unsigned int)
+            (inertaHessians + springHessians + edgeCollisionHessians)
+        );
+        dispatcher->Dispatch("boundary_h.comp", boundaryHessiansConfig);
+
+        totalIHessians = inertaHessians + springHessians + edgeCollisionHessians + boundaryHessians;
+
+        //std::cout << "Total hessian entries=" << totalIHessians << std::endl;
     }
 
     void HVP(
@@ -218,61 +261,38 @@ public:
     ){
         ComputeBufferManager* bm = dispatcher->GetBufferManager();
 
-        // inerta hvp
+
         unsigned int numP = bm->NumElements(P);
 
-        DispatchConfig inertaHessiansConfig(numP);
-        inertaHessiansConfig.Buffer(INERTA_HESSIANS);
-        inertaHessiansConfig.Buffer(P);
-        inertaHessiansConfig.Buffer(HP);
-        inertaHessiansConfig.Uniform("numDirections", (unsigned int)numP);
-        dispatcher->Dispatch("inerta_hp.comp", inertaHessiansConfig);
-        
-        
-        // spring hvp
         std::string HVP_LOCKS = "hvpLocksHessianBuilder";
-        ComputeUtilities::ensureBuffer<unsigned int>(HVP_LOCKS, numP, bm);
+        ComputeUtilities::ensureBuffer<unsigned int>(HVP_LOCKS,
+            numP, bm);
         
-        DispatchConfig lockConfig(numP);
-        lockConfig.Buffer(HVP_LOCKS);
-        lockConfig.Uniform("numElements", (int)numP);
-        dispatcher->Dispatch("lock_reset.comp", lockConfig);
+        DispatchConfig resetHPconfig(numP);
+        resetHPconfig.Buffer(HVP_LOCKS);
+        resetHPconfig.Buffer(HP);
+        resetHPconfig.Uniform("numElements", (unsigned int)numP);
+        dispatcher->Dispatch("hvp_reset.comp", resetHPconfig);
 
-
-        unsigned int numSprings = bm->NumElements(SPRING_HESSIANS);
-        DispatchConfig springHVPConfig(numSprings);
-        springHVPConfig.Buffer(SPRING_HESSIANS);
-        springHVPConfig.Buffer(DISTANCES);
-        springHVPConfig.Buffer(P);
-        springHVPConfig.Buffer(HP);
-        springHVPConfig.Buffer(HVP_LOCKS);
-        springHVPConfig.Uniform("numSprings", (unsigned int)numSprings);
-        dispatcher->Dispatch("spring_hp.comp", springHVPConfig);
-        
 
         // edge-edge collision hvp
-        DispatchConfig edgeEdgeHvpConfig(lastTotalCollisions * 16);
+        DispatchConfig edgeEdgeHvpConfig(totalIHessians);
         edgeEdgeHvpConfig.Buffer(INDEX_HESSIANS);
         edgeEdgeHvpConfig.Buffer(P);
         edgeEdgeHvpConfig.Buffer(HP);
         edgeEdgeHvpConfig.Buffer(HVP_LOCKS);
-        edgeEdgeHvpConfig.Uniform("numIHessians", (unsigned int)(lastTotalCollisions * 16));
+        edgeEdgeHvpConfig.Uniform("numIHessians", (unsigned int)totalIHessians);
         dispatcher->Dispatch("ihvp.comp", edgeEdgeHvpConfig);
         
         
     }
 
 private:
-    const std::string HLOCKS = "hessianLocksHessianBuilder";
-    const std::string INERTA_HESSIANS = "inertaHessiansHessianBuilder";
-    const std::string SPRING_HESSIANS = "springHessiansHessianBuilder";
-    const std::string EDGE_HESSIANS = "edgeHessiansHessianBuilder";
-
     const std::string INDEX_HESSIANS = "vertexHessiansHessianBilder";
     const std::string EDGE_COLLISION_COUNTS = "edgeCollisionCountsHB";
     const std::string PREFIXED_EDGE_COLLISION_COUNTS = "prefixedEdgeCollisionCountsHB";
 
-    unsigned int lastTotalCollisions = 0;
+    unsigned int totalIHessians = 0;
 
 private:
     ComputeDispatcher* dispatcher;

@@ -23,11 +23,13 @@ double3 d3out(dvec3 v)
     return result;
 }
 
-struct shessian{
-    dmat3 Haa;
-    dmat3 Hab;
-    dmat3 Hba;
-    dmat3 Hbb;
+
+struct ihessian{
+    dmat3 m;
+    uint src;
+    uint dst;
+    uint _pad1;
+    uint _pad2;
 };
 
 struct spring
@@ -42,11 +44,12 @@ struct spring
 uniform uint numSprings;
 uniform double springStiffness;
 uniform double deltaTime;
+uniform uint hStart;
 
 
-layout(std430, binding = 0) writeonly buffer SHessians
+layout(std430, binding = 0) writeonly buffer IHessians
 {
-    shessian springHessians[];
+    ihessian ihessians[];
 };
 
 layout(std430, binding = 1) readonly buffer X
@@ -112,6 +115,8 @@ void main()
         return;
     }
 
+    uint springHessianBase = springIndex * 4;
+
     spring s = springs[springIndex];
 
     dvec3 s0 = d3in(x[s.indexA]);
@@ -126,12 +131,30 @@ void main()
         deltaTime
     );
 
-    shessian sH;
-    
-    sH.Haa = K;
-    sH.Hab = -K;
-    sH.Hba = -K;
-    sH.Hbb = K;
+    ihessian ihaa;
+    ihaa.m = K;
+    ihaa.src = s.indexA;
+    ihaa.dst = s.indexA;
 
-    springHessians[springIndex] = sH;
+    ihessian ihab;
+    ihab.m = -K;
+    ihab.src = s.indexA;
+    ihab.dst = s.indexB;
+
+    ihessian ihba;
+    ihba.m = -K;
+    ihba.src = s.indexB;
+    ihba.dst = s.indexA;
+
+    ihessian ihbb;
+    ihbb.m = K;
+    ihbb.src = s.indexB;
+    ihbb.dst = s.indexB;
+
+    ihessians[springHessianBase + 0 + hStart] = ihaa;
+    ihessians[springHessianBase + 1 + hStart] = ihab;
+    ihessians[springHessianBase + 2 + hStart] = ihba;
+    ihessians[springHessianBase + 3 + hStart] = ihbb;
+
+
 }
