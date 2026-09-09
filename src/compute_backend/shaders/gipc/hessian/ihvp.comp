@@ -1,0 +1,110 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+
+struct double3
+{
+    double x;
+    double y;
+    double z;
+};
+
+dvec3 d3in(double3 value)
+{
+    return dvec3(value.x, value.y, value.z);
+}
+
+double3 d3out(dvec3 value)
+{
+    double3 result;
+    result.x = value.x;
+    result.y = value.y;
+    result.z = value.z;
+    return result;
+}
+
+struct ihessian{
+    dmat3 m;
+    uint src;
+    uint dst;
+    uint _pad1;
+    uint _pad2;
+};
+
+uniform uint numIHessians;
+
+layout(std430, binding = 0) readonly buffer IHessians
+{
+    ihessian ihessians[];
+};
+
+layout(std430, binding = 1) readonly buffer Ps
+{
+    double3 P[];
+};
+
+layout(std430, binding = 2) coherent buffer HPs
+{
+    double3 HP[];
+};
+
+layout(std430, binding = 3) coherent buffer HPLocks
+{
+    uint locks[];
+};
+
+bool AtomicAddD3Helper(int index, dvec3 addValue)
+{
+    uint swapped = atomicCompSwap(locks[index], 0u, 1u);
+    
+    if(swapped != 0u){
+        return false;
+    }
+
+    // because of coherent
+    dvec3 oldValue =
+        dvec3(
+            HP[index].x,
+            HP[index].y,
+            HP[index].z
+        );
+
+    HP[index] = d3out(oldValue + addValue);
+
+    atomicExchange(locks[index], 0u);
+
+    return true;
+}
+
+
+void AtomicAddD3(
+    int index,
+    dvec3 value)
+{
+    while(
+        !AtomicAddD3Helper(index, value)
+    );
+}
+
+
+void main()
+{
+    uint ihIndex = gl_GlobalInvocationID.x;
+
+    if (ihIndex >= numIHessians)
+    {
+        return;
+    }
+
+    ihessian ih = ihessians[ihIndex];
+    uint src = ih.src;
+    uint dst = ih.dst;
+
+
+    dvec3 pSrc = d3in(P[src]);
+
+    dvec3 prod = ih.m * pSrc;
+
+    AtomicAddD3(int(dst), prod);
+}

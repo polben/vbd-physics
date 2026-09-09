@@ -417,7 +417,7 @@ void main()
 
                 double edgeDistance = edge_edge_distance(a0, a1, b0, b1);
 
-                if(edgeDistance <= brSq){
+                if(edgeDistance < brSq){
                     atomicAdd(edgeCollisions[edgeIndex], 1u);
                 }
 

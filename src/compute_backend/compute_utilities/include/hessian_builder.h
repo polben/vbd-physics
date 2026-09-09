@@ -39,9 +39,19 @@ struct shessian {
     vhessian Hbb;
 };
 
+
+struct d3mat{
+    dvec3 c0;
+    dvec3 c1;
+    dvec3 c2;
+};
+
 struct ihessian{
-    int src;
-    int dst;
+    d3mat m;
+    unsigned int src;
+    unsigned int dst;
+    unsigned int _pad1;
+    unsigned int _pad2;
 };
 
 class HessianBuilder{
@@ -60,6 +70,7 @@ public:
         const std::string EDGES,
         double springStiffness,
         double barrierEpsilon,
+        double barrierStiffness,
         double deltaTime
 
     ){
@@ -95,6 +106,7 @@ public:
         dispatcher->Dispatch("spring_h.comp", springHessianConfig);
 
 
+        // edge collision hessians
         unsigned int numEdges = bm->NumElements(EDGES);
         ComputeUtilities::ensureBuffer<unsigned int>(EDGE_COLLISION_COUNTS, numEdges, bm);
         ComputeUtilities::ensureBuffer<unsigned int>(PREFIXED_EDGE_COLLISION_COUNTS, numEdges, bm);
@@ -114,28 +126,89 @@ public:
         countEdgeBarrierInfluencesConfig.Uniform("barrierEpsilon", (double)barrierEpsilon);
         dispatcher->Dispatch("count_edge_barrier_influences.comp", countEdgeBarrierInfluencesConfig);
     
-        std::vector<unsigned int> data;
-        for(int i = 0; i < 36; i++){
-            data.push_back(1);
-        }
-        bm->setData(EDGE_COLLISION_COUNTS, data);
-
+        
         ComputeUtilities::PrefixScan(
             EDGE_COLLISION_COUNTS, 
             PREFIXED_EDGE_COLLISION_COUNTS, 
-            (int)36, 
+            (int)numEdges, 
             (int)1, 
             dispatcher);
 
-        std::vector<unsigned int> edgeCollisions;
-        bm->getData(EDGE_COLLISION_COUNTS, edgeCollisions);
-        
+        GLuint edgeCollisionBufferId = 0;
+        GLuint prefixEdgeCollisionBufferId = 0;
 
-        for(int i = 0;i < 36; i++){
-            std::cout << edgeCollisions[i] << " ";
+        if (!bm->getBufferId(
+                EDGE_COLLISION_COUNTS,
+                edgeCollisionBufferId))
+        {
+            std::cerr << EDGE_COLLISION_COUNTS
+                      << " does not exist."
+                      << std::endl;
+
+            return;
         }
-        std::cout << std::endl;
+
+        if (!bm->getBufferId(
+                PREFIXED_EDGE_COLLISION_COUNTS,
+                prefixEdgeCollisionBufferId))
+        {
+            std::cerr << PREFIXED_EDGE_COLLISION_COUNTS
+                      << " does not exist."
+                      << std::endl;
+
+            return;
+        }
+        
+        if(numEdges <= 0){
+            std::cout << "Hessian builder: not enough edges" << std::endl;
+            return;
+        }
+
+        unsigned int lastEdgeCC = 0;
+        unsigned int lastEdgePR = 0;
+
+        glBindBuffer(
+            GL_SHADER_STORAGE_BUFFER,
+            edgeCollisionBufferId);
+
+        glGetBufferSubData(
+            GL_SHADER_STORAGE_BUFFER,
+            sizeof(unsigned int) * (numEdges - 1),
+            sizeof(unsigned int),
+            &lastEdgeCC);
+
+        glBindBuffer(
+            GL_SHADER_STORAGE_BUFFER,
+            prefixEdgeCollisionBufferId);
+
+        glGetBufferSubData(
+            GL_SHADER_STORAGE_BUFFER,
+            sizeof(unsigned int) * (numEdges - 1),
+            sizeof(unsigned int),
+            &lastEdgePR);
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+
+        unsigned int totalCollisions = lastEdgeCC + lastEdgePR;
+        unsigned int totalHessians = totalCollisions * 16;
+
+        ComputeUtilities::ensureBuffer<ihessian>(INDEX_HESSIANS, 
+            totalHessians, bm);
+        
+        DispatchConfig writeEdgeHessiansConfig(numEdges);
+        writeEdgeHessiansConfig.Buffer(X);
+        writeEdgeHessiansConfig.Buffer(EDGES);
+        writeEdgeHessiansConfig.Buffer(bvhBuilder->GetEdgeTreeNodes());
+        writeEdgeHessiansConfig.Buffer(bvhBuilder->GetEdgeTreeDABs());
+        writeEdgeHessiansConfig.Buffer(INDEX_HESSIANS);
+        writeEdgeHessiansConfig.Buffer(PREFIXED_EDGE_COLLISION_COUNTS);
+        writeEdgeHessiansConfig.Uniform("numEdges", (unsigned int)numEdges);
+        writeEdgeHessiansConfig.Uniform("barrierEpsilon", (double)barrierEpsilon);
+        writeEdgeHessiansConfig.Uniform("barrierStiffness", (double)barrierStiffness);
+        writeEdgeHessiansConfig.Uniform("deltaTime", (double)deltaTime);
+        dispatcher->Dispatch("edge_h.comp", writeEdgeHessiansConfig);
     
+        lastTotalCollisions = totalCollisions;
     }
 
     void HVP(
@@ -177,6 +250,15 @@ public:
         dispatcher->Dispatch("spring_hp.comp", springHVPConfig);
         
 
+        // edge-edge collision hvp
+        DispatchConfig edgeEdgeHvpConfig(lastTotalCollisions * 16);
+        edgeEdgeHvpConfig.Buffer(INDEX_HESSIANS);
+        edgeEdgeHvpConfig.Buffer(P);
+        edgeEdgeHvpConfig.Buffer(HP);
+        edgeEdgeHvpConfig.Buffer(HVP_LOCKS);
+        edgeEdgeHvpConfig.Uniform("numIHessians", (unsigned int)(lastTotalCollisions * 16));
+        dispatcher->Dispatch("ihvp.comp", edgeEdgeHvpConfig);
+        
         
     }
 
@@ -186,10 +268,11 @@ private:
     const std::string SPRING_HESSIANS = "springHessiansHessianBuilder";
     const std::string EDGE_HESSIANS = "edgeHessiansHessianBuilder";
 
-    const std::string VERTEX_HESSIANS = "vertexHessiansHessianBilder";
+    const std::string INDEX_HESSIANS = "vertexHessiansHessianBilder";
     const std::string EDGE_COLLISION_COUNTS = "edgeCollisionCountsHB";
-    const std::string PREFIXED_EDGE_COLLISION_COUNTS = "edgeCollisionCountsHB";
+    const std::string PREFIXED_EDGE_COLLISION_COUNTS = "prefixedEdgeCollisionCountsHB";
 
+    unsigned int lastTotalCollisions = 0;
 
 private:
     ComputeDispatcher* dispatcher;

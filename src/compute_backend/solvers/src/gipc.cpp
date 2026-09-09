@@ -127,7 +127,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
 
     
 
-    int MaxNewtonIterations = 50;
+    int MaxNewtonIterations = 100;
     int iteration = 0;
     double convergenceEpsilon = 0.0001;
     int totalCgIterations = 0;
@@ -368,7 +368,7 @@ bool GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         return true;
     }
 
-    int maxConjugateGradientiterations = 50;
+    int maxConjugateGradientiterations = 100;
     int i = 0;
 
     bool brokenConfig = false;
@@ -382,6 +382,7 @@ bool GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         EDGES,
         springStiffness,
         barrierEpsilon,
+        barrierStiffness,
         stepSettings.deltaTime
     );
 
@@ -397,7 +398,7 @@ bool GIPC::newtonStep(SimulationSettings& stepSettings, int* totalCgIterations){
         //initialAP(stepSettings); // sets AP values to inertal and gravity hessian, reset each iteration
         //springAP(stepSettings); // add to AP
         contactUtility->BoundaryAP(stepSettings, X, P, AP,  barrierStiffness, barrierEpsilon);
-        contactUtility->EdgeBarrierAP(stepSettings, X, EDGES, P, AP,  barrierStiffness, barrierEpsilon);
+        //contactUtility->EdgeBarrierAP(stepSettings, X, EDGES, P, AP,  barrierStiffness, barrierEpsilon);
 
 
         double pAp = ComputeUtilities::Double3Dot(

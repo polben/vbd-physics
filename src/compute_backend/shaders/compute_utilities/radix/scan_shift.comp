@@ -5,7 +5,7 @@ layout(local_size_x = 64) in;
 uniform uint numElements;
 uniform uint elementSize;
 
-layout(std430, binding = 0) buffer OriginalValues
+layout(std430, binding = 0) readonly buffer OriginalValues
 {
     uint originalValues[];
 };
