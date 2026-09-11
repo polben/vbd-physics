@@ -1,17 +1,72 @@
 #include "contact_utilities.h"
 #include "bvh_builder.h"
+#include "compute_buffer_manager.h"
 #include "compute_dispatcher.h"
 #include "compute_utilities.h"
 #include "dispatch_config.h"
 #include "graphics_data.h"
 #include "scalars_math.h"
 #include "simulation_settings.h"
+#include <cmath>
 #include <vector>
 
 
 ContactUtility::ContactUtility(ComputeDispatcher* dispatcher, BvhBuilder* bvhBuilder){
     this->dispatcher = dispatcher;
     this->bvhBuilder = bvhBuilder;
+}
+
+double barrier_second_derivative(
+    double d,
+    double dHat)
+{
+    return -2.0 * std::log(d / dHat)
+         + ((dHat - d) * (dHat + 3.0 * d))
+           / (d * d);
+}
+
+double ContactUtility::CalculateK(
+    const SimulationSettings& stepSettings, 
+    const std::string& GRADIENT, 
+    const std::string& BARRIER_GRADIENT,
+    double characteristicLengh,
+    double barrierEpsilon
+){
+    ComputeBufferManager* bm = dispatcher->GetBufferManager();
+
+    // min for k, barriers and energies balance
+
+    int numGradients = bm->NumElements(GRADIENT);
+
+
+    double numerator = ComputeUtilities::Double3Dot(dispatcher, numGradients,
+        GRADIENT, BARRIER_GRADIENT);
+    double denominator = ComputeUtilities::Double3Dot(dispatcher, numGradients,
+        BARRIER_GRADIENT, BARRIER_GRADIENT);
+
+    
+    if (denominator <= 0.0){
+        return 0.0;
+    }
+
+    double k = -numerator / denominator;
+
+    double avgNodalMass = 1.0;
+
+    double dMin = 1e-8 * characteristicLengh;
+    double bMax = barrier_second_derivative(dMin, barrierEpsilon);
+
+    double characteristicBarrier = 4.0 * 1e-16 * characteristicLengh * characteristicLengh * bMax;
+
+    //std::cout << characteristicBarrier << std::endl;
+
+    double Kmin = (1e11 * avgNodalMass) / characteristicBarrier;
+    double Kmax = 100 * Kmin;
+
+    k = std::min(Kmax, std::max(Kmin, k));
+
+    return k;
+
 }
 
 void ContactUtility::BoundaryGradient(const SimulationSettings& stepSettings, const std::string& X, const std::string& GRADIENT,

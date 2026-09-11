@@ -59,6 +59,7 @@ double PotentialEvaluator::TotalPotentialEnergy(
         DISTANCE_CONSTRAINTS
     );
 
+    // todo: review energy terms and line search
     BoundaryBarrierEnergy(
         POTENTIAL_ENERGY_OUT,
         numVertices, 
@@ -69,7 +70,7 @@ double PotentialEvaluator::TotalPotentialEnergy(
     );
 
 
-    /*
+    
     EdgeBarrierEnergy(
         POTENTIAL_ENERGY_OUT,
         numEdges,
@@ -78,7 +79,7 @@ double PotentialEvaluator::TotalPotentialEnergy(
         barrierEpsilon,
         POSITIONS,
         EDGES
-    );*/
+    );
 
 
     std::vector<double> potentials;

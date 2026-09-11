@@ -41,6 +41,14 @@ public:
         ComputeDispatcher* dispatcher
     );
 
+    double CalculateK(
+        const SimulationSettings& stepSettings, 
+        const std::string& GRADIENT, 
+        const std::string& BARRIER_GRADIENT,
+        double characteristicLengh,
+        double barrierEpsilon
+    );
+
 private:
     ComputeDispatcher* dispatcher;
     BvhBuilder* bvhBuilder;

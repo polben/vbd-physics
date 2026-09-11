@@ -1,0 +1,45 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+struct double3
+{
+    double x;
+    double y;
+    double z;
+};
+
+dvec3 d3in(double3 value)
+{
+    return dvec3(value.x, value.y, value.z);
+}
+
+double3 d3out(dvec3 value)
+{
+    double3 result;
+
+    result.x = value.x;
+    result.y = value.y;
+    result.z = value.z;
+
+    return result;
+}
+
+
+uniform uint numElements;
+
+
+layout(std430, binding = 0) buffer DstD3Buff
+{
+    double3 dst[];
+};
+
+
+void main(){
+
+    if(gl_GlobalInvocationID.x >= numElements){
+        return;
+    }
+
+    dst[gl_GlobalInvocationID.x] = double3(0,0,0);
+}

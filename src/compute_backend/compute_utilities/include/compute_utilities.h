@@ -32,6 +32,65 @@ class ComputeUtilities{
 
 public:
 
+static void ZeroD3(
+    ComputeDispatcher* dispatcher,
+    const std::string& DST_D3)
+{
+    ComputeBufferManager* bm = dispatcher->GetBufferManager();
+
+    int numElements = bm->NumElements(DST_D3);
+
+    if(numElements <= 0){
+        std::cerr << "cant zero a zero len buffer\n";
+        return;
+    }
+
+
+    DispatchConfig zeroConfig(numElements);
+    zeroConfig.Buffer(DST_D3);
+    zeroConfig.Uniform("numElements", (unsigned int)numElements);
+    dispatcher->Dispatch("zero_d3.comp", zeroConfig);
+
+}
+
+static void AddD3(
+    ComputeDispatcher* dispatcher,
+    const std::string& SRC_D3,
+    const std::string& DST_D3,
+    double barrierStiffness
+)
+{
+    ComputeBufferManager* bm = dispatcher->GetBufferManager();
+
+    int numElementsSrc = bm->NumElements(SRC_D3);
+
+    if(numElementsSrc <= 0){
+        std::cerr << "src is zero length\n";
+        return;
+    }
+
+    int numElementsDst = bm->NumElements(DST_D3);
+
+    if(numElementsDst <= 0){
+        std::cerr << "dst is zero length\n";
+        return;
+    }
+
+    if(numElementsDst != numElementsSrc){
+        std::cerr << "src and dst not equal\n";
+        return;
+    }
+
+
+    DispatchConfig addConfig(numElementsDst);
+    addConfig.Buffer(SRC_D3); // todo: segfault if i dont bind the first buffer here
+    addConfig.Buffer(DST_D3);
+    addConfig.Uniform("numElements", (unsigned int)numElementsDst);
+    addConfig.Uniform("barrierStiffnessXD", (double)barrierStiffness);
+    dispatcher->Dispatch("add_d3.comp", addConfig);
+    
+}
+
 static double Double3MaxLengthSquared(
     ComputeDispatcher* dispatcher,
     int numElements,

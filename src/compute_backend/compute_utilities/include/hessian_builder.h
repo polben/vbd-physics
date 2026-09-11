@@ -38,6 +38,8 @@ struct ihessian{
 class HessianBuilder{
 
 public:
+    unsigned int totalIHessians = 0;
+
     HessianBuilder(ComputeDispatcher* dispatcher, BvhBuilder* bvhBuilder){
         this->dispatcher = dispatcher;
         this->bvhBuilder = bvhBuilder;
@@ -251,7 +253,6 @@ public:
 
         totalIHessians = inertaHessians + springHessians + edgeCollisionHessians + boundaryHessians;
 
-        //std::cout << "Total hessian entries=" << totalIHessians << std::endl;
     }
 
     void HVP(
@@ -292,7 +293,6 @@ private:
     const std::string EDGE_COLLISION_COUNTS = "edgeCollisionCountsHB";
     const std::string PREFIXED_EDGE_COLLISION_COUNTS = "prefixedEdgeCollisionCountsHB";
 
-    unsigned int totalIHessians = 0;
 
 private:
     ComputeDispatcher* dispatcher;
