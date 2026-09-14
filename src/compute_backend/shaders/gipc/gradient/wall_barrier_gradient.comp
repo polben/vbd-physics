@@ -98,13 +98,18 @@ double dlog(double value){
     return double(log(float(value)));
 }
 
-double dpow(double value, double power){
-    return double(pow(float(value), float(power)));
-}
+double barrier_derivative(
+    double d,
+    double dhat)
+{
+    if (d <= 0.0 || d >= dhat) {
+        return 0.0;
+    }
 
-
-double barrier_derivative(double d){
-    return -2 * (d - barrierEpsilon) * dlog(d / barrierEpsilon) - dpow(d - barrierEpsilon, 2.0) / d; 
+    return (dhat - d)
+        * (2.0 * dlog(d / dhat)
+        - dhat / d
+        + 1.0);
 }
 
 dvec3 point_wall_derivative(dvec3 v0, int wallIdx){
@@ -139,7 +144,7 @@ void main()
 
         dvec3 distance_jacobian = point_wall_derivative(v0, wallIdx);
 
-        g += distance_jacobian * barrier_derivative(d);
+        g += distance_jacobian * barrier_derivative(d, barrierEpsilon);
     }
 
     dvec3 oldGradient = d3in(gradients[vertexIdx]);

@@ -1,5 +1,6 @@
 #include "app.h"
 
+#include <algorithm>
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
 #include <iostream>
@@ -8,11 +9,16 @@
 #include <chrono>
 #include <thread>
 
+#include "activate_context.h"
+#include "compute_buffer_manager.h"
+#include "compute_dispatcher.h"
 #include "editor_window.h"
+#include "empty_3d_window.h"
 #include "opengl_context.h"
 #include "experimental_sim_window.h"
 #include "simulation_window.h"
-
+#include "test_compute_utilities.h"
+#include "test_context.h"
 
 Application::Application() {
     glfwSetErrorCallback(Application::glfwErrorCallback);
@@ -40,9 +46,32 @@ Application::~Application()
     }
 }
 
+bool Application::test(){
+    std::cout << "Running tests\n";
 
-void Application::run()
-{
+    std::unique_ptr<OpenglContext> testContext = std::make_unique<TestContext>(this);
+
+    ActivateContext active(testContext.get());
+
+    testContext->update();
+
+    
+    std::unique_ptr<ComputeBufferManager> bm = std::make_unique<ComputeBufferManager>(testContext.get());
+    std::unique_ptr<ComputeDispatcher> dispatcher = std::make_unique<ComputeDispatcher>(testContext.get(), bm.get());
+
+     
+    
+    if(!ComputeUtilTest::TestComputeUtils(dispatcher)){
+        return false;
+    }
+    
+
+    
+
+    return true;
+}
+
+void Application::init(){
     // Uses dedicated GPU    
     bool beastMode = true;
     // some shaders wont compile, glLinkProgram() loops for long long time on alder lake
@@ -59,6 +88,11 @@ void Application::run()
         std::cerr << "Cannot run application, startup failed" << std::endl;
         return;
     }
+}
+
+void Application::run()
+{
+    
 
     auto tmp = AddContext<EditorWindow>(this);
     //auto tmp = AddContext<SimulationWindow>(this);

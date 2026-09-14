@@ -91,17 +91,36 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
     double convergenceEpsilon = 0.0001;
     int totalCgIterations = 0;
     
-    /*if(!TestEnergy(stepSettings)){
-        std::cerr << "Energies did not match\n";
-        //failedToConverge = true;
-        //return;
-    } */
+    
+
+    daabb sceneDab = bvhBuilder->BuildEdgeBvh(
+        X,
+        EDGES,
+        barrierEpsilon
+    );
+
+    float3 sceneMin;
+    sceneMin.x = sceneDab.min.x;
+    sceneMin.y = sceneDab.min.y;
+    sceneMin.z = sceneDab.min.z;
+    float3 sceneMax;
+    sceneMax.x = sceneDab.max.x;
+    sceneMax.y = sceneDab.max.y;
+    sceneMax.z = sceneDab.max.z;
+
+    const double bboxDiagonal =
+        static_cast<double>(
+            float3::length(sceneMax - sceneMin));
+
+    contactUtility->InitializeAdaptiveK(
+        bboxDiagonal,
+        barrierEpsilon);
 
     
 
     while(iteration < MaxNewtonIterations){
 
-        bvhBuilder->BuildEdgeBvh(
+        daabb sceneDab = bvhBuilder->BuildEdgeBvh(
             X, 
             EDGES, 
             barrierEpsilon
@@ -118,15 +137,15 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
         contactUtility->BoundaryGradient(stepSettings, X, BARRIER_GRADIENT, /*barrierStiffness*/1.0, barrierEpsilon);
         contactUtility->EdgeBarrierGradient(stepSettings, X, EDGES, BARRIER_GRADIENT, debugData,  /*barrierStiffness*/1.0, barrierEpsilon);
 
-        // todo: this needs some revision
-        double k = 1000000000.0; /*contactUtility->CalculateK(
-            stepSettings, 
-            GRADIENT,
-            BARRIER_GRADIENT,
-            characteristicLength,
-            barrierEpsilon
-        );*/
+        double barrierGradientNorm = ComputeUtilities::Double3Dot(
+            dispatcher.get(), NumVertices(), BARRIER_GRADIENT, BARRIER_GRADIENT);
 
+
+        // todo: this needs some revision
+        double k = 1000000.0; /*contactUtility->AdaptiveK(
+            GRADIENT,
+            BARRIER_GRADIENT
+        );*/
 
         ComputeUtilities::AddD3(dispatcher.get(), 
             BARRIER_GRADIENT,
@@ -134,7 +153,13 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
             k
         );
 
-        //std::cout << k << std::endl;
+        // std::cout << "k: " << k << std::endl;
+        /*std::cout << "min scene D: " << contactUtility->MinSceneDistance(
+            stepSettings, 
+            POSITION,
+            EDGES,
+            dispatcher.get()
+        ) << std::endl;*/
 
         bool validNewton = newtonStep(stepSettings, &totalCgIterations, k);
         if(!validNewton){

@@ -52,13 +52,15 @@ add_library(corelibs
 
     src/compute_backend/dispatch_utilities/src/compute_dispatcher.cpp
     src/compute_backend/dispatch_utilities/src/dispatch_config.cpp
+    src/compute_backend/dispatch_utilities/src/compute_linker.cpp
 
     src/compute_backend/simulation/src/mesh_binder.cpp
     src/compute_backend/simulation/src/fem_loader.cpp
     src/compute_backend/simulation/src/simulation_container.cpp
 
-    src/compute_backend/solvers/src/solver_base.cpp
-    src/compute_backend/solvers/src/gipc.cpp
+    src/compute_backend/solvers/base/src/solver_base.cpp
+    src/compute_backend/solvers/ipc/src/gipc.cpp
+    src/compute_backend/solvers/ipc/src/ipc_math.cpp
 
 
     # data and algorithms
@@ -151,10 +153,12 @@ target_include_directories(corelibs PUBLIC
     # compute backend
     src/compute_backend/shader_utils/include
     src/compute_backend/simulation/include
-    src/compute_backend/solvers/include
+    src/compute_backend/solvers/base/include
+    src/compute_backend/solvers/ipc/include
 
     src/compute_backend/dispatch_utilities/include
     src/compute_backend/compute_utilities/include
+    src/compute_backend/compute_utilities/tests
 
 
 

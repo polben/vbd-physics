@@ -25,49 +25,126 @@ double barrier_second_derivative(
            / (d * d);
 }
 
-double ContactUtility::CalculateK(
-    const SimulationSettings& stepSettings, 
-    const std::string& GRADIENT, 
-    const std::string& BARRIER_GRADIENT,
-    double characteristicLengh,
-    double barrierEpsilon
-){
-    ComputeBufferManager* bm = dispatcher->GetBufferManager();
+void ContactUtility::InitializeAdaptiveK(
+    double bboxDiagonal,
+    double barrierEpsilon)
+{
+    const double dhat = barrierEpsilon;
 
-    // min for k, barriers and energies balance
+    const double dhatSquared = dhat * dhat;
+    const double dminSquared = dmin * dmin;
 
-    int numGradients = bm->NumElements(GRADIENT);
+    double d0 =
+        1e-8 * bboxDiagonal + dmin;
 
+    d0 *= d0;
 
-    double numerator = ComputeUtilities::Double3Dot(dispatcher, numGradients,
-        GRADIENT, BARRIER_GRADIENT);
-    double denominator = ComputeUtilities::Double3Dot(dispatcher, numGradients,
-        BARRIER_GRADIENT, BARRIER_GRADIENT);
-
-    
-    if (denominator <= 0.0){
-        return 0.0;
+    if (d0 - dminSquared
+        >= 2.0 * dmin * dhat + dhatSquared)
+    {
+        d0 =
+            dmin * dhat
+            + 0.5 * dhatSquared;
     }
 
-    double k = -numerator / denominator;
+    const double barrierHessian =
+        4.0 * d0 *
+        barrier_second_derivative(
+            d0 - dminSquared,
+            2.0 * dmin * dhat + dhatSquared);
 
-    double avgNodalMass = 1.0;
+    const double average_mass = 1.0;
 
-    double dMin = 1e-8 * characteristicLengh;
-    double bMax = barrier_second_derivative(dMin, barrierEpsilon);
+    min_barrier_stiffness =
+        min_barrier_stiffness_scale
+        * average_mass
+        / barrierHessian;
 
-    double characteristicBarrier = 4.0 * 1e-16 * characteristicLengh * characteristicLengh * bMax;
+    max_barrier_stiffness =
+        100.0 * min_barrier_stiffness;
 
-    //std::cout << characteristicBarrier << std::endl;
-
-    double Kmin = (1e11 * avgNodalMass) / characteristicBarrier;
-    double Kmax = 100 * Kmin;
-
-    k = std::min(Kmax, std::max(Kmin, k));
-
-    return k;
+    /*std::cout
+    << "bboxDiagonal = " << bboxDiagonal
+    << "\nbarrierEpsilon = " << barrierEpsilon
+    << "\nd0 = " << d0
+    << "\nbarrierHessian = " << barrierHessian
+    << "\nKmin = " << min_barrier_stiffness
+    << "\nKmax = " << max_barrier_stiffness
+    << std::endl;*/
 
 }
+
+
+double ContactUtility::AdaptiveK(
+    const std::string& GRADIENT,
+    const std::string& BARRIER_GRADIENT)
+{
+    ComputeBufferManager* bm =
+        dispatcher->GetBufferManager();
+
+    const int numGradients =
+        bm->NumElements(GRADIENT);
+
+    const double numerator =
+        ComputeUtilities::Double3Dot(
+            dispatcher,
+            numGradients,
+            GRADIENT,
+            BARRIER_GRADIENT);
+
+    const double denominator =
+        ComputeUtilities::Double3Dot(
+            dispatcher,
+            numGradients,
+            BARRIER_GRADIENT,
+            BARRIER_GRADIENT);
+
+    
+
+
+    double k = 1.0;
+
+    if (denominator > 0.0)
+    {
+        k = -numerator / denominator;
+    }
+
+    
+         std::cout
+    << "numerator   = " << numerator << "\n"
+    << "denominator = " << denominator << "\n"
+    << "raw k       = " << k << "\n"
+    << "Kmin        = " << min_barrier_stiffness << "\n"
+    << "Kmax        = " << max_barrier_stiffness << "\n"
+    << "clamped k   = "
+    << std::clamp(k,
+                  min_barrier_stiffness,
+                  max_barrier_stiffness)
+    << "\n";
+    
+
+k = std::clamp(
+    k,
+    min_barrier_stiffness,
+    max_barrier_stiffness);
+
+    /*
+std::cout
+    << "clamped k = " << k
+    << std::endl;
+
+    std::cout
+    << "||barrier grad|| = "
+    << std::sqrt(denominator)
+    << "\n"
+    << "||k barrier grad|| = "
+    << std::abs(k) * std::sqrt(denominator)
+    << "\n";*/
+    
+return k;
+
+}
+
 
 void ContactUtility::BoundaryGradient(const SimulationSettings& stepSettings, const std::string& X, const std::string& GRADIENT,
     double barrierStiffness, double barrierEpsilon
@@ -178,11 +255,28 @@ void ContactUtility::EdgeBarrierAP(
     dispatcher->Dispatch("edge_barrier_hessian.comp", edgeBarrierHessian);
 }
 
+double ContactUtility::MinSceneDistance(
+    const SimulationSettings& stepSettings, 
+    const std::string& POSITIONS,
+    const std::string& EDGES,
+    ComputeDispatcher* dispatcher
+){
+    double minEdgeDistance = MinEdgeDistance(POSITIONS, EDGES, dispatcher);
+    daabb boundary;
+    boundary.min = stepSettings.bounds.min;
+    boundary.max = stepSettings.bounds.max;
+    double minVertexBoundaryDistance = VertexWallMinDistance(POSITIONS, boundary, dispatcher);
+
+    return std::min(minEdgeDistance, minVertexBoundaryDistance);
+}
+
 double ContactUtility::MinEdgeDistance(
     const std::string& POSITIONS,
     const std::string& EDGES,
     ComputeDispatcher* dispatcher
 ){
+
+    // todo: this is o^2 edge loop
     int numEdges = dispatcher->GetBufferManager()->NumElements(EDGES);
 
     std::string minDistanceBffer = "MinDistanceEdgeDebug";
@@ -215,7 +309,6 @@ double ContactUtility::VertexWallMinDistance(
     ComputeDispatcher* dispatcher
 ){
     int numVertices = dispatcher->GetBufferManager()->NumElements(POSITIONS);
-
     std::string minWallDistances = "MinWallDistanceDebug";
 
     ComputeUtilities::ensureBuffer<double>(minWallDistances, numVertices, dispatcher->GetBufferManager());

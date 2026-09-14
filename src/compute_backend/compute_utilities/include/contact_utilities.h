@@ -35,24 +35,40 @@ public:
         ComputeDispatcher* dispatcher
     );
 
+    static double MinSceneDistance(
+        const SimulationSettings& stepSettings, 
+        const std::string& POSITIONS,
+        const std::string& EDGES,
+        ComputeDispatcher* dispatcher
+    );
+
+
     static double VertexWallMinDistance(
         const std::string& POSITIONS,
         const daabb& boundary,
         ComputeDispatcher* dispatcher
     );
 
-    double CalculateK(
-        const SimulationSettings& stepSettings, 
-        const std::string& GRADIENT, 
-        const std::string& BARRIER_GRADIENT,
-        double characteristicLengh,
+    void InitializeAdaptiveK(
+        double bboxDiagonal,
         double barrierEpsilon
+    );
+
+    double AdaptiveK(
+        const std::string& GRADIENT,
+        const std::string& BARRIER_GRADIENT
     );
 
 private:
     ComputeDispatcher* dispatcher;
     BvhBuilder* bvhBuilder;
     
+    double min_barrier_stiffness = 0.0;
+    double max_barrier_stiffness = 0.0;
+
+    double dmin = 0.1;
+    double min_barrier_stiffness_scale = 1e11;
+
 
     const std::string LOCK_BUFFER = "contactLocks";
 };

@@ -648,17 +648,17 @@ double dlog(double v){
 }
 
 
-double barrier_derivative_squared(
-    double d2,
-    double dhat2)
+double barrier_derivative(
+    double d,
+    double dhat)
 {
-    if (d2 <= 0.0 || d2 >= dhat2) {
+    if (d <= 0.0 || d >= dhat) {
         return 0.0;
     }
 
-    return (dhat2 - d2)
-        * (2.0 * dlog(d2 / dhat2)
-        - dhat2 / d2
+    return (dhat - d)
+        * (2.0 * dlog(d / dhat)
+        - dhat / d
         + 1.0);
 }
 
@@ -666,11 +666,10 @@ void calculate_edge_edge_barrier(
         dvec3 a0,      dvec3 a1,      dvec3 b0,      dvec3 b1,
     out dvec3 ga0, out dvec3 ga1, out dvec3 gb0, out dvec3 gb1
 ){
-    double dhatSq = barrierEpsilon * barrierEpsilon;
-
     double dSq = edge_edge_distance(a0, a1, b0, b1);
+    double d = sqrt(dSq);
 
-    if(dSq <= 0.0 || dSq >= dhatSq){
+    if(d <= 0.0 || d >= barrierEpsilon){
         ga0 = dvec3(0);
         ga1 = dvec3(0);
         gb0 = dvec3(0);
@@ -680,13 +679,18 @@ void calculate_edge_edge_barrier(
 
     dvec12 grad = edge_edge_distance_gradient(a0, a1, b0, b1);
 
-    double barrier = barrier_derivative_squared(dSq, dhatSq);
+    // grad = ∂(d²)/∂x
+    // barrier = ∂b/∂d
+    // therefore ∂b/∂x = barrier/(2d) * ∂(d²)/∂x
+    double barrier = barrier_derivative(d, barrierEpsilon);
+    double coefficient = 1.0 / (2.0 * d);
 
+    double chainedBarrier = barrier * coefficient;
 
-    ga0 = grad.v0 * barrier * barrierStiffness * deltatime * deltatime;
-    ga1 = grad.v1 * barrier * barrierStiffness * deltatime * deltatime;
-    gb0 = grad.v2 * barrier * barrierStiffness * deltatime * deltatime;
-    gb1 = grad.v3 * barrier * barrierStiffness * deltatime * deltatime;
+    ga0 = grad.v0 * chainedBarrier * barrierStiffness * deltatime * deltatime;
+    ga1 = grad.v1 * chainedBarrier * barrierStiffness * deltatime * deltatime;
+    gb0 = grad.v2 * chainedBarrier * barrierStiffness * deltatime * deltatime;
+    gb1 = grad.v3 * chainedBarrier * barrierStiffness * deltatime * deltatime;
 
 }
 

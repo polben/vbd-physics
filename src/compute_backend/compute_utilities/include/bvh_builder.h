@@ -23,7 +23,7 @@ class BvhBuilder{
 public:
     BvhBuilder(ComputeDispatcher* dispatcher);
 
-    void BuildEdgeBvh(const std::string& positions, const std::string& edges, double barrierEpsilon, GraphicsData* debugData = nullptr, double* elapsed = nullptr);
+    daabb BuildEdgeBvh(const std::string& positions, const std::string& edges, double barrierEpsilon, GraphicsData* debugData = nullptr, double* elapsed = nullptr);
     void UpdateEnlargeEdge(const std::string& positions, const std::string& displacements, const std::string& edges, double barrierEpsilon, GraphicsData* debugData = nullptr);
     static void TestEdgeBvh(
         ComputeDispatcher* dispatcher,

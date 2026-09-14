@@ -11,6 +11,8 @@ public:
     ~Application();
 
     void run();
+    bool test();
+    void init();
 
     template<typename T>
     [[nodiscard]]

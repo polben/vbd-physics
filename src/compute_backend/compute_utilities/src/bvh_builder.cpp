@@ -71,11 +71,11 @@ void BvhBuilder::UpdateEnlargeEdge(const std::string& positions, const std::stri
 
 }
 
-void BvhBuilder::BuildEdgeBvh(const std::string& positions, const std::string& edges, double barrierEpsilon, GraphicsData* debugData, double* elapsed){
+daabb BvhBuilder::BuildEdgeBvh(const std::string& positions, const std::string& edges, double barrierEpsilon, GraphicsData* debugData, double* elapsed){
     int numEdges = bufferManager->NumElements(edges);
     if(numEdges <= 0){
         std::cerr << "no edges provided" << std::endl;
-        return;
+        return daabb();
     }
 
     const int totalNodes = numEdges * 2 - 1;
@@ -265,7 +265,7 @@ void BvhBuilder::BuildEdgeBvh(const std::string& positions, const std::string& e
         }
     }
     
-    
+    return dabUnions;
 }
 
 bool error = false;
