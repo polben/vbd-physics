@@ -30,6 +30,15 @@ public:
 public:
     dvec3 operator-() const;
 
+    dvec3 operator+=(const dvec3& rhs);
+    dvec3 operator+(const dvec3& rhs) const;
+
+    dvec3 operator-=(const dvec3& rhs);
+    dvec3 operator-(const dvec3& rhs) const;
+
+    dvec3 operator*=(double scalar);
+    dvec3 operator/=(double scalar);
+
 private:
     // testing against opengl operators
     void pad0(){

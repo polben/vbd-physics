@@ -1,6 +1,90 @@
 #include <gtest/gtest.h>
 
-TEST(MathTest, BasicAddition)
+#include "double_math.h"
+
+TEST(DoubleMathTest, DVec3UnaryMinus)
 {
-    EXPECT_EQ(2 + 2, 4);
+    dvec3 a(1.0, -2.0, 3.0);
+
+    dvec3 result = -a;
+
+    EXPECT_DOUBLE_EQ(result.x, -1.0);
+    EXPECT_DOUBLE_EQ(result.y, 2.0);
+    EXPECT_DOUBLE_EQ(result.z, -3.0);
+}
+
+
+TEST(DoubleMathTest, DVec3Addition)
+{
+    dvec3 a(1.0, 2.0, 3.0);
+    dvec3 b(4.0, 5.0, 6.0);
+
+    dvec3 result = a + b;
+
+    EXPECT_DOUBLE_EQ(result.x, 5.0);
+    EXPECT_DOUBLE_EQ(result.y, 7.0);
+    EXPECT_DOUBLE_EQ(result.z, 9.0);
+}
+
+
+TEST(DoubleMathTest, DVec3Subtraction)
+{
+    dvec3 a(5.0, 7.0, 9.0);
+    dvec3 b(1.0, 2.0, 3.0);
+
+    dvec3 result = a - b;
+
+    EXPECT_DOUBLE_EQ(result.x, 4.0);
+    EXPECT_DOUBLE_EQ(result.y, 5.0);
+    EXPECT_DOUBLE_EQ(result.z, 6.0);
+}
+
+
+TEST(DoubleMathTest, DVec3AdditionAssignment)
+{
+    dvec3 a(1.0, 2.0, 3.0);
+    dvec3 b(4.0, 5.0, 6.0);
+
+    a += b;
+
+    EXPECT_DOUBLE_EQ(a.x, 5.0);
+    EXPECT_DOUBLE_EQ(a.y, 7.0);
+    EXPECT_DOUBLE_EQ(a.z, 9.0);
+}
+
+
+TEST(DoubleMathTest, DVec3SubtractionAssignment)
+{
+    dvec3 a(5.0, 7.0, 9.0);
+    dvec3 b(1.0, 2.0, 3.0);
+
+    a -= b;
+
+    EXPECT_DOUBLE_EQ(a.x, 4.0);
+    EXPECT_DOUBLE_EQ(a.y, 5.0);
+    EXPECT_DOUBLE_EQ(a.z, 6.0);
+}
+
+
+TEST(DoubleMathTest, DVec3ScalarMultiplication)
+{
+    dvec3 a(1.0, 2.0, 3.0);
+
+    a *= 2.0;
+
+    EXPECT_DOUBLE_EQ(a.x, 2.0);
+    EXPECT_DOUBLE_EQ(a.y, 4.0);
+    EXPECT_DOUBLE_EQ(a.z, 6.0);
+}
+
+
+TEST(DoubleMathTest, DVec3ScalarDivision)
+{
+    dvec3 a(2.0, 4.0, 6.0);
+
+    a /= 2.0;
+
+    EXPECT_DOUBLE_EQ(a.x, 1.0);
+    EXPECT_DOUBLE_EQ(a.y, 2.0);
+    EXPECT_DOUBLE_EQ(a.z, 3.0);
 }
