@@ -1,6 +1,7 @@
 #include "potential_evaluator.h"
 #include "compute_utilities.h"
 #include "dispatch_config.h"
+#include "double_math.h"
 #include "scalars_math.h"
 #include <vector>
 

@@ -20,6 +20,7 @@
 #include "test_compute_utilities.h"
 #include "test_context.h"
 
+
 Application::Application() {
     glfwSetErrorCallback(Application::glfwErrorCallback);
 
@@ -64,6 +65,9 @@ bool Application::test(){
     if(!ComputeUtilTest::TestComputeUtils(dispatcher)){
         return false;
     }
+    
+
+    
     
 
     

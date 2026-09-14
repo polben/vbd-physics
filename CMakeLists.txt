@@ -19,6 +19,7 @@ list(APPEND CMAKE_PREFIX_PATH
 find_package(pxr REQUIRED)
 
 add_subdirectory(external/Eigen)
+add_subdirectory(external/googletest)
 
 
 add_library(corelibs
@@ -65,6 +66,7 @@ add_library(corelibs
 
     # data and algorithms
     src/data/math/src/scalars.cpp
+    src/data/math/src/double_math.cpp
 
 
 
@@ -175,6 +177,7 @@ target_include_directories(corelibs PUBLIC
     # data
     src/data/math/include
     src/data/3d/include
+    src/data/math/test
 
 
     # windowing
@@ -210,6 +213,7 @@ target_include_directories(corelibs PUBLIC
 )
 
 
+
 target_link_libraries(corelibs PUBLIC
     OpenGL::GL
     glfw
@@ -230,6 +234,21 @@ add_executable(vbd_physics
 target_link_libraries(vbd_physics PRIVATE
     corelibs
 )
+
+enable_testing()
+
+add_executable(unit_tests
+    src/data/math/test/double_math_test.cpp
+)
+
+target_link_libraries(unit_tests
+    PRIVATE
+        corelibs
+        GTest::gtest_main
+)
+
+include(GoogleTest)
+gtest_discover_tests(unit_tests)
 
 
 target_compile_definitions(corelibs PUBLIC
