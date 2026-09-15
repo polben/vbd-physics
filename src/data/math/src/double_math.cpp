@@ -1,4 +1,5 @@
 #include "double_math.h"
+#include <cmath>
 
 
 const dvec3 dvec3::one{
@@ -74,6 +75,16 @@ dvec3 dvec3::operator/=(double scalar)
     return *this;
 }
 
+dvec3 dvec3::operator/(double scalar)
+{
+    x /= scalar;
+    y /= scalar;
+    z /= scalar;
+
+    return *this;
+}
+
+
 
 
 const dmat3 dmat3::identity{
@@ -81,3 +92,11 @@ const dmat3 dmat3::identity{
     dvec3(0, 1, 0),
     dvec3(0, 0, 1)
 };
+
+dvec3 dmat3::operator*(const dvec3& v){
+    dvec3 ret;
+    ret.x = c0.x * v.x + c1.x * v.y + c2.x * v.z;
+    ret.y = c0.y * v.x + c1.y * v.y + c2.y * v.z;
+    ret.z = c0.z * v.x + c1.z * v.y + c2.z * v.z;
+    return ret;
+}

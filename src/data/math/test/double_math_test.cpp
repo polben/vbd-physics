@@ -1,3 +1,4 @@
+#include <cmath>
 #include <gtest/gtest.h>
 
 #include "double_math.h"
@@ -87,4 +88,29 @@ TEST(DoubleMathTest, DVec3ScalarDivision)
     EXPECT_DOUBLE_EQ(a.x, 1.0);
     EXPECT_DOUBLE_EQ(a.y, 2.0);
     EXPECT_DOUBLE_EQ(a.z, 3.0);
+}
+
+
+TEST(DoubleMathTest, DVec3LengthNormDot)
+{
+    dvec3 a(1, 1, 1);
+
+    double l = length(a);
+
+    EXPECT_DOUBLE_EQ(l, std::sqrt(3.0));
+
+    a = dvec3(0);
+    a.x = 2;
+
+    l = length(a);
+
+    EXPECT_DOUBLE_EQ(l, 2.0);
+
+    dvec3 n = dvec3(2,0,0);
+    n = normalize(n);
+
+    EXPECT_DOUBLE_EQ(n.x, 1);
+    EXPECT_DOUBLE_EQ(n.y, 0);
+    EXPECT_DOUBLE_EQ(n.z, 0);
+
 }

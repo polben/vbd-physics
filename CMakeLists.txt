@@ -239,6 +239,7 @@ enable_testing()
 
 add_executable(unit_tests
     src/data/math/test/double_math_test.cpp
+    src/data/math/test/gpu_double_math_test.cpp
 )
 
 target_link_libraries(unit_tests

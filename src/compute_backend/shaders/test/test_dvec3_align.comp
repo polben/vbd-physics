@@ -1,0 +1,33 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+
+uniform uint numElements;
+
+layout(std430, binding = 0) buffer DVecsIn
+{
+    dvec3 vIn[];
+};
+
+layout(std430, binding = 1) buffer DVecsOut
+{
+    dvec3 vOut[];
+};
+
+void main(){
+
+    uint idx = gl_GlobalInvocationID.x;
+
+    if(idx >= numElements){
+        return;
+    }
+
+    dvec3 sum = dvec3(0);
+
+    for(int i = 0; i < idx; i++){
+        sum += vIn[i];
+    }
+
+    vOut[idx] = sum;
+}

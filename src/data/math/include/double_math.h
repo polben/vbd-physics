@@ -1,7 +1,7 @@
 #pragma once
 
 
-
+#include <cmath>
 struct dvec3{
     double x;
     double y;
@@ -38,6 +38,7 @@ public:
 
     dvec3 operator*=(double scalar);
     dvec3 operator/=(double scalar);
+    dvec3 operator/(double scalar);
 
 private:
     // testing against opengl operators
@@ -53,10 +54,39 @@ public:
 
 
 struct dmat3{
+
+public:
     dvec3 c0;
     dvec3 c1;
     dvec3 c2;
 
     static const dmat3 identity;
+
+    dmat3(){
+        this->c0 = dmat3::identity.c0;
+        this->c1 = dmat3::identity.c1;
+        this->c2 = dmat3::identity.c2;
+    }
+
+    dmat3(const dvec3& c0, const dvec3& c1, const dvec3& c2){
+        this->c0 = c0;
+        this->c1 = c1;
+        this->c2 = c2;
+    }
+
+    
+public:
+    dvec3 operator*(const dvec3& v);
+
 };
 
+
+static inline double dot(const dvec3& lhs, const dvec3& rhs){
+    return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
+}
+static inline double length(const dvec3& v){
+    return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+}
+static inline dvec3 normalize(dvec3& v){
+    return v / length(v);
+}
