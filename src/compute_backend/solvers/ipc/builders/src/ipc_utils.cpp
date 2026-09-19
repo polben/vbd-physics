@@ -1,0 +1,39 @@
+#include "ipc_utils.h"
+#include "compute_buffer_manager.h"
+
+#include "compute_utilities.h"
+#include "dispatch_config.h"
+#include "ipc_solver.h"
+#include "solver_module.h"
+
+IpcUtils::IpcUtils(IpcSolver* solver) : IpcModule(solver){
+}
+
+void IpcUtils::InitTimestep(
+    const std::string& X0,
+    const std::string& INFOS
+){
+    ComputeBufferManager* bm = ipcSolver->BufferManager();
+    int numPositions = bm->NumElements(X0);
+
+    ComputeUtilities::ensureBuffer<dvec3>(
+        X,
+        numPositions,
+        bm
+    );
+
+    ComputeUtilities::ensureBuffer<double>(
+        M,
+        numPositions,
+        bm
+    );
+
+
+    DispatchConfig initIpcConfig(numPositions);
+    initIpcConfig.Buffer(X0);
+    initIpcConfig.Buffer(X);
+    initIpcConfig.Buffer(INFOS);
+    initIpcConfig.Buffer(M);
+    initIpcConfig.Uniform("numElements", (unsigned int)numPositions);
+    ipcSolver->Dispatcher()->Dispatch("init_ipc.comp", initIpcConfig);
+}

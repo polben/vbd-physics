@@ -43,7 +43,6 @@ add_library(corelibs
     src/compute_backend/compute_utilities/src/toi_calculator.cpp
     src/compute_backend/compute_utilities/src/contact_utilities.cpp
     src/compute_backend/compute_utilities/src/potential_evaluator.cpp
-    src/compute_backend/compute_utilities/src/hessian_builder.cpp
 
     src/compute_backend/shader_utils/src/activate_context.cpp
     src/compute_backend/shader_utils/src/compute_buffer_manager.cpp
@@ -59,9 +58,27 @@ add_library(corelibs
     src/compute_backend/simulation/src/fem_loader.cpp
     src/compute_backend/simulation/src/simulation_container.cpp
 
+    src/compute_backend/tokenizer/src/function_tokenizer.cpp
+    src/compute_backend/tokenizer/src/shared_function.cpp
+
+
+    # shared math
+    src/compute_backend/shared_math/src/ipc_potentials.cpp
+
+
+
+    # solvers base
     src/compute_backend/solvers/base/src/solver_base.cpp
-    src/compute_backend/solvers/ipc/src/gipc.cpp
-    src/compute_backend/solvers/ipc/src/ipc_math.cpp
+    src/compute_backend/solvers/base/src/solver_module.cpp
+    
+    # solvers
+    src/compute_backend/solvers/ipc/core/src/gipc.cpp
+    src/compute_backend/solvers/ipc/core/src/ipc_solver.cpp
+    src/compute_backend/solvers/ipc/builders/src/ipc_utils.cpp
+    src/compute_backend/solvers/ipc/builders/src/potential_builder.cpp
+    src/compute_backend/solvers/ipc/builders/src/gradient_builder.cpp
+    src/compute_backend/solvers/ipc/builders/src/hessian_builder.cpp
+    src/compute_backend/solvers/ipc/algorithm/src/newton_solver.cpp
 
 
     # data and algorithms
@@ -156,7 +173,11 @@ target_include_directories(corelibs PUBLIC
     src/compute_backend/shader_utils/include
     src/compute_backend/simulation/include
     src/compute_backend/solvers/base/include
-    src/compute_backend/solvers/ipc/include
+    src/compute_backend/solvers/ipc/algorithm/include
+    src/compute_backend/solvers/ipc/builders/include
+    src/compute_backend/solvers/ipc/core/include
+    src/compute_backend/shared_math/include
+    src/compute_backend/tokenizer/include
 
     src/compute_backend/dispatch_utilities/include
     src/compute_backend/compute_utilities/include
@@ -240,6 +261,15 @@ enable_testing()
 add_executable(unit_tests
     src/data/math/test/double_math_test.cpp
     src/data/math/test/gpu_double_math_test.cpp
+
+    #ipc
+    src/compute_backend/solvers/ipc/builders/test/test_ipc_utils.cpp
+    src/compute_backend/solvers/ipc/builders/test/test_potential_builder.cpp
+    src/compute_backend/tokenizer/test/test_tokenizer.cpp
+
+    src/compute_backend/dispatch_utilities/test/test_compute_linker.cpp
+
+
 )
 
 target_link_libraries(unit_tests

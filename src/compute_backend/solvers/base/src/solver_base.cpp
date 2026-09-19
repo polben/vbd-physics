@@ -1,5 +1,7 @@
 #include "solver_base.h"
 #include "compute_buffer_manager.h"
+#include "compute_dispatcher.h"
+#include "double_math.h"
 #include "opengl_context.h"
 #include "scalars_math.h"
 #include "simulation_container.h"
@@ -10,7 +12,8 @@ SolverBase::SolverBase(OpenglContext* computeContext){
     this->computeContext = computeContext;
 
     bufferManager = std::make_unique<ComputeBufferManager>(computeContext);
-
+    dispatcher = std::make_unique<ComputeDispatcher>(computeContext, bufferManager.get());
+    
     bufferManager->addBuffer(POSITION);
     bufferManager->addBuffer(VELOCITY);
     bufferManager->addBuffer(DISTANCE);
@@ -37,11 +40,11 @@ void SolverBase::AddBody(
         return;
     }
 
-    std::vector<double3> positionDouble(positions.size());
-    std::vector<double3> velocityDouble(positions.size());
+    std::vector<dvec3> positionDouble(positions.size());
+    std::vector<dvec3> velocityDouble(positions.size());
     for(int i = 0; i < positions.size(); i++){
-        positionDouble[i] = double3(positions[i]);
-        velocityDouble[i] = double3(velocities[i]);
+        positionDouble[i] = dvec3(positions[i].x, positions[i].y, positions[i].z);
+        velocityDouble[i] = dvec3(velocities[i].x, velocities[i].y, velocities[i].z);
     }
 
     bufferManager->AppendData(POSITION, positionDouble);
@@ -75,7 +78,7 @@ void SolverBase::AddBody(
 }
 
 void SolverBase::GetPositions(std::vector<float3>& outPositions){
-    std::vector<double3> positionDouble;
+    std::vector<dvec3> positionDouble;
     bufferManager->getData(POSITION, positionDouble);
     outPositions.resize(positionDouble.size());
     for(int i = 0; i < positionDouble.size(); i++){

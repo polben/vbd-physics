@@ -5,10 +5,10 @@
 #include "compute_dispatcher.h"
 #include "compute_utilities.h"
 #include "dispatch_config.h"
+#include "double_math.h"
 #include "scalars_math.h"
 #include "simulation_settings.h"
 #include <string>
-#include <vector>
 
 
 
@@ -17,18 +17,8 @@
 // however, memory should match opengl convention here to avoid manually casting the different
 // matrices in the shader code
 
-struct alignas(32) dvec3 {
-    double x, y, z, _padding;
-};
-
-struct d3mat{
-    dvec3 c0;
-    dvec3 c1;
-    dvec3 c2;
-};
-
 struct ihessian{
-    d3mat m;
+    dmat3 m;
     unsigned int src;
     unsigned int dst;
     unsigned int _pad1;

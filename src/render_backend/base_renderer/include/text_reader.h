@@ -20,4 +20,5 @@ private:
     static std::filesystem::path getProjectRootDirectory();
     static std::filesystem::path getRenderShaderDirectory();
     static std::filesystem::path getComputeShaderDirectory();
+    static std::filesystem::path getSharedMathDirectory();
 };

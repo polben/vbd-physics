@@ -7,6 +7,7 @@ class TestContext : public OpenglContext {
 
 public:
     TestContext(Application* app) : OpenglContext(app){
+        
         ActivateContext active(this);
 
         if (!gladLoadGL(

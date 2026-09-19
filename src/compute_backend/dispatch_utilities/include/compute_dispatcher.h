@@ -2,10 +2,12 @@
 
 
 #include "compute_buffer_manager.h"
+#include "compute_linker.h"
 #include "dispatch_config.h"
 #include "opengl_context.h"
 #include "shader_parser.h"
 #include <map>
+#include <memory>
 #include <string>
 
 class DispatchInfo{
@@ -45,6 +47,7 @@ private:
 
 
     ComputeShaderParser shaderParser;
+    std::unique_ptr<ComputeLinker> computeLinker;
 
 private:
     OpenglContext* openglContext;

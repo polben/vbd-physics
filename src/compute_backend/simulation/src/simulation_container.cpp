@@ -7,6 +7,7 @@
 #include "fem_loader.h"
 #include "fem_loader.h"
 #include "graphics_data.h"
+#include "ipc_solver.h"
 #include "mesh_binder.h"
 #include "opengl_context.h"
 #include "scalars_math.h"

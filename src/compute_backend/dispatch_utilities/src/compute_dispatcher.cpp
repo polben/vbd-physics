@@ -1,6 +1,8 @@
 #include "compute_dispatcher.h"
+#include "compute_linker.h"
 #include "dispatch_config.h"
 #include "opengl_context.h"
+#include <memory>
 #include <vector>
 
 
@@ -8,6 +10,8 @@ ComputeDispatcher::ComputeDispatcher(OpenglContext* context, ComputeBufferManage
 {   
     this->openglContext = context;
     this->bufferManager = bufferManager;
+
+    this->computeLinker = std::make_unique<ComputeLinker>();
 }
 
 
@@ -108,6 +112,15 @@ bool ComputeDispatcher::Dispatch(const std::string& shaderFileName, const Dispat
                 );
                 break;
 
+            case UniformType::DVEC3:
+                glUniform3d(
+                    location,
+                    uniform.dvec3Value.x,
+                    uniform.dvec3Value.y,
+                    uniform.dvec3Value.z
+                );
+                break;
+
             default:
                 std::cerr << "Unkown uniform type" << std::endl;
                 glUseProgram(0);
@@ -181,6 +194,10 @@ bool ComputeDispatcher::loadShaderByName(const std::string& shaderFileName, GLui
         std::cerr << "Compute shader file is empty or missing: "
                     << operatorShaderName << std::endl;
         return false;
+    }
+
+    if(!computeLinker->RefLink(shaderCode)){
+        std::cerr << "Failed to link: " << shaderFileName << std::endl;
     }
 
     const char* sourcePtr = shaderCode.c_str();

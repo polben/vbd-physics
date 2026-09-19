@@ -30,14 +30,23 @@ std::filesystem::path TextReader::getComputeShaderDirectory()
         / "shaders";
 }
 
+std::filesystem::path TextReader::getSharedMathDirectory()
+{
+    return getProjectRootDirectory()
+        / "src"
+        / "compute_backend"
+        / "shared_math";
+}
+
 bool TextReader::readTextFile(
     const std::filesystem::path& fileName,
     std::string& shaderOut)
 {
-    const std::array<std::filesystem::path, 2> shaderDirectories =
+    const std::array<std::filesystem::path, 3> shaderDirectories =
     {
         getRenderShaderDirectory(),
-        getComputeShaderDirectory()
+        getComputeShaderDirectory(),
+        getSharedMathDirectory(),
     };
 
     for (const auto& dir : shaderDirectories)
@@ -58,7 +67,7 @@ bool TextReader::readTextFile(
         }
     }
 
-    std::cerr << "Shader not found: " << fileName << '\n';
+    std::cerr << "File not found: " << fileName << '\n';
     return false;
 }
 

@@ -57,17 +57,6 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
         return;
     }
 
-    std::vector<edge> edges;
-    bufferManager->getData(EDGES, edges);
-
-    int numPositions = bufferManager->NumElements(POSITION);
-    for(const edge& e : edges){
-        if(e.a < 0 || e.a >= numPositions || e.b < 0 || e.b >= numPositions){
-            std::cerr << "Edge indices dont match\n";
-            return;
-        }
-    }
-
 
     timestep++;
 
@@ -582,16 +571,16 @@ void GIPC::matchNewestSizes(){
     int numPositions = NumVertices();
     int numGradients = bufferManager->NumElements(GRADIENT);
 
-    ComputeUtilities::ensureBuffer<double3>(X_FEASIBLE, numPositions, bufferManager.get());
+    ComputeUtilities::ensureBuffer<dvec3>(X_FEASIBLE, numPositions, bufferManager.get());
 
     if(numPositions > numGradients){
-        bufferManager->AppendData(GRADIENT, std::vector<double3>(numPositions - numGradients));
-        bufferManager->AppendData(X, std::vector<double3>(numPositions - numGradients));
+        bufferManager->AppendData(GRADIENT, std::vector<dvec3>(numPositions - numGradients));
+        bufferManager->AppendData(X, std::vector<dvec3>(numPositions - numGradients));
 
-        bufferManager->AppendData(R, std::vector<double3>(numPositions - numGradients));
-        bufferManager->AppendData(P, std::vector<double3>(numPositions - numGradients));
-        bufferManager->AppendData(AP, std::vector<double3>(numPositions - numGradients));
-        bufferManager->AppendData(DX, std::vector<double3>(numPositions - numGradients));
+        bufferManager->AppendData(R, std::vector<dvec3>(numPositions - numGradients));
+        bufferManager->AppendData(P, std::vector<dvec3>(numPositions - numGradients));
+        bufferManager->AppendData(AP, std::vector<dvec3>(numPositions - numGradients));
+        bufferManager->AppendData(DX, std::vector<dvec3>(numPositions - numGradients));
 
         bufferManager->AppendData(MASS, std::vector<double>(numPositions - numGradients));
         

@@ -22,9 +22,29 @@
 
 
 Application::Application() {
+
+    // Uses dedicated GPU    
+    bool beastMode = true;
+    // some shaders wont compile, glLinkProgram() loops for long long time on alder lake
+
+    // Must happen before glfwInit()/context creation.
+    if(beastMode){
+        setenv("__NV_PRIME_RENDER_OFFLOAD", "1", 1);
+        setenv("__GLX_VENDOR_LIBRARY_NAME", "nvidia", 1);
+    }
+
+
+
+
     glfwSetErrorCallback(Application::glfwErrorCallback);
 
     startup = glfwInit();
+
+    if (!startup)
+    {
+        std::cerr << "Cannot run application, startup failed" << std::endl;
+        return;
+    }
 
     if (!startup) {
         std::cerr << "Failed to initialize GLFW" << std::endl;
@@ -34,6 +54,7 @@ Application::Application() {
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+
 
 }
 
@@ -76,22 +97,7 @@ bool Application::test(){
 }
 
 void Application::init(){
-    // Uses dedicated GPU    
-    bool beastMode = true;
-    // some shaders wont compile, glLinkProgram() loops for long long time on alder lake
-
-    // Must happen before glfwInit()/context creation.
-    if(beastMode){
-        setenv("__NV_PRIME_RENDER_OFFLOAD", "1", 1);
-        setenv("__GLX_VENDOR_LIBRARY_NAME", "nvidia", 1);
-    }
-
-
-    if (!startup)
-    {
-        std::cerr << "Cannot run application, startup failed" << std::endl;
-        return;
-    }
+   
 }
 
 void Application::run()

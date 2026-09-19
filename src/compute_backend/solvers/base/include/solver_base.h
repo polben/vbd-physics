@@ -1,5 +1,7 @@
 #pragma once
 
+#include "compute_buffer_manager.h"
+#include "compute_dispatcher.h"
 #include "graphics_data.h"
 #include "opengl_context.h"
 #include "scalars_math.h"
@@ -14,7 +16,8 @@ public:
 
     SolverBase(OpenglContext* computeContext);
     virtual void Integrate(SimulationSettings& stepSettings, GraphicsData* debugGraphics = nullptr) = 0;
-
+    virtual ~SolverBase() = default;
+    
     void AddBody(const bodyid& bodyId, 
         const std::vector<float3> positions, const std::vector<float3> velocities,
         const std::vector<distanceconstraint>& springs, const std::vector<int>& tetras,
@@ -29,6 +32,9 @@ public:
     int NumEdges() const;
 
     void GetPositions(std::vector<float3>& outPositions);
+    ComputeBufferManager* BufferManager(){ return bufferManager.get(); }
+    ComputeDispatcher* Dispatcher(){ return dispatcher.get(); }
+    
 public:
 
     std::string POSITION = "position";
@@ -42,6 +48,7 @@ public:
     std::string EDGES = "edges";
 
     std::unique_ptr<ComputeBufferManager> bufferManager;
+    std::unique_ptr<ComputeDispatcher> dispatcher;
 
 protected:
     OpenglContext* computeContext;

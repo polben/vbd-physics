@@ -1,5 +1,6 @@
 #pragma once
 
+#include "double_math.h"
 #include "scalars_math.h"
 #include <string>
 #include <string_view>
@@ -12,6 +13,7 @@ enum UniformType{
     FLOAT3 = 3,
     DOUBLE = 4,
     DOUBLE3 = 5,
+    DVEC3 = 6,
 };
 
 class ComputeUniform{
@@ -52,6 +54,12 @@ public:
         this->type = UniformType::UINT;
     }
 
+    ComputeUniform(std::string name, dvec3 value){
+        this->dvec3Value = value;
+        this->name = name;
+        this->type = UniformType::DVEC3;
+    }
+
     UniformType GetType() const{
         return type;
     }
@@ -64,6 +72,7 @@ public:
     float3 float3Value;
     double doubleValue;
     double3 double3Value;
+    dvec3 dvec3Value;
 
 private:
     UniformType type;
