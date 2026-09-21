@@ -1,0 +1,28 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numElements;
+
+layout(std430, binding = 0) writeonly buffer PotentialGradients
+{
+    dvec3 gPotential[];
+};
+
+layout(std430, binding = 1) writeonly buffer BarrierGradients
+{
+    dvec3 gBarrier[];
+};
+
+
+void main()
+{
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= numElements){
+        return;
+    }
+
+    gPotential[idx] = dvec3(0);
+    gBarrier[idx] = dvec3(0);
+}

@@ -1,0 +1,159 @@
+#include "app.h"
+#include "compute_buffer_manager.h"
+#include "compute_utilities.h"
+#include "double_math.h"
+#include "gradient_builder.h"
+#include "ipc_derivatives.h"
+#include "ipc_solver.h"
+#include "ipc_utils.h"
+#include "potential_builder.h"
+#include "shared_test.h"
+#include "test_context.h"
+#include <gtest/gtest.h>
+#include <memory>
+#include <vector>
+
+
+class GradientBuilderTest : public ::testing::Test{
+public:
+
+    std::unique_ptr<Application> app;
+    std::unique_ptr<TestContext> ctx;
+    std::unique_ptr<IpcSolver> solver; // todo: important: reverse order of destruction! segfault!
+
+    GradientBuilder* gradientBuilder;
+
+protected:
+    void SetUp() override{
+        app = std::make_unique<Application>();
+        ctx = std::make_unique<TestContext>(app.get());
+        solver = std::make_unique<IpcSolver>(ctx.get());
+
+        gradientBuilder = solver->GetGradientBuilder();
+
+    }
+
+    void TearDown() override{
+        
+
+    }
+
+    
+
+};
+
+TEST_F(GradientBuilderTest, TestReset)
+{
+    int numElements = 123;
+
+    ComputeBufferManager* bm = solver->BufferManager();
+
+    std::vector<dvec3> gradients(numElements);
+    for(int i = 0; i < numElements; i++){
+        gradients[i] = dvec3(i);
+    }
+
+    ComputeUtilities::ensureBuffer<dvec3>(gradientBuilder->GetPotentialGradient(), numElements, bm);
+    ComputeUtilities::ensureBuffer<dvec3>(gradientBuilder->GetBarrierGradient(), numElements, bm);
+    bm->setData(gradientBuilder->GetPotentialGradient(), gradients);
+    bm->setData(gradientBuilder->GetBarrierGradient(), gradients);
+
+    std::vector<dvec3> initPotentialGradients;
+    bm->getData(solver->GetGradientBuilder()->GetPotentialGradient(), initPotentialGradients);
+    std::vector<dvec3> initBarrierGradients;
+    bm->getData(solver->GetGradientBuilder()->GetPotentialGradient(), initBarrierGradients);
+    
+    for(int i = 0; i <numElements; i++){
+        SharedMath::ASSERT_DVEC3(initPotentialGradients[i], dvec3(i));
+        SharedMath::ASSERT_DVEC3(initBarrierGradients[i], dvec3(i));
+    }
+    
+    gradientBuilder->ResetGradient(numElements);
+
+    std::vector<dvec3> actualPotentialGradient;
+    bm->getData(solver->GetGradientBuilder()->GetPotentialGradient(), actualPotentialGradient);
+    std::vector<dvec3> actualBarrierGradient;
+    bm->getData(solver->GetGradientBuilder()->GetPotentialGradient(), actualBarrierGradient);
+
+    for(int i = 0; i <numElements; i++){
+        SharedMath::ASSERT_DVEC3(actualPotentialGradient[i], dvec3(0));
+        SharedMath::ASSERT_DVEC3(actualBarrierGradient[i], dvec3(0));
+    }
+    
+}
+
+
+TEST_F(GradientBuilderTest, TestGravityGradient)
+{
+    int numElements = 123;
+
+    ComputeBufferManager* bm = solver->BufferManager();
+
+    std::vector<dvec3> position(numElements);
+    std::vector<double> mass(numElements);
+    for(int i = 0; i < numElements; i++){
+        position[i] = dvec3(i);
+        mass[i] = (double)i;
+    }
+
+    gradientBuilder->ResetGradient(numElements);
+
+    ComputeUtilities::ensureBuffer<dvec3>(solver->GetIpcUtils()->GetX(), numElements, bm);
+    ComputeUtilities::ensureBuffer<double>(solver->GetIpcUtils()->GetM(), numElements, bm);
+    bm->setData(solver->GetIpcUtils()->GetX(), position);
+    bm->setData(solver->GetIpcUtils()->GetM(), mass);
+
+    double dt = 0.1;
+    gradientBuilder->GravityGradient(dt, dvec3::gravity);
+
+    std::vector<dvec3> actualGradient;
+    bm->getData(solver->GetGradientBuilder()->GetPotentialGradient(), actualGradient);
+
+    for(int i = 0; i < numElements; i++){
+        dvec3 expectedGradient = SharedMath::gravity_derivative(position[i], dvec3::gravity, mass[i])
+            * dt * dt;
+        SharedMath::ASSERT_DVEC3(expectedGradient, actualGradient[i]);
+    }
+    
+}
+
+TEST_F(GradientBuilderTest, TestInertaGradient)
+{
+    int numElements = 123;
+
+    ComputeBufferManager* bm = solver->BufferManager();
+
+    std::vector<dvec3> position(numElements);
+    std::vector<double> mass(numElements);
+    std::vector<dvec3> velocities(numElements);
+    for(int i = 0; i < numElements; i++){
+        position[i] = dvec3(i);
+        mass[i] = (double)i;
+        velocities[i] = dvec3(i);
+    }
+
+    gradientBuilder->ResetGradient(numElements);
+
+    ComputeUtilities::ensureBuffer<dvec3>(solver->GetIpcUtils()->GetX(), numElements, bm);
+    ComputeUtilities::ensureBuffer<double>(solver->GetIpcUtils()->GetM(), numElements, bm);
+    ComputeUtilities::ensureBuffer<double>(solver->POSITION, numElements, bm);
+    ComputeUtilities::ensureBuffer<double>(solver->VELOCITY, numElements, bm);
+    bm->setData(solver->GetIpcUtils()->GetX(), position);
+    bm->setData(solver->GetIpcUtils()->GetM(), mass);
+    bm->setData(solver->POSITION, position);
+    bm->setData(solver->VELOCITY, velocities);
+
+    double dt = 0.1;
+    gradientBuilder->InertalGradient(dt);
+
+    std::vector<dvec3> actualGradient;
+    bm->getData(solver->GetGradientBuilder()->GetPotentialGradient(), actualGradient);
+
+    for(int i = 0; i < numElements; i++){
+        dvec3 expectedGradient = SharedMath::inerta_derivative(position[i], position[i], velocities[i], dt, mass[i]);
+
+        SharedMath::ASSERT_DVEC3(expectedGradient, actualGradient[i]);
+    }
+    
+}
+

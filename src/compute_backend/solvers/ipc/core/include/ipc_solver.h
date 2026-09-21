@@ -21,6 +21,7 @@ public:
 public:
     IpcUtils* GetIpcUtils(){ return ipcUtils.get(); }
     PotentialBuilder* GetPotentialBuilder(){ return potentialBuilder.get(); }
+    GradientBuilder* GetGradientBuilder(){ return gradientBuilder.get(); }
 
 private:
     std::unique_ptr<IpcUtils> ipcUtils;

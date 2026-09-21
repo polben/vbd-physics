@@ -1,15 +1,10 @@
 #include "app.h"
-#include "compute_buffer_manager.h"
-#include "compute_utilities.h"
-#include "double_math.h"
 #include "ipc_solver.h"
 #include "ipc_utils.h"
 #include "potential_builder.h"
-#include "scalars_math.h"
 #include "test_context.h"
 #include <gtest/gtest.h>
 #include <memory>
-#include <vector>
 
 
 class PotentialBuilderTest : public ::testing::Test{

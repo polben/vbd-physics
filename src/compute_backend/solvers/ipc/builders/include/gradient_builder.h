@@ -13,8 +13,12 @@ class GradientBuilder : public IpcModule{
 public:
     GradientBuilder(IpcSolver* baseSolver);
 
-    void InertalGradient();
+    void ResetGradient(int numElements);
+    void InertalGradient(double deltatime);
+    void GravityGradient(double deltatime, dvec3 gravity);
     
+    std::string GetPotentialGradient() { return POTENTIAL_GRADIENT; }
+    std::string GetBarrierGradient() { return BARRIER_GRADIENT; }
 private:
     const std::string POTENTIAL_GRADIENT = "potentialGradientBuffer";
     const std::string BARRIER_GRADIENT = "potentialGradientBuffer";
