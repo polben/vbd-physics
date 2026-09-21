@@ -39,6 +39,7 @@ public:
     dvec3 operator*=(double scalar);
     dvec3 operator/=(double scalar);
     dvec3 operator/(double scalar);
+    dvec3 operator*(double scalar) const;
 
 private:
     // testing against opengl operators
@@ -50,7 +51,11 @@ private:
 public:
     static const dvec3 one;
     static const dvec3 zero;
+    static const dvec3 gravity;
 };
+
+// important: binary op, this ptr would be the 3rd param
+dvec3 operator*(double scalar, const dvec3& v);
 
 
 struct dmat3{

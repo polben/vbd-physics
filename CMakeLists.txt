@@ -269,12 +269,17 @@ add_executable(unit_tests
 
     src/compute_backend/dispatch_utilities/test/test_compute_linker.cpp
 
+    #shared math
+    src/compute_backend/shared_math/test/test_ipc_potentials.cpp
+    src/compute_backend/shared_math/test/test_ipc_derivatives.cpp
+
 
 )
 
 target_link_libraries(unit_tests
     PRIVATE
         corelibs
+        GTest::gtest
         GTest::gtest_main
 )
 

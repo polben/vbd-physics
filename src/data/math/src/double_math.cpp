@@ -10,6 +10,10 @@ const dvec3 dvec3::zero{
     0, 0, 0
 };
 
+const dvec3 dvec3::gravity{
+    0, -9.81, 0
+};
+
 dvec3 dvec3::operator-() const
 {
     return dvec3(-x, -y, -z);
@@ -84,7 +88,24 @@ dvec3 dvec3::operator/(double scalar)
     return *this;
 }
 
+dvec3 dvec3::operator*(double scalar) const
+{
+    return dvec3(
+        x * scalar,
+        y * scalar,
+        z * scalar
+    );
+}
 
+
+dvec3 operator*(double scalar, const dvec3& v)
+{
+    return dvec3(
+        v.x * scalar,
+        v.y * scalar,
+        v.z * scalar
+    );
+}
 
 
 const dmat3 dmat3::identity{

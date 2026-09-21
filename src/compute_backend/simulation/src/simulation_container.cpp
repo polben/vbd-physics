@@ -18,7 +18,7 @@
 
 SimulationContainer::SimulationContainer(Application* app) : OpenglContext(app){
     
-    solver = std::make_unique<GIPC>(this);
+    solver = std::make_unique<IpcSolver>(this);
     meshBinder = std::make_unique<MeshBinder>(solver.get());
     femLoader = std::make_unique<FemLoader>(solver.get());
     

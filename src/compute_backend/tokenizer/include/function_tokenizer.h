@@ -12,6 +12,8 @@ class FunctionTokenizer{
 private:
     std::vector<std::string> linkableFiles = {
         "ipc_potentials.h",
+        "ipc_derivatives.h",
+        "ipc_second_derivatives.h",
     };
 
 public:
