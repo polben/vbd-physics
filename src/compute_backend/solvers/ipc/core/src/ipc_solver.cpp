@@ -1,8 +1,8 @@
 #include "ipc_solver.h"
 #include "activate_context.h"
+#include "conjugate_minimizer.h"
 #include "gradient_builder.h"
 #include "hessian_builder.h"
-#include "newton_solver.h"
 #include <memory>
 
 
@@ -14,13 +14,26 @@ IpcSolver::IpcSolver(OpenglContext* ctx) : SolverBase(ctx){
     this->potentialBuilder = std::make_unique<PotentialBuilder>(this);
     this->gradientBuilder = std::make_unique<GradientBuilder>(this);
     //this->hessianBuilder = std::make_unique<HessianBuilder>(this);
-    this->newtonSolver = std::make_unique<NewtonSolver>(this);
+    
+    this->minimizer = std::make_unique<ConjugateMinimizer>(Dispatcher());
+
 }
 
 void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
    
+    int numElements = BufferManager()->NumElements(POSITION);
+    double deltatime = stepSettings.deltaTime;
+
+    if(numElements <= 0){
+        return;
+    }
+
     ipcUtils->InitTimestep(POSITION, INFO);
 
+    gradientBuilder->ResetGradient(numElements);
+    //hessianBuilder.hessians
+
+    minimizer->Minimize(gradientBuilder.get(), nullptr);
 
 
 }

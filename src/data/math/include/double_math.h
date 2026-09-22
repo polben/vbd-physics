@@ -1,7 +1,8 @@
 #pragma once
 
-
+#include <cstddef>
 #include <cmath>
+
 struct dvec3{
     double x;
     double y;
@@ -66,6 +67,7 @@ public:
     dvec3 c2;
 
     static const dmat3 identity;
+    static const dmat3 zero;
 
     dmat3(){
         this->c0 = dmat3::identity.c0;
@@ -79,11 +81,18 @@ public:
         this->c2 = c2;
     }
 
+
+
     
 public:
     dvec3 operator*(const dvec3& v);
+    dmat3 operator*(double scalar);
+    dmat3 operator*=(double scalar);
 
 };
+
+dmat3 operator*(const dmat3& m, const double& scalar);
+
 
 
 static inline double dot(const dvec3& lhs, const dvec3& rhs){
@@ -95,3 +104,16 @@ static inline double length(const dvec3& v){
 static inline dvec3 normalize(dvec3& v){
     return v / length(v);
 }
+
+
+struct alignas(32) idmat3 {
+    dmat3 m;
+    unsigned int r;
+    unsigned int c;
+};
+
+static_assert(alignof(idmat3) == 32);
+static_assert(sizeof(idmat3) == 128);
+static_assert(offsetof(idmat3, m) == 0);
+static_assert(offsetof(idmat3, r) == 96);
+static_assert(offsetof(idmat3, c) == 100);

@@ -3,7 +3,7 @@
 
 #include "double_math.h"
 
-TEST(DoubleMathTest, DVec3UnaryMinus)
+TEST(CpuDoubleMathTest, DVec3UnaryMinus)
 {
     dvec3 a(1.0, -2.0, 3.0);
 
@@ -15,7 +15,7 @@ TEST(DoubleMathTest, DVec3UnaryMinus)
 }
 
 
-TEST(DoubleMathTest, DVec3Addition)
+TEST(CpuDoubleMathTest, DVec3Addition)
 {
     dvec3 a(1.0, 2.0, 3.0);
     dvec3 b(4.0, 5.0, 6.0);
@@ -28,7 +28,7 @@ TEST(DoubleMathTest, DVec3Addition)
 }
 
 
-TEST(DoubleMathTest, DVec3Subtraction)
+TEST(CpuDoubleMathTest, DVec3Subtraction)
 {
     dvec3 a(5.0, 7.0, 9.0);
     dvec3 b(1.0, 2.0, 3.0);
@@ -41,7 +41,7 @@ TEST(DoubleMathTest, DVec3Subtraction)
 }
 
 
-TEST(DoubleMathTest, DVec3AdditionAssignment)
+TEST(CpuDoubleMathTest, DVec3AdditionAssignment)
 {
     dvec3 a(1.0, 2.0, 3.0);
     dvec3 b(4.0, 5.0, 6.0);
@@ -54,7 +54,7 @@ TEST(DoubleMathTest, DVec3AdditionAssignment)
 }
 
 
-TEST(DoubleMathTest, DVec3SubtractionAssignment)
+TEST(CpuDoubleMathTest, DVec3SubtractionAssignment)
 {
     dvec3 a(5.0, 7.0, 9.0);
     dvec3 b(1.0, 2.0, 3.0);
@@ -67,7 +67,7 @@ TEST(DoubleMathTest, DVec3SubtractionAssignment)
 }
 
 
-TEST(DoubleMathTest, DVec3ScalarMultiplication)
+TEST(CpuDoubleMathTest, DVec3ScalarMultiplication)
 {
     dvec3 a(1.0, 2.0, 3.0);
 
@@ -79,7 +79,7 @@ TEST(DoubleMathTest, DVec3ScalarMultiplication)
 }
 
 
-TEST(DoubleMathTest, DVec3ScalarDivision)
+TEST(CpuDoubleMathTest, DVec3ScalarDivision)
 {
     dvec3 a(2.0, 4.0, 6.0);
 
@@ -91,7 +91,7 @@ TEST(DoubleMathTest, DVec3ScalarDivision)
 }
 
 
-TEST(DoubleMathTest, DVec3LengthNormDot)
+TEST(CpuDoubleMathTest, DVec3LengthNormDot)
 {
     dvec3 a(1, 1, 1);
 

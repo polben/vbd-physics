@@ -53,6 +53,48 @@ static void ZeroD3(
 
 }
 
+static void ZeroDvec3(
+    ComputeDispatcher* dispatcher,
+    const std::string& VEC)
+{
+    ComputeBufferManager* bm = dispatcher->GetBufferManager();
+
+    int numElements = bm->NumElements(VEC);
+
+    if(numElements <= 0){
+        std::cerr << "cant zero a zero len buffer\n";
+        return;
+    }
+
+
+    DispatchConfig zeroConfig(numElements);
+    zeroConfig.Buffer(VEC);
+    zeroConfig.Uniform("numElements", (unsigned int)numElements);
+    dispatcher->Dispatch("zero_dvec3.comp", zeroConfig);
+
+}
+
+static void ZeroUint(
+    ComputeDispatcher* dispatcher,
+    const std::string& DST_UINT)
+{
+    ComputeBufferManager* bm = dispatcher->GetBufferManager();
+
+    int numElements = bm->NumElements(DST_UINT);
+
+    if(numElements <= 0){
+        std::cerr << "cant zero a zero len buffer\n";
+        return;
+    }
+
+
+    DispatchConfig zeroConfig(numElements);
+    zeroConfig.Buffer(DST_UINT);
+    zeroConfig.Uniform("numElements", (unsigned int)numElements);
+    dispatcher->Dispatch("lock_reset.comp", zeroConfig);
+
+}
+
 static void AddD3(
     ComputeDispatcher* dispatcher,
     const std::string& SRC_D3,

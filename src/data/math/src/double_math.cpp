@@ -114,10 +114,44 @@ const dmat3 dmat3::identity{
     dvec3(0, 0, 1)
 };
 
+const dmat3 dmat3::zero{
+    dvec3(0, 0, 0),
+    dvec3(0, 0, 0),
+    dvec3(0, 0, 0)
+};
+
 dvec3 dmat3::operator*(const dvec3& v){
     dvec3 ret;
     ret.x = c0.x * v.x + c1.x * v.y + c2.x * v.z;
     ret.y = c0.y * v.x + c1.y * v.y + c2.y * v.z;
     ret.z = c0.z * v.x + c1.z * v.y + c2.z * v.z;
+    return ret;
+}
+
+dmat3 dmat3::operator*(double scalar){
+    dmat3 ret;
+    ret.c0 = c0 * scalar;
+    ret.c1 = c1 * scalar;
+    ret.c2 = c2 * scalar;
+    
+    return ret;
+}
+
+dmat3 dmat3::operator*=(double scalar){
+    dmat3 ret;
+    ret.c0 = c0 * scalar;
+    ret.c1 = c1 * scalar;
+    ret.c2 = c2 * scalar;
+    
+    return ret;
+}
+
+dmat3 operator*(const dmat3& m, const double& scalar)
+{
+    dmat3 ret;
+    ret.c0 = m.c0 * scalar;
+    ret.c1 = m.c1 * scalar;
+    ret.c2 = m.c2 * scalar;
+    
     return ret;
 }

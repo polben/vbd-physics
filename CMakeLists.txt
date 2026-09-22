@@ -78,7 +78,11 @@ add_library(corelibs
     src/compute_backend/solvers/ipc/builders/src/potential_builder.cpp
     src/compute_backend/solvers/ipc/builders/src/gradient_builder.cpp
     src/compute_backend/solvers/ipc/builders/src/hessian_builder.cpp
-    src/compute_backend/solvers/ipc/algorithm/src/newton_solver.cpp
+
+    #algorithm
+    src/compute_backend/solvers/ipc/algorithm/src/sparse_matrix_vector.cpp
+    src/compute_backend/solvers/ipc/algorithm/src/base_algorithm.cpp
+    src/compute_backend/solvers/ipc/algorithm/src/conjugate_minimizer.cpp
 
 
     # data and algorithms
@@ -181,7 +185,7 @@ target_include_directories(corelibs PUBLIC
 
     src/compute_backend/dispatch_utilities/include
     src/compute_backend/compute_utilities/include
-    src/compute_backend/compute_utilities/tests
+    src/compute_backend/compute_utilities/test
 
 
 
@@ -276,7 +280,11 @@ add_executable(unit_tests
     src/compute_backend/shared_math/test/test_ipc_potentials.cpp
     src/compute_backend/shared_math/test/test_ipc_derivatives.cpp
 
+    #utils
+    src/compute_backend/compute_utilities/test/test_compute_utils.cpp
 
+    #algorithm
+    src/compute_backend/solvers/ipc/algorithm/test/test_sparse_matrix_vector.cpp
 )
 
 target_link_libraries(unit_tests

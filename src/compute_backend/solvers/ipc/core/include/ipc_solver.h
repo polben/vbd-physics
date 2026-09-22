@@ -1,10 +1,10 @@
 #pragma once
 
 
+#include "conjugate_minimizer.h"
 #include "gradient_builder.h"
 #include "hessian_builder.h"
 #include "ipc_utils.h"
-#include "newton_solver.h"
 #include "opengl_context.h"
 #include "potential_builder.h"
 #include "solver_base.h"
@@ -28,6 +28,6 @@ private:
     std::unique_ptr<PotentialBuilder> potentialBuilder;
     std::unique_ptr<GradientBuilder> gradientBuilder;
     std::unique_ptr<HessianBuilder> hessianBuilder;
-    std::unique_ptr<NewtonSolver> newtonSolver;
+    std::unique_ptr<ConjugateMinimizer> minimizer;
 
 };

@@ -8,17 +8,38 @@
 #include "compute_utilities.h"
 #include "dispatch_config.h"
 #include "double_math.h"
+#include "shared_test.h"
 #include "test_context.h"
 
-TEST(DoubleMathTest, Dvec3Strides)
+
+class DoubleMathTest : public ::testing::Test{
+public:
+
+    std::unique_ptr<Application> app;
+    std::unique_ptr<TestContext> ctx;
+    std::unique_ptr<ComputeBufferManager> bufferManager;
+    std::unique_ptr<ComputeDispatcher> computeDispatcher;
+
+    
+protected:
+    void SetUp() override{
+        app = std::make_unique<Application>();
+        ctx = std::make_unique<TestContext>(app.get());
+
+        bufferManager = std::make_unique<ComputeBufferManager>(ctx.get());
+        computeDispatcher = std::make_unique<ComputeDispatcher>(ctx.get(), bufferManager.get());
+
+    }
+
+    void TearDown() override{
+        
+
+    }
+
+};
+
+TEST_F(DoubleMathTest, Dvec3Strides)
 {
-    std::unique_ptr<Application> app = std::make_unique<Application>();
-    app->init();
-
-    std::unique_ptr<TestContext> testContext = std::make_unique<TestContext>(app.get());
-    std::unique_ptr<ComputeBufferManager> bm = std::make_unique<ComputeBufferManager>(testContext.get());
-    std::unique_ptr<ComputeDispatcher> dispatcher = std::make_unique<ComputeDispatcher>(testContext.get(), bm.get());
-
     std::vector<dvec3> dvecs;
     
     const int kNumElements = 100;
@@ -36,18 +57,18 @@ TEST(DoubleMathTest, Dvec3Strides)
 
     const std::string DVEC3_BUFFER_IN = "dvecTestBuffer1";
     const std::string DVEC3_BUFFER_OUT = "dvecTestBuffer2";
-    ComputeUtilities::ensureBuffer<dvec3>(DVEC3_BUFFER_IN, kNumElements, bm.get());
-    ComputeUtilities::ensureBuffer<dvec3>(DVEC3_BUFFER_OUT, kNumElements, bm.get());
-    bm->setData(DVEC3_BUFFER_IN, dvecs);
+    ComputeUtilities::ensureBuffer<dvec3>(DVEC3_BUFFER_IN, kNumElements, bufferManager.get());
+    ComputeUtilities::ensureBuffer<dvec3>(DVEC3_BUFFER_OUT, kNumElements, bufferManager.get());
+    bufferManager->setData(DVEC3_BUFFER_IN, dvecs);
 
     DispatchConfig prefixConfig(kNumElements);
     prefixConfig.Buffer(DVEC3_BUFFER_IN);
     prefixConfig.Buffer(DVEC3_BUFFER_OUT);
     prefixConfig.Uniform("numElements", (unsigned int)kNumElements);
-    dispatcher->Dispatch("test_dvec3_align.comp", prefixConfig);
+    computeDispatcher->Dispatch("test_dvec3_align.comp", prefixConfig);
 
     std::vector<dvec3> out;
-    bm->getData(DVEC3_BUFFER_OUT, out);
+    bufferManager->getData(DVEC3_BUFFER_OUT, out);
 
     for(int i = 0; i < kNumElements; i++){
         dvec3 v = out[i];
@@ -63,15 +84,8 @@ TEST(DoubleMathTest, Dvec3Strides)
 
 }
 
-TEST(DoubleMathTest, Dmat3Strides)
+TEST_F(DoubleMathTest, Dmat3Strides)
 {
-    std::unique_ptr<Application> app = std::make_unique<Application>();
-    app->init();
-
-    std::unique_ptr<TestContext> testContext = std::make_unique<TestContext>(app.get());
-    std::unique_ptr<ComputeBufferManager> bm = std::make_unique<ComputeBufferManager>(testContext.get());
-    std::unique_ptr<ComputeDispatcher> dispatcher = std::make_unique<ComputeDispatcher>(testContext.get(), bm.get());
-
     std::vector<dmat3> inMats;
     
     const int kNumElements = 100;
@@ -97,20 +111,20 @@ TEST(DoubleMathTest, Dmat3Strides)
     }
 
     const std::string DMAT3_IN = "dmat3Test1";
-    const std::string DMAT3_OUT = "dmat3Test1";
+    const std::string DMAT3_OUT = "dmat3Test2";
 
-    ComputeUtilities::ensureBuffer<dmat3>(DMAT3_IN, kNumElements, bm.get());
-    ComputeUtilities::ensureBuffer<dmat3>(DMAT3_OUT, kNumElements, bm.get());
-    bm->setData(DMAT3_IN, inMats);
+    ComputeUtilities::ensureBuffer<dmat3>(DMAT3_IN, kNumElements, bufferManager.get());
+    ComputeUtilities::ensureBuffer<dmat3>(DMAT3_OUT, kNumElements, bufferManager.get());
+    bufferManager->setData(DMAT3_IN, inMats);
 
     DispatchConfig matrixTestConfig(kNumElements);
     matrixTestConfig.Buffer(DMAT3_IN);
     matrixTestConfig.Buffer(DMAT3_OUT);
     matrixTestConfig.Uniform("numElements", (unsigned int)kNumElements);
-    dispatcher->Dispatch("test_dmat3_align.comp", matrixTestConfig);
+    computeDispatcher->Dispatch("test_dmat3_align.comp", matrixTestConfig);
 
     std::vector<dmat3> out;
-    bm->getData(DMAT3_OUT, out);
+    bufferManager->getData(DMAT3_OUT, out);
 
     for(int i = 0; i < kNumElements; i++){
         dmat3 m = out[i];
@@ -127,15 +141,8 @@ TEST(DoubleMathTest, Dmat3Strides)
 
 }
 
-TEST(DoubleMathTest, Dmat3Dvec3Multiply)
+TEST_F(DoubleMathTest, Dmat3Dvec3Multiply)
 {
-    std::unique_ptr<Application> app = std::make_unique<Application>();
-    app->init();
-
-    std::unique_ptr<TestContext> testContext = std::make_unique<TestContext>(app.get());
-    std::unique_ptr<ComputeBufferManager> bm = std::make_unique<ComputeBufferManager>(testContext.get());
-    std::unique_ptr<ComputeDispatcher> dispatcher = std::make_unique<ComputeDispatcher>(testContext.get(), bm.get());
-
     std::vector<dmat3> inMats;
     std::vector<dvec3> inVecs;
     
@@ -157,21 +164,21 @@ TEST(DoubleMathTest, Dmat3Dvec3Multiply)
     const std::string DVEC3_IN = "dvec3in1";
     const std::string DVEC3_OUT = "dvec3out1";
 
-    ComputeUtilities::ensureBuffer<dmat3>(DMAT3_IN, kNumElements, bm.get());
-    ComputeUtilities::ensureBuffer<dvec3>(DVEC3_IN, kNumElements, bm.get());
-    ComputeUtilities::ensureBuffer<dvec3>(DVEC3_OUT, kNumElements, bm.get());
-    bm->setData(DMAT3_IN, inMats);
-    bm->setData(DVEC3_IN, inVecs);
+    ComputeUtilities::ensureBuffer<dmat3>(DMAT3_IN, kNumElements, bufferManager.get());
+    ComputeUtilities::ensureBuffer<dvec3>(DVEC3_IN, kNumElements, bufferManager.get());
+    ComputeUtilities::ensureBuffer<dvec3>(DVEC3_OUT, kNumElements, bufferManager.get());
+    bufferManager->setData(DMAT3_IN, inMats);
+    bufferManager->setData(DVEC3_IN, inVecs);
 
     DispatchConfig matrixMultiplyTest(kNumElements);
     matrixMultiplyTest.Buffer(DMAT3_IN);
     matrixMultiplyTest.Buffer(DVEC3_IN);
     matrixMultiplyTest.Buffer(DVEC3_OUT);
     matrixMultiplyTest.Uniform("numElements", (unsigned int)kNumElements);
-    dispatcher->Dispatch("test_dmat3_multiply.comp", matrixMultiplyTest);
+    computeDispatcher->Dispatch("test_dmat3_multiply.comp", matrixMultiplyTest);
 
     std::vector<dvec3> out;
-    bm->getData(DVEC3_OUT, out);
+    bufferManager->getData(DVEC3_OUT, out);
 
     for(int i = 0; i < kNumElements; i++){
         dmat3 m = inMats[i];
@@ -183,6 +190,86 @@ TEST(DoubleMathTest, Dmat3Dvec3Multiply)
         ASSERT_DOUBLE_EQ(expected.y, actual.y);
         ASSERT_DOUBLE_EQ(expected.z, actual.z);
 
+    }
+
+}
+
+
+TEST_F(DoubleMathTest, TestIDmat3Align){
+
+    int numElements = 100;
+    std::vector<idmat3> m(numElements);
+    std::vector<dvec3> v(numElements);
+    for(int i = 0; i < numElements; i++){
+        m[i].m = dmat3::identity * i;
+        m[i].r = i;
+        m[i].c = i * 2;
+        v[i] = dvec3(i);
+    }
+
+    std::string M = "testMatrixBuffer";
+    std::string V = "testVectorBuffer";
+    std::string ROW_TEST = "rowTestBuffer";
+    std::string COL_TEST = "colTestBuffer";
+
+    ComputeUtilities::ensureBuffer<idmat3>(M, numElements, bufferManager.get());
+    ComputeUtilities::ensureBuffer<dvec3>(V, numElements, bufferManager.get());
+    ComputeUtilities::ensureBuffer<unsigned int>(ROW_TEST, numElements, bufferManager.get());
+    ComputeUtilities::ensureBuffer<unsigned int>(COL_TEST, numElements, bufferManager.get());
+    bufferManager->setData(M, m);
+    bufferManager->setData(V, v);
+
+    ComputeUtilities::ZeroUint(computeDispatcher.get(), COL_TEST);
+    ComputeUtilities::ZeroUint(computeDispatcher.get(), ROW_TEST);
+
+    std::vector<idmat3> testInputMatrices;
+    bufferManager->getData(M, testInputMatrices);
+    std::vector<dvec3> testInputVectors;
+    bufferManager->getData(V, testInputVectors);
+    std::vector<unsigned int> testInputRows;
+    bufferManager->getData(ROW_TEST, testInputRows);
+    std::vector<unsigned int> testInputColumns;
+    bufferManager->getData(COL_TEST, testInputColumns);
+
+    for(int i = 0; i < numElements; i++){
+        idmat3 mi = testInputMatrices[i];
+        dvec3 vi = testInputVectors[i];
+        unsigned int ci = testInputColumns[i];
+        unsigned int ri = testInputRows[i];
+
+        ASSERT_EQ(ci, 0);
+        ASSERT_EQ(ri, 0);
+
+        SharedMath::ASSERT_DMAT3(mi.m, dmat3::identity * i);
+        SharedMath::ASSERT_DVEC3(vi, dvec3(i));
+
+    }
+
+
+    DispatchConfig testDmat3AlignConfig(numElements);
+    testDmat3AlignConfig.Buffer(M);
+    testDmat3AlignConfig.Buffer(V);
+    testDmat3AlignConfig.Buffer(ROW_TEST);
+    testDmat3AlignConfig.Buffer(COL_TEST);
+    testDmat3AlignConfig.Uniform("numElements", (unsigned int)numElements);
+    computeDispatcher->Dispatch("test_idmat3_align.comp", testDmat3AlignConfig);
+
+    std::vector<dvec3> outputVec;
+    bufferManager->getData(V, outputVec);
+    std::vector<unsigned int> outputRow;
+    bufferManager->getData(ROW_TEST, outputRow);
+    std::vector<unsigned int> outputCol;
+    bufferManager->getData(COL_TEST, outputCol);
+
+    for(int i = 0; i < numElements; i++){
+        ASSERT_EQ(outputRow[i], i);
+        ASSERT_EQ(outputCol[i], i * 2);
+
+        dmat3 mIn = m[i].m;
+        dvec3 vIn = v[i];
+
+        dvec3 expected = mIn * vIn;
+        SharedMath::ASSERT_DVEC3(outputVec[i], expected);
     }
 
 }
