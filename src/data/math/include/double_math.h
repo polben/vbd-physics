@@ -88,10 +88,12 @@ public:
     dvec3 operator*(const dvec3& v);
     dmat3 operator*(double scalar);
     dmat3 operator*=(double scalar);
+    dmat3 operator-() const;
 
 };
 
 dmat3 operator*(const dmat3& m, const double& scalar);
+dmat3 operator*(const double& scalar, const dmat3& m);
 
 
 

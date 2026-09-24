@@ -285,6 +285,7 @@ add_executable(unit_tests
 
     #algorithm
     src/compute_backend/solvers/ipc/algorithm/test/test_sparse_matrix_vector.cpp
+    src/compute_backend/solvers/ipc/algorithm/test/test_conjugate_minimizer.cpp
 )
 
 target_link_libraries(unit_tests

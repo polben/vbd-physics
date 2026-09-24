@@ -105,3 +105,62 @@ TEST_F(ComputeUltilityTest, ZeroDvec3Test){
 
 }
 
+TEST_F(ComputeUltilityTest, TestDotDvec3){
+   
+    ComputeBufferManager* bm = computeDispatcher->GetBufferManager();
+
+    int numElements = 123;
+
+    std::string V1 = "testDotV1";
+    std::string V2 = "testDotV2";
+
+    std::vector<dvec3> v1(numElements);
+    std::vector<dvec3> v2(numElements);
+
+    for(int i = 0; i < numElements; i++){
+        v1[i] = dvec3(i, i + 1, i + 2);
+        v2[i] = dvec3(1, 2, 3);
+    }
+
+    ComputeUtilities::ensureBuffer<dvec3>(V1, numElements, bm);
+    ComputeUtilities::ensureBuffer<dvec3>(V2, numElements, bm);
+
+    bufferManager->setData(V1, v1);
+    bufferManager->setData(V2, v2);
+
+
+    std::vector<dvec3> in1;
+    bm->getData(V1, in1);
+
+    std::vector<dvec3> in2;
+    bm->getData(V2, in2);
+
+    for(int i = 0; i < numElements; i++){
+        SharedMath::ASSERT_DVEC3(in1[i], dvec3(i, i + 1, i + 2));
+        SharedMath::ASSERT_DVEC3(in2[i], dvec3(1, 2, 3));
+    }
+
+    std::vector<int> testSizes = {1, 10, numElements};
+
+    for(int count : testSizes){
+
+        double expectedValue = 0;
+
+        for(int i = 0; i < count; i++){
+            expectedValue +=
+                v1[i].x * v2[i].x +
+                v1[i].y * v2[i].y +
+                v1[i].z * v2[i].z;
+        }
+
+        double result = ComputeUtilities::DotDvec3(
+            computeDispatcher.get(),
+            count,
+            V1,
+            V2
+        );
+
+        ASSERT_DOUBLE_EQ(expectedValue, result) << "num elements: " << count;
+    }
+}
+

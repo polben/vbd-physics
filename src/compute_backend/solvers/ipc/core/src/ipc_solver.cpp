@@ -33,7 +33,7 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
     gradientBuilder->ResetGradient(numElements);
     //hessianBuilder.hessians
 
-    minimizer->Minimize(gradientBuilder.get(), nullptr);
+    //minimizer->Solve(nullptr, nullptr);
 
 
 }

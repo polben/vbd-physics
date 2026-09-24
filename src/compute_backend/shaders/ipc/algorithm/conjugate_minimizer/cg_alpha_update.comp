@@ -1,0 +1,47 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numElements;
+uniform double alpha;
+
+layout(std430, binding = 0) buffer dX
+{
+    dvec3 dx[];
+};
+
+layout(std430, binding = 1) buffer Residual
+{
+    dvec3 r[];
+};
+
+layout(std430, binding = 2) buffer Direction
+{
+    dvec3 p[];
+};
+
+layout(std430, binding = 3) buffer Ap
+{
+    dvec3 ap[];
+};
+
+
+void main()
+{
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= numElements)
+    {
+        return;
+    }
+
+    dvec3 vdx = dx[idx];
+    dvec3 vp = p[idx];
+
+    dx[idx] = vdx + alpha * vp;
+
+    dvec3 vr = r[idx];
+    dvec3 vap = ap[idx];
+
+    r[idx] = vr - alpha * vap;
+}
