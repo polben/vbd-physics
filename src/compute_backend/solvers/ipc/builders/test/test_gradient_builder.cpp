@@ -157,3 +157,42 @@ TEST_F(GradientBuilderTest, TestInertaGradient)
     
 }
 
+TEST_F(GradientBuilderTest, TestGradientCombination)
+{
+    int numElements = 123;
+
+    ComputeBufferManager* bm = solver->BufferManager();
+
+    std::vector<dvec3> gradients(numElements);
+    for(int i = 0; i < numElements; i++){
+        gradients[i] = dvec3(i);
+    }
+
+    gradientBuilder->ResetGradient(numElements);
+    
+    bm->setData(gradientBuilder->GetPotentialGradient(), gradients);
+    bm->setData(gradientBuilder->GetBarrierGradient(), gradients);
+
+    gradientBuilder->CombineGradients(numElements / 2);
+
+    std::vector<dvec3> combinedGradients;
+    bm->getData(gradientBuilder->GetCombinedGradient(), combinedGradients);
+
+    ASSERT_EQ(combinedGradients.size(), numElements / 2);
+
+    for(int i = 0; i < numElements / 2; i++){
+        SharedMath::ASSERT_DVEC3(combinedGradients[i], dvec3(i) * 2);
+    }
+
+    gradientBuilder->CombineGradients(numElements);
+    bm->getData(gradientBuilder->GetCombinedGradient(), combinedGradients);
+
+
+    ASSERT_EQ(combinedGradients.size(), numElements);
+
+    for(int i = 0; i < numElements; i++){
+        SharedMath::ASSERT_DVEC3(combinedGradients[i], dvec3(i) * 2);
+    }
+   
+}
+

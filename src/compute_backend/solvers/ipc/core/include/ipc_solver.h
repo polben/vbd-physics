@@ -4,6 +4,7 @@
 #include "conjugate_minimizer.h"
 #include "gradient_builder.h"
 #include "hessian_builder.h"
+#include "hessian_builder2.h"
 #include "ipc_utils.h"
 #include "opengl_context.h"
 #include "potential_builder.h"
@@ -22,12 +23,13 @@ public:
     IpcUtils* GetIpcUtils(){ return ipcUtils.get(); }
     PotentialBuilder* GetPotentialBuilder(){ return potentialBuilder.get(); }
     GradientBuilder* GetGradientBuilder(){ return gradientBuilder.get(); }
+    HessianBuilder2* GetHessianBuilder(){ return hessianBuilder.get(); }
 
 private:
     std::unique_ptr<IpcUtils> ipcUtils;
     std::unique_ptr<PotentialBuilder> potentialBuilder;
     std::unique_ptr<GradientBuilder> gradientBuilder;
-    std::unique_ptr<HessianBuilder> hessianBuilder;
+    std::unique_ptr<HessianBuilder2> hessianBuilder;
     std::unique_ptr<ConjugateMinimizer> minimizer;
 
 };

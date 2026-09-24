@@ -78,6 +78,7 @@ add_library(corelibs
     src/compute_backend/solvers/ipc/builders/src/potential_builder.cpp
     src/compute_backend/solvers/ipc/builders/src/gradient_builder.cpp
     src/compute_backend/solvers/ipc/builders/src/hessian_builder.cpp
+    src/compute_backend/solvers/ipc/builders/src/hessian_builder2.cpp
 
     #algorithm
     src/compute_backend/solvers/ipc/algorithm/src/sparse_matrix_vector.cpp
@@ -270,6 +271,7 @@ add_executable(unit_tests
     src/compute_backend/solvers/ipc/builders/test/test_ipc_utils.cpp
     src/compute_backend/solvers/ipc/builders/test/test_potential_builder.cpp
     src/compute_backend/solvers/ipc/builders/test/test_gradient_builder.cpp
+    src/compute_backend/solvers/ipc/builders/test/test_hessian_builder.cpp
 
     #ipc
     src/compute_backend/tokenizer/test/test_tokenizer.cpp
@@ -279,6 +281,7 @@ add_executable(unit_tests
     #shared math
     src/compute_backend/shared_math/test/test_ipc_potentials.cpp
     src/compute_backend/shared_math/test/test_ipc_derivatives.cpp
+    src/compute_backend/shared_math/test/test_ipc_second_derivatives.cpp
 
     #utils
     src/compute_backend/compute_utilities/test/test_compute_utils.cpp

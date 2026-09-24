@@ -37,3 +37,7 @@ void IpcUtils::InitTimestep(
     initIpcConfig.Uniform("numElements", (unsigned int)numPositions);
     ipcSolver->Dispatcher()->Dispatch("init_ipc.comp", initIpcConfig);
 }
+
+void IpcUtils::FinishTimestep(const std::string& X0, const std::string& X, const std::string& V0){
+    
+}

@@ -41,6 +41,12 @@ public:
     dvec3 operator/=(double scalar);
     dvec3 operator/(double scalar);
     dvec3 operator*(double scalar) const;
+    double& operator[](std::size_t i) {
+        return (&x)[i];
+    }
+    const double& operator[](std::size_t i) const {
+        return (&x)[i];
+    }
 
 private:
     // testing against opengl operators
@@ -89,6 +95,24 @@ public:
     dmat3 operator*(double scalar);
     dmat3 operator*=(double scalar);
     dmat3 operator-() const;
+    // row, column
+    double& operator()(std::size_t row, std::size_t col) {
+        return (*this)[col][row];
+    }
+
+    const double& operator()(std::size_t row, std::size_t col) const {
+        return (*this)[col][row];
+    }
+
+    // column access
+    dvec3& operator[](std::size_t col) {
+        return (&c0)[col];
+    }
+
+    const dvec3& operator[](std::size_t col) const {
+        return (&c0)[col];
+    }
+
 
 };
 

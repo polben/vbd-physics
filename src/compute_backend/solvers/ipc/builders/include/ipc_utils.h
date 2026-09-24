@@ -13,10 +13,8 @@ public:
     /*
         Initializes X to current positions
     */
-    void InitTimestep(
-        const std::string& X0,
-        const std::string& INFOS
-    );
+    void InitTimestep(const std::string& X0, const std::string& INFOS);
+    void FinishTimestep(const std::string& X0, const std::string& X, const std::string& V0);
 
 public:
     const std::string& GetX(){

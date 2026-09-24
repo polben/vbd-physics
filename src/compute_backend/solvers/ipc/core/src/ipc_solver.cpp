@@ -13,7 +13,7 @@ IpcSolver::IpcSolver(OpenglContext* ctx) : SolverBase(ctx){
     this->ipcUtils = std::make_unique<IpcUtils>(this);
     this->potentialBuilder = std::make_unique<PotentialBuilder>(this);
     this->gradientBuilder = std::make_unique<GradientBuilder>(this);
-    //this->hessianBuilder = std::make_unique<HessianBuilder>(this);
+    this->hessianBuilder = std::make_unique<HessianBuilder2>(this);
     
     this->minimizer = std::make_unique<ConjugateMinimizer>(Dispatcher());
 
@@ -22,7 +22,6 @@ IpcSolver::IpcSolver(OpenglContext* ctx) : SolverBase(ctx){
 void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
    
     int numElements = BufferManager()->NumElements(POSITION);
-    double deltatime = stepSettings.deltaTime;
 
     if(numElements <= 0){
         return;
@@ -30,10 +29,10 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
 
     ipcUtils->InitTimestep(POSITION, INFO);
 
-    gradientBuilder->ResetGradient(numElements);
-    //hessianBuilder.hessians
+    gradientBuilder->BuildGradients(stepSettings);
+    hessianBuilder->BuildHessians(stepSettings.deltaTime);
 
-    //minimizer->Solve(nullptr, nullptr);
+    
 
 
 }

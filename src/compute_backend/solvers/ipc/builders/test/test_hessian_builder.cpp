@@ -1,0 +1,148 @@
+#include "app.h"
+#include "compute_buffer_manager.h"
+#include "compute_utilities.h"
+#include "double_math.h"
+#include "hessian_builder2.h"
+#include "ipc_solver.h"
+#include "shared_test.h"
+#include "test_context.h"
+#include <gtest/gtest.h>
+#include <vector>
+
+
+class TestHessianBuilder : public ::testing::Test{
+public:
+
+    std::unique_ptr<Application> app;
+    std::unique_ptr<TestContext> ctx;
+    std::unique_ptr<IpcSolver> solver; // todo: important: reverse order of destruction! segfault!
+
+    HessianBuilder2* hBuilder;
+
+protected:
+    void SetUp() override{
+        app = std::make_unique<Application>();
+        ctx = std::make_unique<TestContext>(app.get());
+        solver = std::make_unique<IpcSolver>(ctx.get());
+
+        hBuilder = solver->GetHessianBuilder();
+
+    }
+
+    void TearDown() override{
+        
+
+    }
+
+};
+
+TEST_F(TestHessianBuilder, TestCopyTmpHessians){
+    int numElements = 10;
+
+    ComputeBufferManager* bm = solver->BufferManager();
+
+    std::vector<idmat3> builtHessians(numElements);
+    for(int i = 0; i < numElements; i++){
+        idmat3 Mij;
+        Mij.r = i;
+        Mij.c = i;
+        Mij.m = dmat3::identity * i;
+        builtHessians[i] = Mij;
+    }
+
+    auto TEMP_H = hBuilder->GetTempH();
+
+    ComputeUtilities::ensureBuffer<idmat3>(TEMP_H, numElements, bm);
+    bm->setData(TEMP_H, builtHessians);
+    
+    hBuilder->CopyTempHessians(numElements);
+
+    ASSERT_EQ(hBuilder->NumHessians(), numElements);
+
+    std::vector<idmat3> copiedHessians;
+    bm->getData(hBuilder->GetH(), copiedHessians);
+
+    for(int i = 0; i < numElements; i++){
+        SharedMath::ASSERT_DMAT3(
+            copiedHessians[i].m, dmat3::identity * i);
+        ASSERT_EQ(
+            copiedHessians[i].r, i);
+        ASSERT_EQ(
+            copiedHessians[i].c, i);        
+    }
+
+    hBuilder->CopyTempHessians(numElements);
+
+    ASSERT_EQ(hBuilder->NumHessians(), numElements * 2);
+
+    bm->getData(hBuilder->GetH(), copiedHessians);
+
+    for(int i = 0; i < numElements; i++){
+        SharedMath::ASSERT_DMAT3(
+            copiedHessians[i].m, dmat3::identity * i);
+        ASSERT_EQ(
+            copiedHessians[i].r, i);
+        ASSERT_EQ(
+            copiedHessians[i].c, i);        
+    }
+
+    for(int i = 0; i < numElements; i++){
+        SharedMath::ASSERT_DMAT3(
+            copiedHessians[i + numElements].m, dmat3::identity * i);
+        ASSERT_EQ(
+            copiedHessians[i + numElements].r, i);
+        ASSERT_EQ(
+            copiedHessians[i + numElements].c, i);        
+    }
+
+    hBuilder->CopyTempHessians(1);
+
+    ASSERT_EQ(hBuilder->NumHessians(), numElements * 2 + 1);
+
+    bm->getData(hBuilder->GetH(), copiedHessians);
+
+    SharedMath::ASSERT_DMAT3(copiedHessians[numElements * 2].m, dmat3::identity * 0);
+}
+
+TEST_F(TestHessianBuilder, TestInerta){
+
+    ComputeBufferManager* bm = solver->BufferManager();
+
+    int numElements = 100;
+
+    std::vector<dvec3> position(numElements);
+    std::vector<dvec3> velocity(numElements);
+    std::vector<double> mass(numElements);
+    for(int i = 0; i < numElements; i++){
+        position[i] = dvec3(i);
+        velocity[i] = dvec3(i);
+        mass[i] = i;
+    }
+
+
+    ComputeUtilities::ensureBuffer<dvec3>(solver->POSITION, numElements, bm);
+    ComputeUtilities::ensureBuffer<dvec3>(solver->VELOCITY, numElements, bm);
+    ComputeUtilities::ensureBuffer<dvec3>(solver->GetIpcUtils()->GetX(), numElements, bm);
+    ComputeUtilities::ensureBuffer<double>(solver->GetIpcUtils()->GetM(), numElements, bm);
+
+    bm->setData(solver->POSITION, position);
+    bm->setData(solver->VELOCITY, velocity);
+    bm->setData(solver->GetIpcUtils()->GetX(), position);
+    bm->setData(solver->GetIpcUtils()->GetM(), mass);
+
+    int builtHessians = hBuilder->BuildInertaHessians();
+
+    ASSERT_EQ(builtHessians, numElements);
+
+    std::vector<idmat3> hessians;
+    bm->getData(hBuilder->GetTempH(), hessians);
+
+    ASSERT_EQ(hessians.size(), numElements);
+
+    for(int i = 0; i < builtHessians; i++){
+        idmat3 h = hessians[i];
+        ASSERT_EQ(h.r, i);
+        ASSERT_EQ(h.c, i);
+        SharedMath::ASSERT_DMAT3(hessians[i].m, dmat3::identity * mass[i]);
+    }
+}

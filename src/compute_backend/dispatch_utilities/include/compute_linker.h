@@ -12,6 +12,6 @@ public:
 
 private:
     std::unique_ptr<FunctionTokenizer> tokenizer;
-    const std::string OPENGL_VERSION = "#version";
+    const std::string VOID_MAIN = "void main";
 
 };

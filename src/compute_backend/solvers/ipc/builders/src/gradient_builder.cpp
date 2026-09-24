@@ -13,61 +13,81 @@ GradientBuilder::GradientBuilder(IpcSolver* baseSolver) : IpcModule(baseSolver){
 
 }
 
-void GradientBuilder::ResetGradient(int numElements){
-    IpcUtils* ipcUtils = ipcSolver->GetIpcUtils();
-    ComputeBufferManager* bm = ipcSolver->BufferManager();
-    ComputeDispatcher* dispatcher = ipcSolver->Dispatcher();
+void GradientBuilder::BuildGradients(const SimulationSettings& stepSettings){
+    
+    int numElements = BufferManager()->NumElements(Utils()->GetX());
 
-    ComputeUtilities::ensureBuffer<dvec3>(GetPotentialGradient(), numElements, bm);
-    ComputeUtilities::ensureBuffer<dvec3>(GetBarrierGradient(), numElements, bm);
+    ResetGradient(numElements);
+
+    InertalGradient(stepSettings.deltaTime);
+
+    GravityGradient(stepSettings.deltaTime, stepSettings.gravity);
+
+    SpringGradient(stepSettings.deltaTime);
+
+    
+    CombineGradients(numElements);
+}
+
+void GradientBuilder::CombineGradients(int numElements){
+    ComputeUtilities::ensureBuffer<dvec3>(GetCombinedGradient(), numElements, BufferManager());
+
+    DispatchConfig combineGradientsConfig(numElements);
+    combineGradientsConfig.Buffer(GetPotentialGradient());
+    combineGradientsConfig.Buffer(GetBarrierGradient());
+    combineGradientsConfig.Buffer(GetCombinedGradient());
+    combineGradientsConfig.Uniform("numElements", (unsigned int)numElements);
+    Dispatcher()->Dispatch("gradient_combine.comp", combineGradientsConfig);
+}
+
+void GradientBuilder::ResetGradient(int numElements){
+
+    ComputeUtilities::ensureBuffer<dvec3>(GetPotentialGradient(), numElements, BufferManager());
+    ComputeUtilities::ensureBuffer<dvec3>(GetBarrierGradient(), numElements, BufferManager());
     
     DispatchConfig resetGradientConfig(numElements);
     resetGradientConfig.Buffer(GetPotentialGradient());
     resetGradientConfig.Buffer(GetBarrierGradient());
     resetGradientConfig.Uniform("numElements", (unsigned int)numElements);
-    dispatcher->Dispatch("gradient_reset.comp", resetGradientConfig);
+    Dispatcher()->Dispatch("gradient_reset.comp", resetGradientConfig);
 
 }
 
 void GradientBuilder::InertalGradient(double deltatime){
-    IpcUtils* ipcUtils = ipcSolver->GetIpcUtils();
-    ComputeBufferManager* bm = ipcSolver->BufferManager();
-    ComputeDispatcher* dispatcher = ipcSolver->Dispatcher();
 
-    int numPositions = ipcSolver->BufferManager()->NumElements(ipcUtils->GetX());
+    int numPositions = ipcSolver->BufferManager()->NumElements(Utils()->GetX());
 
-    ComputeUtilities::ensureBuffer<dvec3>(GetPotentialGradient(), numPositions, bm);
+    ComputeUtilities::ensureBuffer<dvec3>(GetPotentialGradient(), numPositions, BufferManager());
     
     DispatchConfig inertalGradientConfig(numPositions);
     inertalGradientConfig.Buffer(ipcSolver->POSITION); //x0
-    inertalGradientConfig.Buffer(ipcUtils->GetX()); //x
-    inertalGradientConfig.Buffer(ipcUtils->GetM()); //m
+    inertalGradientConfig.Buffer(Utils()->GetX()); //x
+    inertalGradientConfig.Buffer(Utils()->GetM()); //m
     inertalGradientConfig.Buffer(ipcSolver->VELOCITY); //v0
     inertalGradientConfig.Buffer(GetPotentialGradient()); //g
     inertalGradientConfig.Uniform("numElements", (unsigned int)numPositions);
     inertalGradientConfig.Uniform("deltatime", (double)deltatime);
-    dispatcher->Dispatch("gradient_inerta.comp", inertalGradientConfig);
+    Dispatcher()->Dispatch("gradient_inerta.comp", inertalGradientConfig);
 
 
 }
 
 void GradientBuilder::GravityGradient(double deltatime, dvec3 gravity){
-    IpcUtils* ipcUtils = ipcSolver->GetIpcUtils();
-    ComputeBufferManager* bm = ipcSolver->BufferManager();
-    ComputeDispatcher* dispatcher = ipcSolver->Dispatcher();
 
-    int numPositions = ipcSolver->BufferManager()->NumElements(ipcUtils->GetX());
+    int numPositions = ipcSolver->BufferManager()->NumElements(Utils()->GetX());
 
-    ComputeUtilities::ensureBuffer<dvec3>(GetPotentialGradient(), numPositions, bm);
+    ComputeUtilities::ensureBuffer<dvec3>(GetPotentialGradient(), numPositions, BufferManager());
     
     DispatchConfig gravityGradientConfig(numPositions);
-    gravityGradientConfig.Buffer(ipcUtils->GetX()); //x
-    gravityGradientConfig.Buffer(ipcUtils->GetM()); //m
+    gravityGradientConfig.Buffer(Utils()->GetX()); //x
+    gravityGradientConfig.Buffer(Utils()->GetM()); //m
     gravityGradientConfig.Buffer(GetPotentialGradient()); //g
     gravityGradientConfig.Uniform("numElements", (unsigned int)numPositions);
     gravityGradientConfig.Uniform("deltatime", (double)deltatime);
     gravityGradientConfig.Uniform("gravity", (dvec3)gravity);
-    dispatcher->Dispatch("gradient_gravity.comp", gravityGradientConfig);
+    Dispatcher()->Dispatch("gradient_gravity.comp", gravityGradientConfig);
+}
 
-
+void GradientBuilder::SpringGradient(double deltatime){
+    return;
 }

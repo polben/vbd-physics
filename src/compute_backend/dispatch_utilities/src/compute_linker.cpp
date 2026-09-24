@@ -17,17 +17,13 @@ bool ComputeLinker::RefLink(std::string& shaderCode){
 
     const std::vector<SharedFunction> referencedFunctions = tokenizer->SearchDependencies(shaderCode);
 
-    size_t pos = shaderCode.find(OPENGL_VERSION);
+    size_t mainPos = shaderCode.find(VOID_MAIN);
 
-    if (pos == std::string::npos){
+    if (mainPos == std::string::npos){
         return false;
     }
 
-    size_t insertFrom = pos + OPENGL_VERSION.size();
-    while(shaderCode[insertFrom] != '\n'){
-        insertFrom++;
-    }
-    insertFrom++;
+    size_t insertFrom = mainPos - 1;
 
     std::string functionBlock;
     for(const SharedFunction& sFun : referencedFunctions){
