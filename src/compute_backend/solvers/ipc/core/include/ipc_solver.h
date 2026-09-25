@@ -3,7 +3,6 @@
 
 #include "conjugate_minimizer.h"
 #include "gradient_builder.h"
-#include "hessian_builder.h"
 #include "hessian_builder2.h"
 #include "ipc_utils.h"
 #include "opengl_context.h"
@@ -12,6 +11,11 @@
 
 #include <memory>
 
+enum SolverStatus{
+    SUCCESS,
+    FAIL,
+};
+
 class IpcSolver : public SolverBase{
 public:
     IpcSolver(OpenglContext* ctx);
@@ -19,6 +23,10 @@ public:
 
     void Integrate(SimulationSettings& stepSettings, GraphicsData* debugData) override;
     
+public:
+    int maxNewtonIterations = 100;
+    double progressAccuracy = 1e-5;
+
 public:
     IpcUtils* GetIpcUtils(){ return ipcUtils.get(); }
     PotentialBuilder* GetPotentialBuilder(){ return potentialBuilder.get(); }
@@ -31,5 +39,7 @@ private:
     std::unique_ptr<GradientBuilder> gradientBuilder;
     std::unique_ptr<HessianBuilder2> hessianBuilder;
     std::unique_ptr<ConjugateMinimizer> minimizer;
+
+    SolverStatus currentStatus = SolverStatus::SUCCESS;
 
 };

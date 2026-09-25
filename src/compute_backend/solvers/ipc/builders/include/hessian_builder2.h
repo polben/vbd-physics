@@ -1,9 +1,8 @@
 #pragma once
 
 
-#include "compute_buffer_manager.h"
-#include "compute_dispatcher.h"
 #include "ipc_utils.h"
+#include "simulation_settings.h"
 #include "solver_module.h"
 #include <string>
 
@@ -11,7 +10,7 @@ class HessianBuilder2 : public IpcModule{
 public:
     HessianBuilder2(IpcSolver* ipcSolver);
 
-    void BuildHessians(double deltatime);
+    void BuildHessians(const SimulationSettings& stepSettings);
     
     int NumHessians();
     void CopyTempHessians(int copySize);

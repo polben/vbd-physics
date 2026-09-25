@@ -1,6 +1,7 @@
 #pragma once
 
 
+#include "simulation_settings.h"
 #include "solver_module.h"
 #include <string>
 
@@ -14,7 +15,7 @@ public:
         Initializes X to current positions
     */
     void InitTimestep(const std::string& X0, const std::string& INFOS);
-    void FinishTimestep(const std::string& X0, const std::string& X, const std::string& V0);
+    void FinishTimestep(const std::string& X0, const std::string& X, const std::string& V0, const SimulationSettings& stepSettings);
 
 public:
     const std::string& GetX(){

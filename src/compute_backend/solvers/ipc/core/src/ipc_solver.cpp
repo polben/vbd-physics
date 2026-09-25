@@ -1,8 +1,8 @@
 #include "ipc_solver.h"
 #include "activate_context.h"
+#include "compute_utilities.h"
 #include "conjugate_minimizer.h"
 #include "gradient_builder.h"
-#include "hessian_builder.h"
 #include <memory>
 
 
@@ -21,6 +21,10 @@ IpcSolver::IpcSolver(OpenglContext* ctx) : SolverBase(ctx){
 
 void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
    
+    if(currentStatus == FAIL){
+        return;
+    }
+
     int numElements = BufferManager()->NumElements(POSITION);
 
     if(numElements <= 0){
@@ -29,10 +33,42 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
 
     ipcUtils->InitTimestep(POSITION, INFO);
 
-    gradientBuilder->BuildGradients(stepSettings);
-    hessianBuilder->BuildHessians(stepSettings.deltaTime);
 
+    int newtonIteration = 0;
+
+    while(newtonIteration < maxNewtonIterations){
+
+        gradientBuilder->BuildGradients(stepSettings);
+        hessianBuilder->BuildHessians(stepSettings);
+
+        // Hx = -g
+        minimizer->Solve(hessianBuilder->GetH(), gradientBuilder->GetIpcGradient());
+
+        auto DX = minimizer->GetDX();
+
+        double maxDisplacement = ComputeUtilities::MaxLengthDvec3(
+            Dispatcher(), numElements, DX);
+
+        if(maxDisplacement <= progressAccuracy){
+            break;
+        }
+        
+        ComputeUtilities::AddDvec3(Dispatcher(), DX, ipcUtils->GetX());
+        
+        newtonIteration++;
+    }
+
+    std::cout << "nits=" << newtonIteration << std::endl;
     
+    if(newtonIteration >= maxNewtonIterations){
+        std::cerr << "max newton iterations reached\n";
+        currentStatus = SolverStatus::FAIL;
 
+    }else{
+        ipcUtils->FinishTimestep(
+            POSITION, ipcUtils->GetX(), VELOCITY, stepSettings);
+        currentStatus = SolverStatus::SUCCESS;
+    }
 
 }
+

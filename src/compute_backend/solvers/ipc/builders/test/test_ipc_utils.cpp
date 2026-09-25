@@ -5,6 +5,8 @@
 #include "ipc_solver.h"
 #include "ipc_utils.h"
 #include "scalars_math.h"
+#include "shared_test.h"
+#include "simulation_settings.h"
 #include "test_context.h"
 #include <gtest/gtest.h>
 #include <memory>
@@ -76,5 +78,58 @@ TEST_F(IpcUtilsTest, TestInit)
         ASSERT_DOUBLE_EQ(xPositions[i].z, positions[i].z);
         ASSERT_DOUBLE_EQ(masses[i], i);
     }
+    
+}
+
+TEST_F(IpcUtilsTest, TestFinishIpc)
+{
+    int numElements = 100;
+    double dt = 0.1;
+
+    ComputeBufferManager* bm = solver->BufferManager();
+
+    ComputeUtilities::ensureBuffer<dvec3>(solver->POSITION, numElements, solver->BufferManager());
+    ComputeUtilities::ensureBuffer<dvec3>(solver->VELOCITY, numElements, solver->BufferManager());
+    ComputeUtilities::ensureBuffer<dvec3>(utils->GetX(), numElements, solver->BufferManager());
+    
+    std::vector<dvec3> positions(numElements);
+    std::vector<dvec3> newPositionsIn(numElements);
+    std::vector<dvec3> velocities(numElements);
+    for(int i = 0; i < numElements; i++){
+        positions[i] = dvec3(i);
+        newPositionsIn[i] = dvec3(i) + dvec3(i) * (i % 2);
+        velocities[i] = dvec3(i);
+    }
+
+    for(int i = 0; i < numElements; i++){
+        SharedMath::ASSERT_DVEC3(positions[i], dvec3(i));
+    }
+
+    bm->setData(solver->POSITION, positions);
+    bm->setData(solver->VELOCITY, velocities);
+    bm->setData(utils->GetX(), newPositionsIn);
+    
+    SimulationSettings settings;
+    settings.deltaTime = dt;
+
+    solver->GetIpcUtils()->FinishTimestep(
+        solver->POSITION, solver->GetIpcUtils()->GetX(), solver->VELOCITY, settings);
+
+
+    std::vector<dvec3> updatedX0;
+    solver->BufferManager()->getData(solver->POSITION, updatedX0);
+
+    for(int i = 0; i < numElements; i++){
+        SharedMath::ASSERT_DVEC3(updatedX0[i], newPositionsIn[i]);
+    }
+
+    std::vector<dvec3> updatedV0;
+    solver->BufferManager()->getData(solver->VELOCITY, updatedV0);
+
+    for(int i = 0; i < numElements; i++){
+        SharedMath::ASSERT_DVEC3(updatedV0[i], (newPositionsIn[i] - positions[i]) / dt);
+    }
+    
+    
     
 }

@@ -29,5 +29,5 @@ void main()
         return;
     }
 
-    combinedGradients[idx] = potentialGradients[idx] + barrierGradients[idx];
+    combinedGradients[idx] = -(potentialGradients[idx] + barrierGradients[idx]);
 }

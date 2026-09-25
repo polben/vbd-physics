@@ -274,6 +274,9 @@ add_executable(unit_tests
     src/compute_backend/solvers/ipc/builders/test/test_hessian_builder.cpp
 
     #ipc
+    src/compute_backend/solvers/ipc/core/test/test_ipc_solver.cpp
+
+    #tokenizer
     src/compute_backend/tokenizer/test/test_tokenizer.cpp
 
     src/compute_backend/dispatch_utilities/test/test_compute_linker.cpp

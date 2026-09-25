@@ -109,6 +109,7 @@ TEST_F(GradientBuilderTest, TestGravityGradient)
     std::vector<dvec3> actualGradient;
     bm->getData(solver->GetGradientBuilder()->GetPotentialGradient(), actualGradient);
 
+    // todo: add some literal-expected value tests
     for(int i = 0; i < numElements; i++){
         dvec3 expectedGradient = SharedMath::gravity_derivative(position[i], dvec3::gravity, mass[i])
             * dt * dt;
@@ -157,7 +158,7 @@ TEST_F(GradientBuilderTest, TestInertaGradient)
     
 }
 
-TEST_F(GradientBuilderTest, TestGradientCombination)
+TEST_F(GradientBuilderTest, TestIpcGradient)
 {
     int numElements = 123;
 
@@ -176,22 +177,22 @@ TEST_F(GradientBuilderTest, TestGradientCombination)
     gradientBuilder->CombineGradients(numElements / 2);
 
     std::vector<dvec3> combinedGradients;
-    bm->getData(gradientBuilder->GetCombinedGradient(), combinedGradients);
+    bm->getData(gradientBuilder->GetIpcGradient(), combinedGradients);
 
     ASSERT_EQ(combinedGradients.size(), numElements / 2);
 
     for(int i = 0; i < numElements / 2; i++){
-        SharedMath::ASSERT_DVEC3(combinedGradients[i], dvec3(i) * 2);
+        SharedMath::ASSERT_DVEC3(combinedGradients[i], -dvec3(i) * 2);
     }
 
     gradientBuilder->CombineGradients(numElements);
-    bm->getData(gradientBuilder->GetCombinedGradient(), combinedGradients);
+    bm->getData(gradientBuilder->GetIpcGradient(), combinedGradients);
 
 
     ASSERT_EQ(combinedGradients.size(), numElements);
 
     for(int i = 0; i < numElements; i++){
-        SharedMath::ASSERT_DVEC3(combinedGradients[i], dvec3(i) * 2);
+        SharedMath::ASSERT_DVEC3(combinedGradients[i], -dvec3(i) * 2);
     }
    
 }

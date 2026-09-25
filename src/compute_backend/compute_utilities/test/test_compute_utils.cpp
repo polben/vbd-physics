@@ -2,6 +2,7 @@
 #include "compute_buffer_manager.h"
 #include "compute_dispatcher.h"
 #include "compute_utilities.h"
+#include "double_math.h"
 #include "shared_test.h"
 #include "test_context.h"
 #include <gtest/gtest.h>
@@ -163,4 +164,109 @@ TEST_F(ComputeUltilityTest, TestDotDvec3){
         ASSERT_DOUBLE_EQ(expectedValue, result) << "num elements: " << count;
     }
 }
+
+
+TEST_F(ComputeUltilityTest, TestMaxLengthDvec3) {
+
+    ComputeBufferManager* bm = computeDispatcher->GetBufferManager();
+
+    int numElements = 123;
+
+    std::string V1 = "testMaxLengthDvec3";
+
+    std::vector<dvec3> v1(numElements);
+
+    for (int i = 0; i < numElements; i++) {
+        v1[i] = dvec3(i, i + 1, i + 2);
+    }
+
+    ComputeUtilities::ensureBuffer<dvec3>(V1, numElements, bm);
+
+    bm->setData(V1, v1);
+
+    std::vector<dvec3> in1;
+    bm->getData(V1, in1);
+
+    for (int i = 0; i < numElements; i++) {
+        SharedMath::ASSERT_DVEC3(
+            in1[i],
+            dvec3(i, i + 1, i + 2)
+        );
+    }
+
+    std::vector<int> testSizes = {1, 10, numElements};
+
+    for (int count : testSizes) {
+
+        double expectedValue = 0.0;
+
+        for (int i = 0; i < count; i++) {
+            double l = length(v1[i]);
+            expectedValue = std::max(expectedValue, l);
+        }
+
+        double result = ComputeUtilities::MaxLengthDvec3(
+            computeDispatcher.get(),
+            count,
+            V1
+        );
+
+        ASSERT_DOUBLE_EQ(expectedValue, result)
+            << "num elements: " << count;
+    }
+}
+
+TEST_F(ComputeUltilityTest, TestAddDvec3) {
+
+    ComputeBufferManager* bm = computeDispatcher->GetBufferManager();
+
+    int numElements = 123; // 1,10,63,64,65,123
+
+    std::string V1 = "testMaxLengthDvec3_1";
+    std::string V2 = "testMaxLengthDvec3_2";
+
+    std::vector<dvec3> v1(numElements);
+    std::vector<dvec3> v2(numElements);
+
+    for (int i = 0; i < numElements; i++) {
+        v1[i] = dvec3(i, i + 1, i + 2);
+        v2[i] = dvec3(i - 1, i * 3, i - 2);
+    }
+
+    ComputeUtilities::ensureBuffer<dvec3>(V1, numElements, bm);
+    ComputeUtilities::ensureBuffer<dvec3>(V2, numElements, bm);
+
+    bm->setData(V1, v1);
+    bm->setData(V2, v2);
+
+    std::vector<dvec3> in1;
+    std::vector<dvec3> in2;
+    bm->getData(V1, in1);
+    bm->getData(V2, in2);
+
+    for (int i = 0; i < numElements; i++) {
+        SharedMath::ASSERT_DVEC3(
+            in1[i],
+            dvec3(i, i + 1, i + 2)
+        );
+        SharedMath::ASSERT_DVEC3(
+            in2[i],
+            dvec3(i - 1, i * 3, i - 2)
+        );
+    }
+
+    ComputeUtilities::AddDvec3(computeDispatcher.get(), V1, V2);
+
+    std::vector<dvec3> out;
+    bm->getData(V2, out);
+
+    ASSERT_EQ(out.size(), numElements);
+
+    for(int i = 0; i < numElements; i++){
+        SharedMath::ASSERT_DVEC3(out[i], 
+            dvec3(i, i + 1, i + 2) + dvec3(i - 1, i * 3, i - 2)
+        );
+    }
+}
+
 

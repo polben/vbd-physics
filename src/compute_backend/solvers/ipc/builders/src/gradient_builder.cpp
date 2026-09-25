@@ -30,12 +30,12 @@ void GradientBuilder::BuildGradients(const SimulationSettings& stepSettings){
 }
 
 void GradientBuilder::CombineGradients(int numElements){
-    ComputeUtilities::ensureBuffer<dvec3>(GetCombinedGradient(), numElements, BufferManager());
+    ComputeUtilities::ensureBuffer<dvec3>(GetIpcGradient(), numElements, BufferManager());
 
     DispatchConfig combineGradientsConfig(numElements);
     combineGradientsConfig.Buffer(GetPotentialGradient());
     combineGradientsConfig.Buffer(GetBarrierGradient());
-    combineGradientsConfig.Buffer(GetCombinedGradient());
+    combineGradientsConfig.Buffer(GetIpcGradient());
     combineGradientsConfig.Uniform("numElements", (unsigned int)numElements);
     Dispatcher()->Dispatch("gradient_combine.comp", combineGradientsConfig);
 }

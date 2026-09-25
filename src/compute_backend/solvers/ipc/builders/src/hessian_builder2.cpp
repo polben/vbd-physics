@@ -5,13 +5,14 @@
 #include "dispatch_config.h"
 #include "ipc_solver.h"
 #include "ipc_utils.h"
+#include "simulation_settings.h"
 #include "solver_module.h"
 
 HessianBuilder2::HessianBuilder2(IpcSolver* ipcSolver) : IpcModule(ipcSolver){
     builtHessians = 0;
 }
 
-void HessianBuilder2::BuildHessians(double deltatime){
+void HessianBuilder2::BuildHessians(const SimulationSettings& stepSettings){
     builtHessians = 0;
 
     

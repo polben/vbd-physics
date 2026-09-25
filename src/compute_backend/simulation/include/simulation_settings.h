@@ -9,5 +9,5 @@ public:
     int substeps = 1;
     double deltaTime = 0.01;
     aabb bounds = aabb(float3(-10, 0, -10), float3(10, 20, 10));
-    dvec3 gravity = dvec3(0, 9.81, 0);
+    dvec3 gravity = dvec3(0, -9.81, 0);
 };

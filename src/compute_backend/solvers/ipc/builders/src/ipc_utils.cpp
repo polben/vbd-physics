@@ -4,6 +4,7 @@
 #include "compute_utilities.h"
 #include "dispatch_config.h"
 #include "ipc_solver.h"
+#include "simulation_settings.h"
 #include "solver_module.h"
 
 IpcUtils::IpcUtils(IpcSolver* solver) : IpcModule(solver){
@@ -38,6 +39,16 @@ void IpcUtils::InitTimestep(
     ipcSolver->Dispatcher()->Dispatch("init_ipc.comp", initIpcConfig);
 }
 
-void IpcUtils::FinishTimestep(const std::string& X0, const std::string& X, const std::string& V0){
+void IpcUtils::FinishTimestep(const std::string& X0, const std::string& X, const std::string& V0, const SimulationSettings& stepSettings){
     
+    ComputeBufferManager* bm = ipcSolver->BufferManager();
+    int numPositions = bm->NumElements(X0);
+    
+    DispatchConfig finishIcpConfig(numPositions);
+    finishIcpConfig.Buffer(X0);
+    finishIcpConfig.Buffer(V0);
+    finishIcpConfig.Buffer(X);
+    finishIcpConfig.Uniform("numElements", (unsigned int)numPositions);
+    finishIcpConfig.Uniform("deltatime", (double)stepSettings.deltaTime);
+    ipcSolver->Dispatcher()->Dispatch("finish_ipc.comp", finishIcpConfig);
 }
