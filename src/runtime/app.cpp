@@ -68,38 +68,6 @@ Application::~Application()
     }
 }
 
-bool Application::test(){
-    std::cout << "Running tests\n";
-
-    std::unique_ptr<OpenglContext> testContext = std::make_unique<TestContext>(this);
-
-    ActivateContext active(testContext.get());
-
-    testContext->update();
-
-    
-    std::unique_ptr<ComputeBufferManager> bm = std::make_unique<ComputeBufferManager>(testContext.get());
-    std::unique_ptr<ComputeDispatcher> dispatcher = std::make_unique<ComputeDispatcher>(testContext.get(), bm.get());
-
-     
-    
-    if(!ComputeUtilTest::TestComputeUtils(dispatcher)){
-        return false;
-    }
-    
-
-    
-    
-
-    
-
-    return true;
-}
-
-void Application::init(){
-   
-}
-
 void Application::run()
 {
     

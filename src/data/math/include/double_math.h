@@ -131,7 +131,6 @@ static inline dvec3 normalize(dvec3& v){
     return v / length(v);
 }
 
-
 struct alignas(32) idmat3 {
     dmat3 m;
     unsigned int r;
@@ -143,3 +142,13 @@ static_assert(sizeof(idmat3) == 128);
 static_assert(offsetof(idmat3, m) == 0);
 static_assert(offsetof(idmat3, r) == 96);
 static_assert(offsetof(idmat3, c) == 100);
+
+struct dvec3x2{
+    dvec3 e0;
+    dvec3 e1;
+};
+
+struct dmat3x2x2{
+    dmat3 Hxx, Hxy;
+    dmat3 Hyx, Hyy;
+};

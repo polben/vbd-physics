@@ -19,5 +19,14 @@ namespace SharedMath{
     }
     //end
 
+    //begin
+    static dvec3x2 spring_derivative(dvec3 s0, dvec3 s1, double restLength, double springStiffness){
+        dvec3x2 Gs;
+
+
+        return Gs;
+    };
+    //end
+
 
 }

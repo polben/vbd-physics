@@ -10,7 +10,7 @@ class TestIpcSolver : public ::testing::Test{
 public:
     std::unique_ptr<Application> app;
     std::unique_ptr<TestContext> ctx;
-    std::unique_ptr<IpcSolver> solver; // todo: important: reverse order of destruction! segfault!
+    std::unique_ptr<IpcSolver> solver; // todo: there might be a way to skip analytical derivatives, and do finite difference more accurately by sclaing the functions, operators, or adapting h
 
 private:
     void SetUp() override{

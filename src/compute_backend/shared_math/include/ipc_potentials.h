@@ -5,6 +5,9 @@
 
 
 namespace SharedMath{
+    inline double abs(double v){
+        return std::abs(v);
+    }
 
     //begin
     static double gravity_potential(dvec3 x, dvec3 gravity, double mass){
@@ -21,7 +24,14 @@ namespace SharedMath{
     //end
 
     
-
+    //begin
+    static double spring_potential(dvec3 s0, dvec3 s1, double restLength, double springStiffness){
+        double d = length(s0 - s1);
+        double dx = abs(d - restLength);
+        double Es = dx * springStiffness;
+        return Es;
+    }
+    //end
 }
 
 

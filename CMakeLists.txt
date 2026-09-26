@@ -52,18 +52,21 @@ add_library(corelibs
 
     src/compute_backend/dispatch_utilities/src/compute_dispatcher.cpp
     src/compute_backend/dispatch_utilities/src/dispatch_config.cpp
-    src/compute_backend/dispatch_utilities/src/compute_linker.cpp
 
     src/compute_backend/simulation/src/mesh_binder.cpp
     src/compute_backend/simulation/src/fem_loader.cpp
     src/compute_backend/simulation/src/simulation_container.cpp
 
-    src/compute_backend/tokenizer/src/function_tokenizer.cpp
-    src/compute_backend/tokenizer/src/shared_function.cpp
+    
 
+    # compute linker
+    src/compute_linker/src/compute_linker.cpp
+    src/compute_linker/src/function_tokenizer.cpp
+    src/compute_linker/src/shared_function.cpp
 
     # shared math
     src/compute_backend/shared_math/src/ipc_potentials.cpp
+    src/compute_backend/shared_math/src/shared_math.cpp
 
 
 
@@ -182,13 +185,13 @@ target_include_directories(corelibs PUBLIC
     src/compute_backend/solvers/ipc/builders/include
     src/compute_backend/solvers/ipc/core/include
     src/compute_backend/shared_math/include
-    src/compute_backend/tokenizer/include
 
     src/compute_backend/dispatch_utilities/include
     src/compute_backend/compute_utilities/include
     src/compute_backend/compute_utilities/test
 
-
+    # compute linker
+    src/compute_linker/include
 
     # editor
     src/editor_backend/algorithms/include
@@ -205,6 +208,8 @@ target_include_directories(corelibs PUBLIC
     src/data/3d/include
     src/data/math/test
 
+    # io
+    src/io/file_reader/include
 
     # windowing
     src/windowing/include
@@ -264,6 +269,14 @@ target_link_libraries(vbd_physics PRIVATE
 enable_testing()
 
 add_executable(unit_tests
+
+    # compute linker
+    src/compute_linker/test/test_compute_linker.cpp
+    src/compute_linker/test/test_tokenizer.cpp
+
+    # io
+    src/io/file_reader/test/test_file_reader.cpp
+
     src/data/math/test/double_math_test.cpp
     src/data/math/test/gpu_double_math_test.cpp
 
@@ -277,14 +290,12 @@ add_executable(unit_tests
     src/compute_backend/solvers/ipc/core/test/test_ipc_solver.cpp
 
     #tokenizer
-    src/compute_backend/tokenizer/test/test_tokenizer.cpp
-
-    src/compute_backend/dispatch_utilities/test/test_compute_linker.cpp
 
     #shared math
     src/compute_backend/shared_math/test/test_ipc_potentials.cpp
     src/compute_backend/shared_math/test/test_ipc_derivatives.cpp
     src/compute_backend/shared_math/test/test_ipc_second_derivatives.cpp
+    src/compute_backend/shared_math/test/test_shared_math.cpp
 
     #utils
     src/compute_backend/compute_utilities/test/test_compute_utils.cpp

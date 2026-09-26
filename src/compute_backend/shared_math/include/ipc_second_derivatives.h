@@ -22,5 +22,14 @@ namespace SharedMath{
     }
     //end
 
+    //begin
+    static dmat3x2x2 spring_hessian(dvec3 s0, dvec3 s1, double restLength, double springStiffness){
+        dmat3x2x2 Hs;
+
+
+        return Hs;
+    }
+    //end
+
 
 }
