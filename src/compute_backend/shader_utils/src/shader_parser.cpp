@@ -1,6 +1,6 @@
 #include "shader_parser.h"
 
-#include "text_reader.h"
+#include "file_reader.h"
 
 #include <string>
 #include <vector>
@@ -11,7 +11,7 @@ bool ComputeShaderParser::parseFile(const std::string& shaderName)
 {
     std::string shaderCode;
 
-    if (!TextReader::readTextFile(shaderName, shaderCode))
+    if (!FileReader::readTextFile(shaderName, shaderCode))
     {
         std::cerr << "Failed to read shader file: " << shaderName << std::endl;
         return false;

@@ -124,7 +124,7 @@ void GIPC::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
         ComputeUtilities::ZeroD3(dispatcher.get(), BARRIER_GRADIENT);
 
         contactUtility->BoundaryGradient(stepSettings, X, BARRIER_GRADIENT, /*barrierStiffness*/1.0, barrierEpsilon);
-        contactUtility->EdgeBarrierGradient(stepSettings, X, EDGES, BARRIER_GRADIENT, debugData,  /*barrierStiffness*/1.0, barrierEpsilon);
+        //contactUtility->EdgeBarrierGradient(stepSettings, X, EDGES, BARRIER_GRADIENT, debugData,  /*barrierStiffness*/1.0, barrierEpsilon);
 
         double barrierGradientNorm = ComputeUtilities::Double3Dot(
             dispatcher.get(), NumVertices(), BARRIER_GRADIENT, BARRIER_GRADIENT);

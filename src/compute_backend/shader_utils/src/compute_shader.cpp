@@ -81,7 +81,7 @@ ComputeShader::ComputeShader(
 
     std::string shaderCode;
 
-    if (!TextReader::readTextFile(shaderName, shaderCode))
+    if (!FileReader::readTextFile(shaderName, shaderCode))
     {
         return;
     }

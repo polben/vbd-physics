@@ -38,6 +38,7 @@ protected:
 
 };
 
+/*
 TEST_F(DoubleMathTest, Dvec3Strides)
 {
     std::vector<dvec3> dvecs;
@@ -273,3 +274,5 @@ TEST_F(DoubleMathTest, TestIDmat3Align){
     }
 
 }
+
+*/

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "text_reader.h"
+#include "file_reader.h"
 
 #include <string>
 #include <vector>

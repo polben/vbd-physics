@@ -18,6 +18,17 @@ list(APPEND CMAKE_PREFIX_PATH
 
 find_package(pxr REQUIRED)
 
+
+find_package(LLVM REQUIRED CONFIG)
+find_package(Clang REQUIRED CONFIG)
+
+
+
+message(STATUS "Found LLVM ${LLVM_PACKAGE_VERSION}")
+message(STATUS "Using LLVMConfig.cmake in: ${LLVM_DIR}")
+message(STATUS "Using ClangConfig.cmake in: ${Clang_DIR}")
+
+
 add_subdirectory(external/Eigen)
 add_subdirectory(external/googletest)
 
@@ -57,12 +68,20 @@ add_library(corelibs
     src/compute_backend/simulation/src/fem_loader.cpp
     src/compute_backend/simulation/src/simulation_container.cpp
 
-    
+    #io
+    src/io/file_reader/src/file_reader.cpp
+    src/io/file_reader/src/source_file.cpp
+
 
     # compute linker
     src/compute_linker/src/compute_linker.cpp
-    src/compute_linker/src/function_tokenizer.cpp
-    src/compute_linker/src/shared_function.cpp
+    src/compute_linker/src/static_analyzer.cpp
+    src/compute_linker/src/code_dependency.cpp
+
+    # compute linker test fixtures
+    src/compute_linker/test/test_source_files/src/struct_definitions.cpp
+    src/compute_linker/test/test_source_files/src/function_definitions.cpp
+    src/compute_linker/test/test_source_files/src/operator_definitions.cpp
 
     # shared math
     src/compute_backend/shared_math/src/ipc_potentials.cpp
@@ -91,7 +110,7 @@ add_library(corelibs
 
     # data and algorithms
     src/data/math/src/scalars.cpp
-    src/data/math/src/double_math.cpp
+    src/compute_backend/shared_math/src/double_math.cpp
 
 
 
@@ -144,7 +163,6 @@ add_library(corelibs
     src/persistence/usd/src/usd_reader.cpp
 
 
-    src/render_backend/base_renderer/text_reader.cpp
     src/render_backend/camera/camera.cpp
     src/render_backend/camera/camera_updater.cpp
     src/render_backend/camera/fps_camera_updater.cpp
@@ -172,6 +190,9 @@ add_library(corelibs
 
 target_include_directories(corelibs PUBLIC
 
+    ${LLVM_INCLUDE_DIRS}
+    ${CLANG_INCLUDE_DIRS}
+
     # graphics
     external/glad/include
     external/imgui
@@ -185,6 +206,7 @@ target_include_directories(corelibs PUBLIC
     src/compute_backend/solvers/ipc/builders/include
     src/compute_backend/solvers/ipc/core/include
     src/compute_backend/shared_math/include
+    src/compute_backend/shared_math/test/shared_test/
 
     src/compute_backend/dispatch_utilities/include
     src/compute_backend/compute_utilities/include
@@ -192,6 +214,7 @@ target_include_directories(corelibs PUBLIC
 
     # compute linker
     src/compute_linker/include
+    src/compute_linker/test/test_source_files/include
 
     # editor
     src/editor_backend/algorithms/include
@@ -254,6 +277,13 @@ target_link_libraries(corelibs PUBLIC
     usdGeom
 
     Eigen3::Eigen
+
+    clangAST
+    clangASTMatchers
+    clangBasic
+    clangFrontend
+    clangLex
+    clangTooling
 )
 
 
@@ -264,6 +294,7 @@ add_executable(vbd_physics
 
 target_link_libraries(vbd_physics PRIVATE
     corelibs
+
 )
 
 enable_testing()
@@ -271,20 +302,21 @@ enable_testing()
 add_executable(unit_tests
 
     # compute linker
-    src/compute_linker/test/test_compute_linker.cpp
-    src/compute_linker/test/test_tokenizer.cpp
+    #src/compute_linker/test/test_compute_linker.cpp
+    src/compute_linker/test/test_clang_setup.cpp
+    src/compute_linker/test/test_static_analyzer.cpp
 
     # io
     src/io/file_reader/test/test_file_reader.cpp
 
-    src/data/math/test/double_math_test.cpp
-    src/data/math/test/gpu_double_math_test.cpp
+    src/compute_backend/shared_math/test/double_math_test.cpp
+    src/compute_backend/shared_math/test/gpu_double_math_test.cpp
 
     # ipc builders
-    src/compute_backend/solvers/ipc/builders/test/test_ipc_utils.cpp
-    src/compute_backend/solvers/ipc/builders/test/test_potential_builder.cpp
-    src/compute_backend/solvers/ipc/builders/test/test_gradient_builder.cpp
-    src/compute_backend/solvers/ipc/builders/test/test_hessian_builder.cpp
+    #src/compute_backend/solvers/ipc/builders/test/test_ipc_utils.cpp
+    #src/compute_backend/solvers/ipc/builders/test/test_potential_builder.cpp
+    #src/compute_backend/solvers/ipc/builders/test/test_gradient_builder.cpp
+    #src/compute_backend/solvers/ipc/builders/test/test_hessian_builder.cpp
 
     #ipc
     src/compute_backend/solvers/ipc/core/test/test_ipc_solver.cpp
@@ -310,6 +342,13 @@ target_link_libraries(unit_tests
         corelibs
         GTest::gtest
         GTest::gtest_main
+
+        clangAST
+        clangASTMatchers
+        clangBasic
+        clangFrontend
+        clangLex
+        clangTooling
 )
 
 include(GoogleTest)

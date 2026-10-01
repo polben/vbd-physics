@@ -184,7 +184,7 @@ bool ComputeDispatcher::loadShaderByName(const std::string& shaderFileName, GLui
 
     std::string shaderCode;
 
-    if (!TextReader::readTextFile(operatorShaderName, shaderCode))
+    if (!FileReader::readTextFile(operatorShaderName, shaderCode))
     {
         return false;
     }

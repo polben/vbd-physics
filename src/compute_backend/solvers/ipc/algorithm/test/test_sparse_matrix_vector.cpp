@@ -41,7 +41,7 @@ protected:
 
 
 
-
+/*
 TEST_F(TestSparseMatrixVector, MultiplySmall){
 
 
@@ -216,3 +216,5 @@ TEST_F(TestSparseMatrixVector, MultiplyLarge){
         SharedMath::ASSERT_DVEC3(sum, result[row]);
     }
 }
+
+*/

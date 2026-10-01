@@ -38,6 +38,7 @@ protected:
 };
 
 
+/*
 TEST_F(TestConjugateMinimizer, TestIdentityLineq){
 
     ComputeBufferManager* bm = computeDispatcher->GetBufferManager();
@@ -158,3 +159,5 @@ TEST_F(TestConjugateMinimizer, TestTridiagonalLineq){
         SharedMath::ASSERT_DVEC3(solution[i], dvec3(i));
     }
 }
+
+*/

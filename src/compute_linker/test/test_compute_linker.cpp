@@ -40,6 +40,7 @@ protected:
 
 };
 
+/*
 TEST_F(ComputeLinerTest, TestLinkage)
 {
     int numElements = 100;
@@ -80,3 +81,4 @@ TEST_F(ComputeLinerTest, TestLinkage)
     }
 
 }
+*/

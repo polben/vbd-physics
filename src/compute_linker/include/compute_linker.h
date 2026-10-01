@@ -1,7 +1,5 @@
 #pragma once
 
-#include "function_tokenizer.h"
-#include <memory>
 #include <string>
 
 class ComputeLinker{
@@ -9,9 +7,8 @@ public:
     ComputeLinker();
 
     bool RefLink(std::string& shaderCode);
+private:
+    
 
 private:
-    std::unique_ptr<FunctionTokenizer> tokenizer;
-    const std::string VOID_MAIN = "void main";
-
 };

@@ -13,7 +13,7 @@
 #include "interface_renderer.h"
 #include "opengl_context.h"
 #include "shader.h"
-#include "text_reader.h"
+#include "file_reader.h"
 
 #include <GLFW/glfw3.h>
 
@@ -267,7 +267,7 @@ private:
         std::string vertexShaderText;
         std::string fragmentShaderText;
 
-        if (!TextReader::readTextFile(
+        if (!FileReader::readTextFile(
                 shader.getVertexShader(),
                 vertexShaderText
             ))
@@ -276,7 +276,7 @@ private:
             return false;
         }
 
-        if (!TextReader::readTextFile(
+        if (!FileReader::readTextFile(
                 shader.getFragmentShader(),
                 fragmentShaderText
             ))
