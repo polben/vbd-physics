@@ -1,6 +1,7 @@
-#include "static_analyzer.h"
+#include "cpp_static_analyzer.h"
 #include "code_dependency.h"
 #include "file_reader.h"
+#include "source_file.h"
 
 #include "clang/AST/Decl.h"
 #include "clang/ASTMatchers/ASTMatchFinder.h"
@@ -57,10 +58,45 @@ public:
             return;
         }
 
-        FunctionDependency funcDep(function->getNameAsString());
+        FunctionDependency funcDep;
 
+        // name and qualified name with ::
+        funcDep.SetName(function->getNameAsString());
+        funcDep.SetQualifiedName(function->getQualifiedNameAsString());
 
-        matchedFunctions.push_back(funcDep);
+        // Return type
+        funcDep.SetReturnType(
+            function->getReturnType().getAsString()
+        );
+
+        // Arguments
+        for (const ParmVarDecl* param : function->parameters())
+        {
+            funcDep.AddArgument(
+                param->getType().getAsString(),
+                param->getNameAsString()
+            );
+        }
+
+        // Function body
+        if (const Stmt* body = function->getBody())
+        {
+            SourceManager& sourceManager = *result.SourceManager;
+
+            CharSourceRange range =
+                CharSourceRange::getTokenRange(body->getSourceRange());
+
+            std::string bodyText =
+                Lexer::getSourceText(
+                    range,
+                    sourceManager,
+                    result.Context->getLangOpts()
+                ).str();
+
+            funcDep.SetBody(bodyText);
+        }
+
+        matchedFunctions.push_back(std::move(funcDep));
 
     }
 };
@@ -70,10 +106,10 @@ public:
 }
 
 
-StaticAnalyzer::StaticAnalyzer(){
+CppStaticAnalyzer::CppStaticAnalyzer(){
 }
 
-std::vector<std::string> StaticAnalyzer::getClangArgs()
+std::vector<std::string> CppStaticAnalyzer::getClangArgs()
 {
     std::vector<std::string> args;
 
@@ -98,7 +134,7 @@ std::vector<std::string> StaticAnalyzer::getClangArgs()
 
 
 
-CodeDependency StaticAnalyzer::ParseDependencies(const std::vector<SourceFile>& sources)
+CodeDependency CppStaticAnalyzer::ParseDependencies(const std::vector<SourceFile>& sources)
 {
     
 
@@ -125,6 +161,11 @@ CodeDependency StaticAnalyzer::ParseDependencies(const std::vector<SourceFile>& 
 
     for (const auto& source : sources)
     {
+        // skip shader files here
+        if(source.GetFilename().find(".comp") != std::string::npos){
+            continue;
+        }
+
         std::string code;
 
         if (source.GetFilePath().extension() == ".h") // create a synthetic .cpp file

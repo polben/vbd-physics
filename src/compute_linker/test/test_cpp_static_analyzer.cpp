@@ -7,22 +7,32 @@
 #include "code_dependency.h"
 #include "file_reader.h"
 #include "source_file.h"
-#include "static_analyzer.h"
+#include "cpp_static_analyzer.h"
 
 
 class StaticAnalyzerTest : public ::testing::Test{
 public:
-    std::unique_ptr<StaticAnalyzer> analyzer;
+    std::unique_ptr<CppStaticAnalyzer> analyzer;
 
     const std::vector<SourceFile>& GetSources() { return testSources; }
+    const std::vector<SourceFile>& GetShaderSources() { return testShaders; }
     
 protected:
     void SetUp() override{
-        analyzer = std::make_unique<StaticAnalyzer>();
+        analyzer = std::make_unique<CppStaticAnalyzer>();
 
         std::filesystem::path testDir = FileReader::ProjectRootDirectory() / "src" / "compute_linker" / "test" / "test_source_files";
+        std::filesystem::path testDirInclude = testDir / "include";
+        std::filesystem::path testDirCpp = testDir / "src";
+        std::filesystem::path testShaderDir = testDir / "shaders";
 
-        testSources = FileReader::GetSourceFiles(testDir, SourceReadMode::ALL);
+        const auto& includeFiles = FileReader::GetSourceFiles(testDirInclude, SourceReadMode::ALL);
+        const auto& cppFiles = FileReader::GetSourceFiles(testDirCpp, SourceReadMode::ALL);
+        
+        testSources.insert(testSources.end(), includeFiles.begin(), includeFiles.end());
+        testSources.insert(testSources.end(), cppFiles.begin(), cppFiles.end());
+        
+        testShaders = FileReader::GetSourceFiles(testShaderDir, SourceReadMode::ALL);
     }   
 
     void TearDown() override{
@@ -32,6 +42,7 @@ protected:
 
 private:
     std::vector<SourceFile> testSources;
+    std::vector<SourceFile> testShaders;
 
 };
 
@@ -111,14 +122,14 @@ TEST_F(StaticAnalyzerTest, TestSimpleStructs){
     ASSERT_EQ(fields.size(), 3);
 
 
-    ASSERT_EQ(fields[0].typeName, "dvec3");
-    ASSERT_EQ(fields[0].fieldName, "a");
+    ASSERT_EQ(fields[0].varType, "dvec3");
+    ASSERT_EQ(fields[0].varName, "a");
 
-    ASSERT_EQ(fields[1].typeName, "double");
-    ASSERT_EQ(fields[1].fieldName, "b");
+    ASSERT_EQ(fields[1].varType, "double");
+    ASSERT_EQ(fields[1].varName, "b");
 
-    ASSERT_EQ(fields[2].typeName, "DummyStruct");
-    ASSERT_EQ(fields[2].fieldName, "ds");
+    ASSERT_EQ(fields[2].varType, "DummyStruct");
+    ASSERT_EQ(fields[2].varName, "ds");
 }
 
 TEST_F(StaticAnalyzerTest, TestFunctions){
@@ -134,6 +145,8 @@ TEST_F(StaticAnalyzerTest, TestFunctions){
         {"freeFunction", false}
     };
 
+    const FunctionDependency* simpleIntFunction;
+
     for (const auto& fun : functions) {
         const auto& name = fun.GetFunctionName();
 
@@ -141,6 +154,10 @@ TEST_F(StaticAnalyzerTest, TestFunctions){
 
         if(it != functionsExpectedToBePresent.end()){
             it->second = true;
+
+            if(fun.GetName() == "SimpleInt"){
+                simpleIntFunction = &fun;
+            }
         }
     }
 
@@ -149,5 +166,10 @@ TEST_F(StaticAnalyzerTest, TestFunctions){
             << "Expected function was not found: " << name;
     }
 
+    ASSERT_NE(simpleIntFunction, nullptr);
 
+
+    const auto& body = simpleIntFunction->GetBody();
+
+    ASSERT_TRUE(body.find("return 0;") != std::string::npos);
 }

@@ -4,10 +4,10 @@
 #include "source_file.h"
 #include <vector>
 
-class StaticAnalyzer{
+class CppStaticAnalyzer{
 
 public:
-    StaticAnalyzer();
+    CppStaticAnalyzer();
 
 
 public:

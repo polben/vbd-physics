@@ -75,7 +75,8 @@ add_library(corelibs
 
     # compute linker
     src/compute_linker/src/compute_linker.cpp
-    src/compute_linker/src/static_analyzer.cpp
+    src/compute_linker/src/cpp_static_analyzer.cpp
+    src/compute_linker/src/gls_static_analyzer.cpp
     src/compute_linker/src/code_dependency.cpp
 
     # compute linker test fixtures
@@ -304,7 +305,8 @@ add_executable(unit_tests
     # compute linker
     #src/compute_linker/test/test_compute_linker.cpp
     src/compute_linker/test/test_clang_setup.cpp
-    src/compute_linker/test/test_static_analyzer.cpp
+    src/compute_linker/test/test_cpp_static_analyzer.cpp
+    src/compute_linker/test/test_gls_static_analyzer.cpp
 
     # io
     src/io/file_reader/test/test_file_reader.cpp

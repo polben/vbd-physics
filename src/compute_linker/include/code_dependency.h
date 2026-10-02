@@ -3,47 +3,56 @@
 #include <string>
 #include <vector>
 
-class Field{
+class Variable{
 public:
-    Field(const std::string& typeName, const std::string& fieldName){
-        this->typeName = typeName;
-        this->fieldName = fieldName;
+    Variable(const std::string& varType, const std::string& varName);
+    Variable();
 
-    }
-    std::string typeName;
-    std::string fieldName;
+    std::string varType;
+    std::string varName;
+
+    bool IsEmpty();
 
 };
 
 class StructDependency{
 public:
-    StructDependency(const std::string& typeName){
-        this->type = typeName;
-    }
+    StructDependency(const std::string& typeName);
     
-    const std::string& GetTypeName() const { return type; }
-    const std::vector<Field> GetFields() const { return fields; }
+    const std::string& GetTypeName() const;
+    const std::vector<Variable>& GetFields() const;
 
-    void AddField(const std::string& type, const std::string& name){
-        fields.push_back(Field(type, name));
-    }
+    void AddField(const std::string& type, const std::string& name);
 
 private:
     std::string type;
-    std::vector<Field> fields;
+    std::vector<Variable> fields;
 
 };
 
 class FunctionDependency{
 public:
-    FunctionDependency(const std::string& functionName){
-        this->functionName = functionName;
-    }
+    FunctionDependency();
 
-    const std::string& GetFunctionName() const { return functionName; }
+    const std::string& GetFunctionName() const;
+    const std::vector<Variable>& GetArguments() const;
+    const std::string& GetBody() const;
+    const std::string& GetName() const;
+    const std::string& GetQulifiedName() const;
+    int GetNumParams() const;
+
+    void SetBody(const std::string& body);
+    void SetReturnType(const std::string& returnType);
+    void AddArgument(const std::string& argType, const std::string& argName);
+    void SetName(const std::string& name);
+    void SetQualifiedName(const std::string& qualifiedName);
 
 private:
-    std::string functionName;
+    std::vector<Variable> arguments;
+    Variable returnType;
+    std::string body;
+    std::string name;
+    std::string qualifiedName;
 };
 
 

@@ -1,0 +1,34 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+
+uniform uint numElements;
+
+layout(std430, binding = 0) buffer VecIn
+{
+    dvec3 din[];
+};
+
+layout(std430, binding = 1) buffer VecOut
+{
+    dvec3 dout[];
+};
+
+void main(){
+
+    uint idx = gl_GlobalInvocationID.x;
+
+    if(idx >= numElements){
+        return;
+    }
+
+    dvec3 inD = din[idx];
+    double i = double(idx);
+
+    dvec3 o = TestTokenDvec3(inD, i);
+
+
+
+    dout[idx] = o;
+}
