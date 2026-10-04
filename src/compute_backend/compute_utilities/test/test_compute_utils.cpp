@@ -34,7 +34,6 @@ protected:
     }
 };
 
-/*
 TEST_F(ComputeUltilityTest, ResetLocksTest){
    
     int numElements = 123;
@@ -269,4 +268,4 @@ TEST_F(ComputeUltilityTest, TestAddDvec3) {
     }
 }
 
-*/
+
