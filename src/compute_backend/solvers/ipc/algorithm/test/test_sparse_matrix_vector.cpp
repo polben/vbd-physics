@@ -41,7 +41,7 @@ protected:
 
 
 
-/*
+
 TEST_F(TestSparseMatrixVector, MultiplySmall){
 
 
@@ -217,4 +217,3 @@ TEST_F(TestSparseMatrixVector, MultiplyLarge){
     }
 }
 
-*/

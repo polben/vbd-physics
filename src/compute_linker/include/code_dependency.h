@@ -24,6 +24,8 @@ public:
 
     void AddField(const std::string& type, const std::string& name);
 
+    std::string GlslCode() const;
+
 private:
     std::string type;
     std::vector<Variable> fields;
@@ -39,6 +41,7 @@ public:
     const std::string& GetBody() const;
     const std::string& GetName() const;
     const std::string& GetQulifiedName() const;
+    const Variable& GetReturnType() const;
     int GetNumParams() const;
 
     void SetBody(const std::string& body);
@@ -46,6 +49,8 @@ public:
     void AddArgument(const std::string& argType, const std::string& argName);
     void SetName(const std::string& name);
     void SetQualifiedName(const std::string& qualifiedName);
+
+    std::string GlslCode() const;
 
 private:
     std::vector<Variable> arguments;

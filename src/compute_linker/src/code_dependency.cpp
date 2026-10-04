@@ -1,5 +1,59 @@
 #include "code_dependency.h"
 
+#include "code_dependency.h"
+
+#include <string>
+
+
+std::string StructDependency::GlslCode() const
+{
+    std::string code;
+
+    code += "struct " + type + "\n";
+    code += "{\n";
+
+    for(const auto& field : fields)
+    {
+        code += "    ";
+        code += field.varType;
+        code += " ";
+        code += field.varName;
+        code += ";\n";
+    }
+
+    code += "};\n\n";
+
+    return code;
+}
+
+
+std::string FunctionDependency::GlslCode() const
+{
+    std::string code;
+
+    code += returnType.varType;
+    code += " ";
+    code += name;
+    code += "(";
+
+    for(std::size_t i = 0; i < arguments.size(); ++i)
+    {
+        if(i > 0)
+            code += ", ";
+
+        code += arguments[i].varType;
+        code += " ";
+        code += arguments[i].varName;
+    }
+
+    code += ")\n";
+    code += body;
+    code += "\n\n";
+
+    return code;
+}
+
+
 Variable::Variable(const std::string& varType, const std::string& varName){
     this->varType = varType;
     this->varName = varName;
@@ -41,6 +95,10 @@ const std::string& FunctionDependency::GetFunctionName() const {
 
 const std::string& FunctionDependency::GetQulifiedName() const{
     return qualifiedName;
+}
+
+const Variable& FunctionDependency::GetReturnType() const{
+    return returnType;
 }
 
 const std::vector<Variable>& FunctionDependency::GetArguments() const{

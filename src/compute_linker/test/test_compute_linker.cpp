@@ -1,35 +1,19 @@
-#include "app.h"
-#include "compute_buffer_manager.h"
-#include "compute_dispatcher.h"
-#include "compute_utilities.h"
-#include "dispatch_config.h"
-#include "double_math.h"
-#include "ipc_potentials.h"
-#include "ipc_solver.h"
-#include "ipc_utils.h"
-#include "scalars_math.h"
-#include "test_context.h"
+#include "compute_linker.h"
 #include <gtest/gtest.h>
 #include <memory>
+#include <string>
 #include <vector>
 
 
-class ComputeLinerTest : public ::testing::Test{
+class ComputeLinkerTest : public ::testing::Test{
 public:
 
-    std::unique_ptr<Application> app;
-    std::unique_ptr<TestContext> ctx;
-    std::unique_ptr<IpcSolver> solver; // todo: important: reverse order of destruction! segfault!
-
-    ComputeDispatcher* dispatcher;
+    std::unique_ptr<ComputeLinker> linker;
 
 protected:
     void SetUp() override{
-        app = std::make_unique<Application>();
-        ctx = std::make_unique<TestContext>(app.get());
-        solver = std::make_unique<IpcSolver>(ctx.get());
+        linker = std::make_unique<ComputeLinker>();
 
-        dispatcher = solver->Dispatcher();
 
     }
 
@@ -40,45 +24,256 @@ protected:
 
 };
 
-/*
-TEST_F(ComputeLinerTest, TestLinkage)
+
+TEST_F(ComputeLinkerTest, TestDependencies)
 {
-    int numElements = 100;
+    std::string shaderCode = R"(
+        #version 430
 
-    ComputeBufferManager* bm = solver->BufferManager();
+        layout(local_size_x = 64) in;
 
-    std::string TEST_BUFFER = "linkTestBuffer";
+        uniform uint numElements;
 
-    ComputeUtilities::ensureBuffer<dvec3>(TEST_BUFFER, numElements, bm);
-    std::vector<dvec3> input(numElements);
-    for(int i = 0; i < numElements; i++){
-        input[i] = dvec3(i);
-    }
+        layout(std430, binding = 0) buffer VecIn
+        {
+            dvec3 din[];
+        };
 
-    bm->setData(TEST_BUFFER, input);
+        layout(std430, binding = 1) buffer VecOut
+        {
+            dvec3 dout[];
+        };
 
-    DispatchConfig testSharedLinkConfig(numElements);
-    testSharedLinkConfig.Buffer(TEST_BUFFER);
-    testSharedLinkConfig.Buffer(TEST_BUFFER);
-    testSharedLinkConfig.Uniform("numElements", (unsigned int)numElements);
-    dispatcher->Dispatch("test_auto_link.comp", testSharedLinkConfig);
+        void main(){
 
-    std::vector<dvec3> output;
-    bm->getData(TEST_BUFFER, output);
+            uint idx = gl_GlobalInvocationID.x;
 
-    ASSERT_EQ(output.size(), numElements);
+            if(idx >= numElements){
+                return;
+            }
 
-    for(int i = 0; i < numElements; i++){
-        dvec3 inD = input[i];
-        double iv = double(i);
+            dvec3 inD = din[idx];
+            double i = double(idx);
 
-        dvec3 expected = SharedMath::TestTokenDvec3(inD, i);
-        dvec3 actual = output[i];
+            dvec3 o = TestTokenDvec3(inD, i);
 
-        ASSERT_DOUBLE_EQ(expected.x, actual.x);
-        ASSERT_DOUBLE_EQ(expected.y, actual.y);
-        ASSERT_DOUBLE_EQ(expected.z, actual.z);
-    }
+            dout[idx] = o;
+        }
+    )";
 
+    const auto deps = linker->SearchDependencies(shaderCode);
+
+    // ------------------------------------------------------------
+    // Struct dependencies
+    // ------------------------------------------------------------
+
+    EXPECT_TRUE(deps.structDependencies.empty());
+
+
+    // ------------------------------------------------------------
+    // Function dependencies
+    // ------------------------------------------------------------
+
+    ASSERT_EQ(deps.functionDependencies.size(), 1);
+
+    const auto& function = deps.functionDependencies[0];
+
+    EXPECT_EQ(function.GetFunctionName(), "TestTokenDvec3");
+    EXPECT_EQ(function.GetArguments().size(), 2);
+
+
+    // ------------------------------------------------------------
+    // Function arguments
+    // ------------------------------------------------------------
+
+    ASSERT_EQ(function.GetArguments().size(), 2);
+
+    EXPECT_EQ(function.GetArguments()[0].varType, "dvec3");
+    EXPECT_EQ(function.GetArguments()[1].varType, "double");
+
+
+    // ------------------------------------------------------------
+    // Return type
+    // ------------------------------------------------------------
+
+    EXPECT_EQ(function.GetReturnType().varType, "dvec3");
 }
-*/
+
+
+TEST_F(ComputeLinkerTest, FindsMultipleDependencies)
+{
+    std::string shaderCode = R"(
+        #version 430
+
+        void main()
+        {
+            dvec3 s0;
+            dvec3 s1;
+            dvec3 gravity;
+
+            double mass = 1.0;
+            double restLength = 1.0;
+            double springStiffness = 100.0;
+
+            double gravityEnergy =
+                gravity_potential(s0, gravity, mass);
+
+            dvec3x2 derivative =
+                spring_derivative(s0, s1, restLength, springStiffness);
+
+            idmat3 hessian =
+                inerta_hessian(0, mass);
+
+            double springEnergy =
+                spring_potential(s0, s1, restLength, springStiffness);
+        }
+    )";
+
+    const auto deps = linker->SearchDependencies(shaderCode);
+
+    auto hasFunction = [&](const std::string& name)
+    {
+        for(const auto& dependency : deps.functionDependencies){
+            if(dependency.GetFunctionName() == name)
+                return true;
+        }
+
+        return false;
+    };
+
+    auto hasStruct = [&](const std::string& name)
+    {
+        for(const auto& dependency : deps.structDependencies){
+            if(dependency.GetTypeName() == name)
+                return true;
+        }
+
+        return false;
+    };
+
+
+    // Four functions should be found.
+    EXPECT_EQ(deps.functionDependencies.size(), 4);
+
+    EXPECT_TRUE(hasFunction("gravity_potential"));
+    EXPECT_TRUE(hasFunction("spring_derivative"));
+    EXPECT_TRUE(hasFunction("inerta_hessian"));
+    EXPECT_TRUE(hasFunction("spring_potential"));
+
+
+    // Only custom types should become struct dependencies.
+    //
+    // dvec3 and double are GLSL key types and must be ignored.
+    EXPECT_EQ(deps.structDependencies.size(), 2);
+
+    EXPECT_TRUE(hasStruct("dvec3x2"));
+    EXPECT_TRUE(hasStruct("idmat3"));
+}
+
+TEST_F(ComputeLinkerTest, LinksCustomDependency)
+{
+    std::string shaderCode = R"(
+        #version 430
+
+        void main()
+        {
+            dvec3 value;
+            double weight;
+
+            LinkerTestStruct result =
+                linker_test_function(value, weight);
+        }
+    )";
+
+
+    // ------------------------------------------------------------
+    // Find dependencies
+    // ------------------------------------------------------------
+
+    const auto deps = linker->SearchDependencies(shaderCode);
+
+    ASSERT_EQ(deps.functionDependencies.size(), 1);
+    ASSERT_EQ(deps.structDependencies.size(), 1);
+
+    EXPECT_EQ(
+        deps.functionDependencies[0].GetFunctionName(),
+        "linker_test_function"
+    );
+
+    EXPECT_EQ(
+        deps.structDependencies[0].GetTypeName(),
+        "LinkerTestStruct"
+    );
+
+
+    // ------------------------------------------------------------
+    // Link shader
+    // ------------------------------------------------------------
+
+    ASSERT_TRUE(
+        linker->LinkShader(
+            &shaderCode,
+            &deps
+        )
+    );
+
+
+    // ------------------------------------------------------------
+    // Verify struct was inserted
+    // ------------------------------------------------------------
+
+    EXPECT_NE(
+        shaderCode.find("struct LinkerTestStruct"),
+        std::string::npos
+    );
+
+    EXPECT_NE(
+        shaderCode.find("dvec3 value;"),
+        std::string::npos
+    );
+
+    EXPECT_NE(
+        shaderCode.find("double weight;"),
+        std::string::npos
+    );
+
+
+    // ------------------------------------------------------------
+    // Verify function was inserted
+    // ------------------------------------------------------------
+
+    EXPECT_NE(
+        shaderCode.find(
+            "LinkerTestStruct linker_test_function"
+        ),
+        std::string::npos
+    );
+
+
+    // ------------------------------------------------------------
+    // Verify ordering
+    // ------------------------------------------------------------
+
+    const std::size_t versionPos =
+        shaderCode.find("#version");
+
+    const std::size_t structPos =
+        shaderCode.find("struct LinkerTestStruct");
+
+    const std::size_t functionPos =
+        shaderCode.find(
+            "LinkerTestStruct linker_test_function"
+        );
+
+    const std::size_t mainPos =
+        shaderCode.find("void main");
+
+    ASSERT_NE(versionPos, std::string::npos);
+    ASSERT_NE(structPos, std::string::npos);
+    ASSERT_NE(functionPos, std::string::npos);
+    ASSERT_NE(mainPos, std::string::npos);
+
+    EXPECT_LT(versionPos, structPos);
+    EXPECT_LT(structPos, functionPos);
+    EXPECT_LT(functionPos, mainPos);
+}

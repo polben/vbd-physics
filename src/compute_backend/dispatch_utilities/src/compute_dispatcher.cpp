@@ -196,8 +196,11 @@ bool ComputeDispatcher::loadShaderByName(const std::string& shaderFileName, GLui
         return false;
     }
 
-    if(!computeLinker->RefLink(shaderCode)){
-        std::cerr << "Failed to link: " << shaderFileName << std::endl;
+    const auto& deps = computeLinker->SearchDependencies(shaderCode);
+    if(!computeLinker->LinkShader(&shaderCode, &deps)){
+        std::cout << "Failed to link: " << shaderFileName << std::endl;
+        std::cout << "shader code: " << shaderCode << std::endl;
+        return false;
     }
 
     const char* sourcePtr = shaderCode.c_str();
@@ -209,6 +212,7 @@ bool ComputeDispatcher::loadShaderByName(const std::string& shaderFileName, GLui
     if (!checkShader(shader, operatorShaderName))
     {
         glDeleteShader(shader);
+        std::cerr << "Compile failed: " << shaderCode << std::endl;
         return false;
     }
 
@@ -220,6 +224,7 @@ bool ComputeDispatcher::loadShaderByName(const std::string& shaderFileName, GLui
 
     if (!checkProgram(program, operatorShaderName))
     {
+        std::cerr << "Internal link failed: " << shaderCode << std::endl;
         if (program != 0)
         {
             glDeleteProgram(program);

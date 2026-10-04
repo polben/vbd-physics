@@ -76,8 +76,9 @@ add_library(corelibs
     # compute linker
     src/compute_linker/src/compute_linker.cpp
     src/compute_linker/src/cpp_static_analyzer.cpp
-    src/compute_linker/src/gls_static_analyzer.cpp
+    src/compute_linker/src/glsl_static_analyzer.cpp
     src/compute_linker/src/code_dependency.cpp
+    src/compute_linker/src/glsl_lexer.cpp
 
     # compute linker test fixtures
     src/compute_linker/test/test_source_files/src/struct_definitions.cpp
@@ -303,10 +304,11 @@ enable_testing()
 add_executable(unit_tests
 
     # compute linker
-    #src/compute_linker/test/test_compute_linker.cpp
+    src/compute_linker/test/test_compute_linker.cpp
     src/compute_linker/test/test_clang_setup.cpp
     src/compute_linker/test/test_cpp_static_analyzer.cpp
-    src/compute_linker/test/test_gls_static_analyzer.cpp
+    src/compute_linker/test/test_glsl_static_analyzer.cpp
+    src/compute_linker/test/test_glsl_lexer.cpp
 
     # io
     src/io/file_reader/test/test_file_reader.cpp
@@ -315,10 +317,10 @@ add_executable(unit_tests
     src/compute_backend/shared_math/test/gpu_double_math_test.cpp
 
     # ipc builders
-    #src/compute_backend/solvers/ipc/builders/test/test_ipc_utils.cpp
-    #src/compute_backend/solvers/ipc/builders/test/test_potential_builder.cpp
-    #src/compute_backend/solvers/ipc/builders/test/test_gradient_builder.cpp
-    #src/compute_backend/solvers/ipc/builders/test/test_hessian_builder.cpp
+    src/compute_backend/solvers/ipc/builders/test/test_ipc_utils.cpp
+    src/compute_backend/solvers/ipc/builders/test/test_potential_builder.cpp
+    src/compute_backend/solvers/ipc/builders/test/test_gradient_builder.cpp
+    src/compute_backend/solvers/ipc/builders/test/test_hessian_builder.cpp
 
     #ipc
     src/compute_backend/solvers/ipc/core/test/test_ipc_solver.cpp

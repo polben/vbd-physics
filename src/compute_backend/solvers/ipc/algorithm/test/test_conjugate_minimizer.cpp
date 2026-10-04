@@ -38,7 +38,7 @@ protected:
 };
 
 
-/*
+
 TEST_F(TestConjugateMinimizer, TestIdentityLineq){
 
     ComputeBufferManager* bm = computeDispatcher->GetBufferManager();
@@ -160,4 +160,3 @@ TEST_F(TestConjugateMinimizer, TestTridiagonalLineq){
     }
 }
 
-*/
