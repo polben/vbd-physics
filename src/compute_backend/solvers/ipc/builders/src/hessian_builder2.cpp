@@ -22,6 +22,10 @@ void HessianBuilder2::BuildHessians(const SimulationSettings& stepSettings){
     CopyTempHessians(
         BuildGravityHessians());
 
+    CopyTempHessians(
+        BuildGroundFieldHessians(stepSettings.deltaTime, stepSettings.groundHeight, stepSettings.groundStiffness));
+        
+
 }
 
 int HessianBuilder2::NumHessians(){
@@ -58,6 +62,24 @@ int HessianBuilder2::BuildInertaHessians(){
 
     return numPositions;
 }
+
+int HessianBuilder2::BuildGroundFieldHessians(double deltatime, double groundHeight, double groundStiffness){
+    int numPositions = BufferManager()->NumElements(Utils()->GetX());
+
+    ComputeUtilities::ensureBuffer<idmat3>(TEMP_H, numPositions, BufferManager());
+
+    DispatchConfig groundFieldHessianConfig(numPositions);
+    groundFieldHessianConfig.Buffer(Utils()->GetX());
+    groundFieldHessianConfig.Buffer(TEMP_H);
+    groundFieldHessianConfig.Uniform("numElements", (unsigned int)numPositions);
+    groundFieldHessianConfig.Uniform("deltatime", (double)deltatime);
+    groundFieldHessianConfig.Uniform("groundHeight", (double)groundHeight);
+    groundFieldHessianConfig.Uniform("groundStiffness", (double)groundStiffness);
+    Dispatcher()->Dispatch("hessian_ground_field.comp", groundFieldHessianConfig);
+
+    return numPositions;
+}
+
 int HessianBuilder2::BuildGravityHessians(){
     //2nd derivative of gravitational potential energy is zero
     return 0;

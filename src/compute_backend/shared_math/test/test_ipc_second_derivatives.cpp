@@ -85,5 +85,89 @@ TEST_F(IpcSecondDerivativeTest, TestFiniteInertaHessian) {
     SharedMath::ASSERT_DMAT3(analyticHessian.m, finiteHessian, 1e-6);
 }
 
+TEST_F(IpcSecondDerivativeTest, TestFiniteGroundFieldHessian)
+{
+    dvec3 x = dvec3(10.0, -1.0, -23.0);
 
+    double groundHeight = 0.0;
+    double groundStiffness = 10.0;
+
+    // Analytic Hessian
+    dmat3 analyticHessian =
+        SharedMath::ground_field_hessian(
+            x, groundHeight, groundStiffness);
+
+    // Finite-difference parameters
+    const double h = 1e-3;
+
+    // Potential at the center
+    double f0 =
+        SharedMath::ground_field(
+            x, groundHeight, groundStiffness);
+
+    dmat3 finiteHessian;
+
+    for (int i = 0; i < 3; ++i) {
+        dvec3 ei(0.0);
+        ei[i] = 1.0;
+
+        // Diagonal: d²f / dxi²
+        double fp =
+            SharedMath::ground_field(
+                x + h * ei,
+                groundHeight,
+                groundStiffness);
+
+        double fm =
+            SharedMath::ground_field(
+                x - h * ei,
+                groundHeight,
+                groundStiffness);
+
+        finiteHessian(i, i) =
+            (fp - 2.0 * f0 + fm) / (h * h);
+
+        // Off-diagonal: d²f / dxi dxj
+        for (int j = i + 1; j < 3; ++j) {
+            dvec3 ej(0.0);
+            ej[j] = 1.0;
+
+            double fpp =
+                SharedMath::ground_field(
+                    x + h * ei + h * ej,
+                    groundHeight,
+                    groundStiffness);
+
+            double fpm =
+                SharedMath::ground_field(
+                    x + h * ei - h * ej,
+                    groundHeight,
+                    groundStiffness);
+
+            double fmp =
+                SharedMath::ground_field(
+                    x - h * ei + h * ej,
+                    groundHeight,
+                    groundStiffness);
+
+            double fmm =
+                SharedMath::ground_field(
+                    x - h * ei - h * ej,
+                    groundHeight,
+                    groundStiffness);
+
+            double hij =
+                (fpp - fpm - fmp + fmm)
+                / (4.0 * h * h);
+
+            finiteHessian(i, j) = hij;
+            finiteHessian(j, i) = hij;
+        }
+    }
+
+    SharedMath::ASSERT_DMAT3(
+        analyticHessian,
+        finiteHessian,
+        1e-6);
+}
 

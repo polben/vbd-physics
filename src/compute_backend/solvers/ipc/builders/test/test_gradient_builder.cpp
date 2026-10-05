@@ -137,8 +137,8 @@ TEST_F(GradientBuilderTest, TestInertaGradient)
 
     ComputeUtilities::ensureBuffer<dvec3>(solver->GetIpcUtils()->GetX(), numElements, bm);
     ComputeUtilities::ensureBuffer<double>(solver->GetIpcUtils()->GetM(), numElements, bm);
-    ComputeUtilities::ensureBuffer<double>(solver->POSITION, numElements, bm);
-    ComputeUtilities::ensureBuffer<double>(solver->VELOCITY, numElements, bm);
+    ComputeUtilities::ensureBuffer<dvec3>(solver->POSITION, numElements, bm);
+    ComputeUtilities::ensureBuffer<dvec3>(solver->VELOCITY, numElements, bm);
     bm->setData(solver->GetIpcUtils()->GetX(), position);
     bm->setData(solver->GetIpcUtils()->GetM(), mass);
     bm->setData(solver->POSITION, position);
@@ -152,6 +152,40 @@ TEST_F(GradientBuilderTest, TestInertaGradient)
 
     for(int i = 0; i < numElements; i++){
         dvec3 expectedGradient = SharedMath::inerta_derivative(position[i], position[i], velocities[i], dt, mass[i]);
+
+        SharedMath::ASSERT_DVEC3(expectedGradient, actualGradient[i]);
+    }
+    
+}
+
+TEST_F(GradientBuilderTest, TestGroundFieldGradient)
+{
+    int numElements = 123;
+
+    ComputeBufferManager* bm = solver->BufferManager();
+
+    std::vector<dvec3> position(numElements);
+    for(int i = 0; i < numElements; i++){
+        position[i] = dvec3(i - numElements / 2.0);
+    }
+
+    gradientBuilder->ResetGradient(numElements);
+
+    ComputeUtilities::ensureBuffer<dvec3>(solver->GetIpcUtils()->GetX(), numElements, bm);
+    ComputeUtilities::ensureBuffer<dvec3>(solver->POSITION, numElements, bm);
+    bm->setData(solver->GetIpcUtils()->GetX(), position);
+    bm->setData(solver->POSITION, position);
+
+    double dt = 0.1;
+    double groundHeight = 0.0;
+    double groundStiffness = 0.0;
+    gradientBuilder->GroundFieldGradient(dt, groundHeight, groundStiffness);
+
+    std::vector<dvec3> actualGradient;
+    bm->getData(solver->GetGradientBuilder()->GetPotentialGradient(), actualGradient);
+
+    for(int i = 0; i < numElements; i++){
+        dvec3 expectedGradient = SharedMath::ground_field_derivative(position[i], groundHeight, groundStiffness);
 
         SharedMath::ASSERT_DVEC3(expectedGradient, actualGradient[i]);
     }

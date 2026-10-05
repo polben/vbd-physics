@@ -30,11 +30,13 @@ CodeDependency ComputeLinker::SearchDependencies(std::string& shaderCode)
     SourceFile source;
     source.SetContentMemory(shaderCode);
 
-    const auto& shaderDependencies =
-        glslStaticAnalyzer->Analyze(source);
-
     const auto& cppDependencies =
         sharedMathCodeDependencies;
+
+    const auto& shaderDependencies =
+        glslStaticAnalyzer->Analyze(source, cppDependencies);
+
+    
 
 
     // ------------------------------------------------------------
@@ -126,6 +128,9 @@ CodeDependency ComputeLinker::SearchDependencies(std::string& shaderCode)
         }
     }
 
+    for(const auto& independentDependencies : shaderDependencies.structDependencies){
+        addStructDependency(independentDependencies.GetTypeName());
+    }
 
 
     CodeDependency dependencies;

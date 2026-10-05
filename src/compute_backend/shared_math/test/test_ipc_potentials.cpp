@@ -60,3 +60,22 @@ TEST_F(IpcPotentialTest, TestSpringEnergy){
     
     ASSERT_DOUBLE_EQ(Es, Eexpected);
 }
+
+TEST_F(IpcPotentialTest, TestGroundField){
+    dvec3 p0 = dvec3(0, 1, 0);
+    double groundHeight = 0.0;
+    double groundStiffness = 1.0;
+
+    double Eground_field = SharedMath::ground_field(p0, groundHeight, groundStiffness);
+
+    ASSERT_DOUBLE_EQ(Eground_field, 0.0);
+
+    double Eground_zero = SharedMath::ground_field(dvec3(0), 0, 1.0);
+    ASSERT_DOUBLE_EQ(Eground_zero, 0);
+
+    double Eground_below = SharedMath::ground_field(dvec3(0, -1, 0), 0, 1.0);
+    ASSERT_EQ(Eground_below, 1.0/6.0); // 1^3/6
+
+    double Eground_below_sideways = SharedMath::ground_field(dvec3(1, -1, -6), 0, 2.0);
+    ASSERT_EQ(Eground_below_sideways, 1.0/6.0 * 2.0); // 1^3/6 * groundstiffness := 2
+}

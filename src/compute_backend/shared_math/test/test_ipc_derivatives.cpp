@@ -140,3 +140,53 @@ TEST_F(IpcDerivativeTest, FiniteInerta){
 
     SharedMath::ASSERT_DVEC3(finiteGradient, inertaGradient);
 }
+
+TEST_F(IpcDerivativeTest, TestUnscaledGroundField){
+    dvec3 p0 = dvec3(0, 1, 0);
+
+    dvec3 Gground_field_p0 = SharedMath::ground_field_derivative(p0, 0.0, 1.0);
+    SharedMath::ASSERT_DVEC3(Gground_field_p0, dvec3::zero);
+
+    dvec3 p1 = dvec3(10, -1, -10);
+
+    dvec3 Gground_field_p1 = SharedMath::ground_field_derivative(p1, 0.0, 1.0);
+    SharedMath::ASSERT_DVEC3(Gground_field_p1, dvec3(0, -1, 0) * 1.0 / 2.0);
+    
+}
+
+TEST_F(IpcDerivativeTest, FiniteGroundField){
+    dvec3 p0 = dvec3(0,-1,23);
+    double groundHeight = 0;
+    double groundStiffness = 10.0;
+
+    dvec3 Gground_field = SharedMath::ground_field_derivative(p0, groundHeight, groundStiffness);
+
+    dvec3 finiteGradient;
+    double eps = 1e-6;
+
+    dvec3 xpx = p0 + dvec3(1, 0, 0) * eps;
+    dvec3 xmx = p0 - dvec3(1, 0, 0) * eps;
+
+    dvec3 xpy = p0 + dvec3(0, 1, 0) * eps;
+    dvec3 xmy = p0 - dvec3(0, 1, 0) * eps;
+
+    dvec3 xpz = p0 + dvec3(0, 0, 1) * eps;
+    dvec3 xmz = p0 - dvec3(0, 0, 1) * eps;
+
+    finiteGradient.x = 
+        (SharedMath::ground_field(xpx, groundHeight, groundStiffness) 
+            - SharedMath::ground_field(xmx, groundHeight, groundStiffness)) 
+                / (2.0 * eps);
+
+    finiteGradient.y = 
+        (SharedMath::ground_field(xpy, groundHeight, groundStiffness) 
+            - SharedMath::ground_field(xmy, groundHeight, groundStiffness)) 
+                / (2.0 * eps);
+
+    finiteGradient.z = 
+        (SharedMath::ground_field(xpz, groundHeight, groundStiffness) 
+            - SharedMath::ground_field(xmz, groundHeight, groundStiffness)) 
+                / (2.0 * eps);
+
+    SharedMath::ASSERT_DVEC3(finiteGradient, Gground_field);
+}

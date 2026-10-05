@@ -173,3 +173,20 @@ TEST_F(StaticAnalyzerTest, TestFunctions){
 
     ASSERT_TRUE(body.find("return 0;") != std::string::npos);
 }
+
+TEST_F(StaticAnalyzerTest, FindsGravityDerivative){
+    CodeDependency codeDeps = analyzer->ParseDependencies(FileReader::GetSourceFiles(FileReader::SharedMathDirectory()));
+
+    const auto& functions = codeDeps.functionDependencies;
+
+    bool found = false;
+    for(const auto& fun : functions){
+        if(fun.GetName() == "gravity_derivative"){
+            found = true;
+            break;
+        }
+    }
+
+    ASSERT_TRUE(found) << "Gravity derivative shared function not found";
+    
+}

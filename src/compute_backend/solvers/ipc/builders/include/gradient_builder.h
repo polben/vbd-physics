@@ -21,6 +21,7 @@ public:
     void InertalGradient(double deltatime);
     void GravityGradient(double deltatime, dvec3 gravity);
     void SpringGradient(double deltatime);
+    void GroundFieldGradient(double deltatime, double groundHeight, double groundStiffness);
     
     std::string GetPotentialGradient() { return POTENTIAL_GRADIENT; }
     std::string GetBarrierGradient() { return BARRIER_GRADIENT; }

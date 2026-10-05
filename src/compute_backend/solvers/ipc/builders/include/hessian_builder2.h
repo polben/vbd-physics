@@ -20,6 +20,8 @@ public:
     [[nodiscard]]
     int BuildGravityHessians();
     [[nodiscard]]
+    int BuildGroundFieldHessians(double deltatime, double groundHeight, double groundStiffness);
+    [[nodiscard]]
     int BuildSpringHessians();
     [[nodiscard]]
     int BuildBarrierHessians();

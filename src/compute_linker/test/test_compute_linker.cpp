@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 
@@ -24,6 +25,36 @@ protected:
 
 };
 
+TEST_F(ComputeLinkerTest, LoadsSharedMathDependencies){
+    const auto& sharedMathDeps = linker->GetLoadedSharedMathDependencies();
+
+    std::unordered_map<std::string, bool> expectedSharedMathDependencies = {
+        {"gravity_derivative", false},
+        {"inerta_derivative", false},
+        {"spring_derivative", false},
+        {"ground_field_derivative", false},
+
+        {"inerta_hessian", false},
+        {"ground_field_hessian", false},
+        {"spring_hessian", false},
+    };
+
+
+    for(const auto& fun : sharedMathDeps.functionDependencies){
+        for(const auto& [funName, funFound] : expectedSharedMathDependencies){
+            if(funName == fun.GetFunctionName()){
+                expectedSharedMathDependencies[funName] = true;
+                break;
+            }
+        }
+    }
+
+    for(const auto& [funName, isFound] : expectedSharedMathDependencies){
+        ASSERT_TRUE(isFound) << "Function " << funName << " not found by compute linker in shared math";
+    }
+
+
+}
 
 TEST_F(ComputeLinkerTest, TestDependencies)
 {
@@ -276,4 +307,43 @@ TEST_F(ComputeLinkerTest, LinksCustomDependency)
     EXPECT_LT(versionPos, structPos);
     EXPECT_LT(structPos, functionPos);
     EXPECT_LT(functionPos, mainPos);
+}
+
+TEST_F(ComputeLinkerTest, LinksGravityGradient){
+    std::string shaderCode = R"(
+        #version 430
+
+        void main()
+        {
+            dvec3 value;
+            double weight;
+
+            dvec3 gravityGradient = gravity_derivative(dvec3(0), dvec3(0), 0);
+        }
+    )";
+
+    const auto deps = linker->SearchDependencies(shaderCode);
+
+    ASSERT_EQ(deps.functionDependencies.size(), 1);
+}
+
+TEST_F(ComputeLinkerTest, LinksIndependentType){
+    std::string shaderCode = R"(
+        #version 430
+
+        void main()
+        {
+            dvec3 value;
+            double weight;
+
+            idmat3 independentType;
+
+            dmat3 groundHessian = ground_field_hessian(dvec3(0), 0, 0);
+        }
+    )";
+
+    const auto deps = linker->SearchDependencies(shaderCode);
+
+    ASSERT_EQ(deps.functionDependencies.size(), 1);
+    ASSERT_EQ(deps.structDependencies.size(), 1);
 }

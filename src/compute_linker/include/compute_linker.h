@@ -14,6 +14,7 @@ public:
     CodeDependency SearchDependencies(std::string& shaderCode);
     bool LinkShader(std::string* shaderCode, const CodeDependency* codeDependencies);
 
+    const CodeDependency& GetLoadedSharedMathDependencies() const { return sharedMathCodeDependencies; }
 private:
     
 

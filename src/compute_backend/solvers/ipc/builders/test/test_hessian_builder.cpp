@@ -3,6 +3,7 @@
 #include "compute_utilities.h"
 #include "double_math.h"
 #include "hessian_builder2.h"
+#include "ipc_second_derivatives.h"
 #include "ipc_solver.h"
 #include "shared_test.h"
 #include "test_context.h"
@@ -144,5 +145,46 @@ TEST_F(TestHessianBuilder, TestInerta){
         ASSERT_EQ(h.r, i);
         ASSERT_EQ(h.c, i);
         SharedMath::ASSERT_DMAT3(hessians[i].m, dmat3::identity * mass[i]);
+    }
+}
+
+TEST_F(TestHessianBuilder, TestGroundFieldHessians){
+
+    ComputeBufferManager* bm = solver->BufferManager();
+
+    int numElements = 100;
+
+    std::vector<dvec3> position(numElements);
+    for(int i = 0; i < numElements; i++){
+        position[i] = dvec3(i);
+    }
+
+
+    ComputeUtilities::ensureBuffer<dvec3>(solver->GetIpcUtils()->GetX(), numElements, bm);
+
+    bm->setData(solver->GetIpcUtils()->GetX(), position);
+
+    double deltatime = 0.1;
+    double groundHeight = 0.0;
+    double groundStiffness = 2.0;
+
+    int builtHessians = hBuilder->BuildGroundFieldHessians(deltatime, groundHeight, groundStiffness);
+
+    ASSERT_EQ(builtHessians, numElements);
+
+    std::vector<idmat3> hessians;
+    bm->getData(hBuilder->GetTempH(), hessians);
+
+    ASSERT_EQ(hessians.size(), numElements);
+
+    for(int i = 0; i < builtHessians; i++){
+        idmat3 h = hessians[i];
+        ASSERT_EQ(h.r, i);
+        ASSERT_EQ(h.c, i);
+
+        dmat3 expectedHessian = SharedMath::ground_field_hessian(position[i], groundHeight, groundStiffness) 
+            * deltatime * deltatime;
+
+        SharedMath::ASSERT_DMAT3(hessians[i].m, expectedHessian);
     }
 }

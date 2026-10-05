@@ -25,6 +25,7 @@ void GradientBuilder::BuildGradients(const SimulationSettings& stepSettings){
 
     SpringGradient(stepSettings.deltaTime);
 
+    GroundFieldGradient(stepSettings.deltaTime, stepSettings.groundHeight, stepSettings.groundStiffness);
     
     CombineGradients(numElements);
 }
@@ -91,3 +92,19 @@ void GradientBuilder::GravityGradient(double deltatime, dvec3 gravity){
 void GradientBuilder::SpringGradient(double deltatime){
     return;
 }
+
+void GradientBuilder::GroundFieldGradient(double deltatime, double groundHeight, double groundStiffness){
+    int numPositions = ipcSolver->BufferManager()->NumElements(Utils()->GetX());
+
+    ComputeUtilities::ensureBuffer<dvec3>(GetPotentialGradient(), numPositions, BufferManager());
+    
+    DispatchConfig groundFieldGradient(numPositions);
+    groundFieldGradient.Buffer(Utils()->GetX()); //x
+    groundFieldGradient.Buffer(GetPotentialGradient()); //g
+    groundFieldGradient.Uniform("numElements", (unsigned int)numPositions);
+    groundFieldGradient.Uniform("deltatime", (double)deltatime);
+    groundFieldGradient.Uniform("groundStiffness", (double)groundStiffness);
+    groundFieldGradient.Uniform("groundHeight", (double)groundHeight);
+    Dispatcher()->Dispatch("gradient_ground_field.comp", groundFieldGradient);
+}
+

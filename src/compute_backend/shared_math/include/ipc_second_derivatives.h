@@ -5,7 +5,6 @@
 
 namespace SharedMath{
 
-    //begin
     static idmat3 inerta_hessian(uint idx, double mass){
         idmat3 Mij;
         Mij.r = idx;
@@ -20,16 +19,24 @@ namespace SharedMath{
 
         return Mij;
     }
-    //end
 
-    //begin
+    static dmat3 ground_field_hessian(dvec3 x, double groundHeight, double groundStiffness){
+        double h = (groundHeight - x.y);
+        
+        dmat3 Hground_field = dmat3(dvec3(0), dvec3(0), dvec3(0));
+
+        if(h <= 0){
+            return Hground_field; // 0
+        }else{
+            Hground_field[1][1] = h * groundStiffness;
+            return Hground_field;
+        }
+    };
+
     static dmat3x2x2 spring_hessian(dvec3 s0, dvec3 s1, double restLength, double springStiffness){
         dmat3x2x2 Hs;
 
 
         return Hs;
     }
-    //end
-
-
 }

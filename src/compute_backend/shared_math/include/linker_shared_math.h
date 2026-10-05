@@ -7,7 +7,6 @@ namespace SharedMath{
         double weight;
     };
 
-    //begin
     static LinkerTestStruct linker_test_function(
         dvec3 value,
         double weight)
@@ -18,6 +17,4 @@ namespace SharedMath{
 
         return result;
     }
-    //end
-
 }

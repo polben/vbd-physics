@@ -3,6 +3,7 @@
 #include "glsl_lexer.h"
 #include "glsl_lexer_keywords.h"
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
 
@@ -11,7 +12,7 @@ GlslStaticAnalyzer::GlslStaticAnalyzer(){
 
 }
 
-CodeDependency GlslStaticAnalyzer::Analyze(const SourceFile& sourceFile){
+CodeDependency GlslStaticAnalyzer::Analyze(const SourceFile& sourceFile, const CodeDependency& cppDependencies){
     const auto& tokens = lexer->Analyze(sourceFile);
 
     CodeDependency codeDeps;
@@ -20,9 +21,58 @@ CodeDependency GlslStaticAnalyzer::Analyze(const SourceFile& sourceFile){
 
     codeDeps.functionDependencies = funDeps;
 
+    const auto& structDeps = matchStructs(tokens, cppDependencies.structDependencies);
+
+    codeDeps.structDependencies = structDeps;
 
     return codeDeps;
 }
+
+std::vector<StructDependency> GlslStaticAnalyzer::matchStructs(const std::vector<Token>& tokens, const std::vector<StructDependency>& cppStructDependencies){
+    std::unordered_map<std::string, const StructDependency*> cppStructTypes;
+
+    for (const auto& structDep : cppStructDependencies) {
+        cppStructTypes.insert({
+            structDep.GetTypeName(),
+            &structDep
+        });
+    }
+
+    // Map guarantees uniqueness by struct type name.
+    std::unordered_map<std::string, StructDependency> shaderStructDependencies;
+
+    for (const auto& token : tokens) {
+        const auto& tokenType = token.GetType();
+
+        if(tokenType != TokenType::WORD){
+            continue;
+        }
+
+        auto it = cppStructTypes.find(token.GetValue());
+
+        if (it != cppStructTypes.end()) {
+            const StructDependency* dependency = it->second;
+
+            shaderStructDependencies.insert({
+                dependency->GetTypeName(),
+                *dependency
+            });
+        }
+    }
+
+    // Flatten map into vector.
+    std::vector<StructDependency> uniqueShaderStructDependencies;
+    uniqueShaderStructDependencies.reserve(
+        shaderStructDependencies.size());
+
+    for (const auto& [typeName, dependency] : shaderStructDependencies) {
+        uniqueShaderStructDependencies.push_back(dependency);
+    }
+
+    return uniqueShaderStructDependencies;
+
+}
+
 
 std::vector<FunctionDependency>
 GlslStaticAnalyzer::matchFunctionCalls(const std::vector<Token>& tokens)
@@ -99,7 +149,10 @@ GlslStaticAnalyzer::matchFunctionCalls(const std::vector<Token>& tokens)
                             const auto& parameterToken = tokens[parameterIdx];
 
                             // A WORD at the top level is a parameter.
-                            if ((parameterToken.GetType() == TokenType::WORD || parameterToken.GetType() == TokenType::NUMBER) 
+                            if ((
+                                parameterToken.GetType() == TokenType::WORD || 
+                                parameterToken.GetType() == TokenType::NUMBER || 
+                                parameterToken.GetType() == TokenType::KEYTYPE) 
                                 && parameterBracketCount == 0)
                             {
                                 dependency.AddArgument(
