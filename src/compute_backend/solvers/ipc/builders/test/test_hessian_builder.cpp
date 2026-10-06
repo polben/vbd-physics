@@ -188,3 +188,65 @@ TEST_F(TestHessianBuilder, TestGroundFieldHessians){
         SharedMath::ASSERT_DMAT3(hessians[i].m, expectedHessian);
     }
 }
+
+TEST_F(TestHessianBuilder, TestSpringHessian){
+
+    int numElements = 3;
+    
+    ComputeBufferManager* bm = solver->BufferManager();
+
+    std::vector<dvec3> position(numElements);
+    for(int i = 0; i < numElements; i++){
+        position[i] = dvec3(i - numElements / 2.0);
+    }
+
+    std::vector<spring> springs;
+    for(int i = 0; i < numElements; i++){
+        for(int j = 0; j < numElements; j++){
+            dvec3 p0 = position[i];
+            dvec3 p1 = position[j];
+            double dist = length(p0 - p1) / 2.0;
+            spring s;
+            s.a = i;
+            s.b = j;
+            s.dist = dist;
+            springs.push_back(s);
+        }
+    }
+
+
+    ComputeUtilities::ensureBuffer<dvec3>(solver->GetIpcUtils()->GetX(), numElements, bm);
+    ComputeUtilities::ensureBuffer<dvec3>(solver->POSITION, numElements, bm);
+    ComputeUtilities::ensureBuffer<spring>(solver->DISTANCE, springs.size(), bm);
+    bm->setData(solver->GetIpcUtils()->GetX(), position);
+    bm->setData(solver->POSITION, position);
+    bm->setData(solver->DISTANCE, springs);
+
+    double dt = 0.1;
+    double springStiffness = 10;
+
+    int builtHessians = hBuilder->BuildSpringHessians(dt, springStiffness);
+
+    ASSERT_EQ(builtHessians, springs.size() * 4);
+
+    std::vector<idmat3> springHessians;
+    bm->getData(hBuilder->GetTempH(), springHessians);
+
+    ASSERT_EQ(springHessians.size(), springs.size() * 4);
+
+    for(int i = 0; i < springs.size(); i++){
+        const auto& spring = springs[i];
+
+        dvec3 s0 = position[spring.a];
+        dvec3 s1 = position[spring.b];
+
+        dmat3x2x2 springH = SharedMath::spring_hessian(s0, s1, spring.dist, springStiffness);
+
+        SharedMath::ASSERT_DMAT3(springH.m00 * dt * dt, springHessians[i * 4 + 0].m);
+        SharedMath::ASSERT_DMAT3(springH.m01 * dt * dt, springHessians[i * 4 + 1].m);
+        SharedMath::ASSERT_DMAT3(springH.m10 * dt * dt, springHessians[i * 4 + 2].m);
+        SharedMath::ASSERT_DMAT3(springH.m11 * dt * dt, springHessians[i * 4 + 3].m);
+
+    }
+
+}

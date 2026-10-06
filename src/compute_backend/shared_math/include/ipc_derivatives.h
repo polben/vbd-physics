@@ -18,6 +18,20 @@ namespace SharedMath{
     static dvec3x2 spring_derivative(dvec3 s0, dvec3 s1, double restLength, double springStiffness){
         dvec3x2 Gs;
 
+        dvec3 dx = s0 - s1;
+        double d = length(dx);
+        double stretch = d - restLength;
+
+        if(d > 1e-12){
+            dvec3 dir = dx / d;
+            
+            Gs.e0 = dir * stretch * springStiffness;
+            Gs.e1 = -dir * stretch * springStiffness;
+
+        }else{
+            Gs.e0 = dvec3(0);
+            Gs.e1 = dvec3(0);
+        }
 
         return Gs;
     };

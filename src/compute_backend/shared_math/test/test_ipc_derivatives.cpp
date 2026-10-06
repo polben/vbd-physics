@@ -190,3 +190,28 @@ TEST_F(IpcDerivativeTest, FiniteGroundField){
 
     SharedMath::ASSERT_DVEC3(finiteGradient, Gground_field);
 }
+
+TEST_F(IpcDerivativeTest, TestSpringGradient){
+    
+    double springStiffness = 1000.0;
+    
+    dvec3 s0 = dvec3(1, 0, 0);
+    dvec3 s1 = dvec3(1, 2, 3);
+
+    double dist = length(s0 - s1);
+    double restLength = 1.0;
+
+    dvec3x2 springGradient = SharedMath::spring_derivative(s0, s1, restLength, springStiffness);
+
+    dvec3 Gs0 = springGradient.e0;
+
+    dvec3 fromS0toS1 = s1 - s0;
+    dvec3 fromS1toS0 = s0 - s1;
+
+    dvec3 Gs0_direction = normalize(Gs0);
+    dvec3 s1s0_normalized = normalize(fromS1toS0);
+
+    SharedMath::ASSERT_DVEC3(Gs0_direction, s1s0_normalized);
+
+    ASSERT_DOUBLE_EQ(length(springGradient.e0), (dist - restLength) * springStiffness);
+}

@@ -22,7 +22,7 @@ namespace SharedMath{
     static double spring_potential(dvec3 s0, dvec3 s1, double restLength, double springStiffness){
         double d = length(s0 - s1);
         double dx = abs(d - restLength);
-        double Es = dx * springStiffness;
+        double Es = 0.5 * dx * dx * springStiffness;
         return Es;
     }
 

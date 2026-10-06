@@ -48,7 +48,7 @@ TEST_F(IpcPotentialTest, TestInertaPotentialEnergy){
 TEST_F(IpcPotentialTest, TestSpringEnergy){
     
     dvec3 s0 = dvec3(0, 0, 0);
-    dvec3 s1 = dvec3(1, 1, 1);
+    dvec3 s1 = dvec3(2, 0, 0);
 
     double springStiffness = 10.0;
     double restLength = 1.0;
@@ -56,7 +56,8 @@ TEST_F(IpcPotentialTest, TestSpringEnergy){
 
     double Es = SharedMath::spring_potential(s0, s1, restLength, springStiffness);
 
-    double Eexpected = (length(s0 - s1) - restLength) * springStiffness;
+    double stretch = abs(length(s0 - s1 ) - restLength);
+    double Eexpected = 0.5 * stretch * stretch * springStiffness;
     
     ASSERT_DOUBLE_EQ(Es, Eexpected);
 }

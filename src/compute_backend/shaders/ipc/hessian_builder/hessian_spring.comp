@@ -1,0 +1,78 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numSprings;
+uniform double deltatime;
+uniform double springStiffness;
+
+layout(std430, binding = 0) readonly buffer CurrentPositions
+{
+    dvec3 x[];
+};
+
+layout(std430, binding = 1) readonly buffer SpringBuffer
+{
+    spring springs[];
+};
+
+// todo: this can be binding 1 without warning (which is invalid of course)
+layout(std430, binding = 2) writeonly buffer TempHessianEntries
+{
+    idmat3 tmpH[];
+};
+
+// todo: improve compute linker so spring_hessian depends on this
+dmat3 outerProduct(dvec3 a, dvec3 b)
+{
+    return dmat3(
+        dvec3(a.x * b.x, a.y * b.x, a.z * b.x),
+        dvec3(a.x * b.y, a.y * b.y, a.z * b.y),
+        dvec3(a.x * b.z, a.y * b.z, a.z * b.z)
+    );
+}
+
+
+
+
+void main()
+{
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= numSprings){
+        return;
+    }
+
+    spring s = springs[idx];
+    dvec3 s0 = x[s.a];
+    dvec3 s1 = x[s.b];
+    double restLen = double(s.dist);
+
+    dmat3x2x2 springHessian = spring_hessian(s0, s1, restLen, springStiffness);
+
+    idmat3 Hs00;
+    Hs00.m = springHessian.m00 * deltatime * deltatime;
+    Hs00.r = s.a;
+    Hs00.c = s.a;
+
+    idmat3 Hs01;
+    Hs01.m = springHessian.m01 * deltatime * deltatime;
+    Hs01.r = s.a;
+    Hs01.c = s.b;
+
+    idmat3 Hs10;
+    Hs10.m = springHessian.m10 * deltatime * deltatime;
+    Hs10.r = s.b;
+    Hs10.c = s.a;
+
+    idmat3 Hs11;
+    Hs11.m = springHessian.m11 * deltatime * deltatime;
+    Hs11.r = s.b;
+    Hs11.c = s.b;
+
+
+    tmpH[idx * 4 + 0] = Hs00;
+    tmpH[idx * 4 + 1] = Hs01;
+    tmpH[idx * 4 + 2] = Hs10;
+    tmpH[idx * 4 + 3] = Hs11;
+}

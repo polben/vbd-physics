@@ -171,3 +171,195 @@ TEST_F(IpcSecondDerivativeTest, TestFiniteGroundFieldHessian)
         1e-6);
 }
 
+TEST_F(IpcSecondDerivativeTest, TestFiniteSpringHessian)
+{
+    dvec3 s0 = dvec3(10.0, -1.0, -23.0);
+    dvec3 s1 = dvec3(4.0, 2.0, -20.0);
+
+    double restLength = 4.0;
+    double springStiffness = 10.0;
+
+    // Analytic Hessian
+    dmat3x2x2 analyticHessian =
+        SharedMath::spring_hessian(
+            s0,
+            s1,
+            restLength,
+            springStiffness);
+
+    // Finite-difference parameters
+    const double h = 1e-4;
+
+    // Center potential
+    double f0 =
+        SharedMath::spring_potential(
+            s0,
+            s1,
+            restLength,
+            springStiffness);
+
+    dmat3x2x2 finiteHessian;
+
+    // We have 6 variables:
+    //
+    // 0 -> s0.x
+    // 1 -> s0.y
+    // 2 -> s0.z
+    // 3 -> s1.x
+    // 4 -> s1.y
+    // 5 -> s1.z
+
+    auto perturb =
+        [&](int index, double amount, dvec3& p0, dvec3& p1)
+        {
+            p0 = s0;
+            p1 = s1;
+
+            if (index < 3)
+            {
+                p0[index] += amount;
+            }
+            else
+            {
+                p1[index - 3] += amount;
+            }
+        };
+
+    // Compute every entry of the 6x6 Hessian.
+    for (int i = 0; i < 6; ++i)
+    {
+        for (int j = i; j < 6; ++j)
+        {
+            dvec3 pi_plus,  pj_plus;
+            dvec3 pi_minus, pj_minus;
+
+            if (i == j)
+            {
+                // Diagonal:
+                //
+                // Hii = [f(x+h ei) - 2f(x) + f(x-h ei)] / h²
+
+                dvec3 xp0, xp1;
+                dvec3 xm0, xm1;
+
+                perturb(i,  h, xp0, xp1);
+                perturb(i, -h, xm0, xm1);
+
+                double fp =
+                    SharedMath::spring_potential(
+                        xp0, xp1,
+                        restLength,
+                        springStiffness);
+
+                double fm =
+                    SharedMath::spring_potential(
+                        xm0, xm1,
+                        restLength,
+                        springStiffness);
+
+                double Hii =
+                    (fp - 2.0 * f0 + fm)
+                    / (h * h);
+
+                if (i < 3)
+                    finiteHessian.m00(i, i) = Hii;
+                else
+                    finiteHessian.m11(i - 3, i - 3) = Hii;
+            }
+            else
+            {
+                // Off-diagonal:
+                //
+                // Hij =
+                //   [f(+i,+j) - f(+i,-j)
+                //    - f(-i,+j) + f(-i,-j)]
+                //   / (4h²)
+
+                dvec3 xpp0, xpp1;
+                dvec3 xpm0, xpm1;
+                dvec3 xmp0, xmp1;
+                dvec3 xmm0, xmm1;
+
+                // +i +j
+                perturb(i,  h, xpp0, xpp1);
+                if (j < 3)
+                    xpp0[j] += h;
+                else
+                    xpp1[j - 3] += h;
+
+                // +i -j
+                perturb(i,  h, xpm0, xpm1);
+                if (j < 3)
+                    xpm0[j] -= h;
+                else
+                    xpm1[j - 3] -= h;
+
+                // -i +j
+                perturb(i, -h, xmp0, xmp1);
+                if (j < 3)
+                    xmp0[j] += h;
+                else
+                    xmp1[j - 3] += h;
+
+                // -i -j
+                perturb(i, -h, xmm0, xmm1);
+                if (j < 3)
+                    xmm0[j] -= h;
+                else
+                    xmm1[j - 3] -= h;
+
+                double fpp =
+                    SharedMath::spring_potential(
+                        xpp0, xpp1,
+                        restLength,
+                        springStiffness);
+
+                double fpm =
+                    SharedMath::spring_potential(
+                        xpm0, xpm1,
+                        restLength,
+                        springStiffness);
+
+                double fmp =
+                    SharedMath::spring_potential(
+                        xmp0, xmp1,
+                        restLength,
+                        springStiffness);
+
+                double fmm =
+                    SharedMath::spring_potential(
+                        xmm0, xmm1,
+                        restLength,
+                        springStiffness);
+
+                double Hij =
+                    (fpp - fpm - fmp + fmm)
+                    / (4.0 * h * h);
+
+                // Store in the appropriate 3x3 block.
+                if (i < 3 && j < 3)
+                {
+                    finiteHessian.m00(i, j) = Hij;
+                    finiteHessian.m00(j, i) = Hij;
+                }
+                else if (i < 3 && j >= 3)
+                {
+                    finiteHessian.m01(i, j - 3) = Hij;
+                    finiteHessian.m10(j - 3, i) = Hij;
+                }
+                else
+                {
+                    finiteHessian.m11(i - 3, j - 3) = Hij;
+                    finiteHessian.m11(j - 3, i - 3) = Hij;
+                }
+            }
+        }
+    }
+
+    SharedMath::ASSERT_DMAT3(analyticHessian.m00, finiteHessian.m00, 1e4);
+    SharedMath::ASSERT_DMAT3(analyticHessian.m01, finiteHessian.m01, 1e4);
+    SharedMath::ASSERT_DMAT3(analyticHessian.m10, finiteHessian.m10, 1e4);
+    SharedMath::ASSERT_DMAT3(analyticHessian.m11, finiteHessian.m11, 1e4);
+    
+}
+

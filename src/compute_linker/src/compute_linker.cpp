@@ -144,6 +144,7 @@ bool ComputeLinker::LinkShader(
     std::string* shaderCode,
     const CodeDependency* codeDependencies)
 {
+    // todo: std::abs and others, outerProduct and opengl-like functions in shared math and handle here
     if(shaderCode == nullptr || codeDependencies == nullptr)
         return false;
 

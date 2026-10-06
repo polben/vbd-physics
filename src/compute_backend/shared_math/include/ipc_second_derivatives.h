@@ -36,7 +36,40 @@ namespace SharedMath{
     static dmat3x2x2 spring_hessian(dvec3 s0, dvec3 s1, double restLength, double springStiffness){
         dmat3x2x2 Hs;
 
+        dvec3 r = s0 - s1;
+        double d = length(r);
+
+        if (d > 1e-12)
+        {
+            dvec3 n = r / d;
+
+            // n * n^T
+            dmat3 nnT = outerProduct(n, n);
+
+            // Identity matrix
+            dmat3 I = dmat3(dvec3(1,0,0), dvec3(0,1,0), dvec3(0,0,1));
+
+            dmat3 K =
+                springStiffness *
+                (nnT + (d - restLength) / d * (I - nnT));
+
+            Hs.m00 =  K;
+            Hs.m01 = -K;
+            Hs.m10 = -K;
+            Hs.m11 =  K;
+        }
+        else
+        {
+            // todo: dmat3 zero(dvec3(0), dvec3(0), dvec3(0)) does not compile in glsl, its c++ style ctor
+            dmat3 zero = dmat3(dvec3(0), dvec3(0), dvec3(0));
+
+            Hs.m00 = zero;
+            Hs.m01 = zero;
+            Hs.m10 = zero;
+            Hs.m11 = zero;
+        }
 
         return Hs;
+
     }
 }

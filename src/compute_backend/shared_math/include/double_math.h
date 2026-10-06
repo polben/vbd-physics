@@ -113,6 +113,10 @@ public:
         return (&c0)[col];
     }
 
+    dmat3 operator-(const dmat3& mOther);
+    dmat3 operator+(const dmat3& mOther);
+
+
 
 };
 
@@ -127,6 +131,29 @@ static inline double dot(const dvec3& lhs, const dvec3& rhs){
 static inline double length(const dvec3& v){
     return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
 }
+
+static dmat3 outerProduct(const dvec3& v1, const dvec3& v2)
+{
+    return dmat3(
+        dvec3(
+            v1.x * v2.x,
+            v1.y * v2.x,
+            v1.z * v2.x
+        ),
+        dvec3(
+            v1.x * v2.y,
+            v1.y * v2.y,
+            v1.z * v2.y
+        ),
+        dvec3(
+            v1.x * v2.z,
+            v1.y * v2.z,
+            v1.z * v2.z
+        )
+    );
+}
+
+
 static inline dvec3 normalize(dvec3& v){
     return v / length(v);
 }
@@ -149,6 +176,13 @@ struct dvec3x2{
 };
 
 struct dmat3x2x2{
-    dmat3 Hxx, Hxy;
-    dmat3 Hyx, Hyy;
+    dmat3 m00, m01;
+    dmat3 m10, m11;
+};
+
+struct spring{ // same as distanceconstraint
+    int a;
+    int b;
+    float dist;
+    float lambda;
 };

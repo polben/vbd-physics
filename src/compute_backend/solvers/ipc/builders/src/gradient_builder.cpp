@@ -23,7 +23,7 @@ void GradientBuilder::BuildGradients(const SimulationSettings& stepSettings){
 
     GravityGradient(stepSettings.deltaTime, stepSettings.gravity);
 
-    SpringGradient(stepSettings.deltaTime);
+    SpringGradient(stepSettings.deltaTime, stepSettings.springStiffness);
 
     GroundFieldGradient(stepSettings.deltaTime, stepSettings.groundHeight, stepSettings.groundStiffness);
     
@@ -89,8 +89,22 @@ void GradientBuilder::GravityGradient(double deltatime, dvec3 gravity){
     Dispatcher()->Dispatch("gradient_gravity.comp", gravityGradientConfig);
 }
 
-void GradientBuilder::SpringGradient(double deltatime){
-    return;
+void GradientBuilder::SpringGradient(double deltatime, double springStiffness){
+    int numSprings = ipcSolver->BufferManager()->NumElements(ipcSolver->DISTANCE);
+    int numNodes = ipcSolver->BufferManager()->NumElements(Utils()->GetX());
+
+    ComputeUtilities::ensureBuffer<unsigned int>(NODAL_LOCK, numNodes, BufferManager());
+    ComputeUtilities::ZeroUint(Dispatcher(), NODAL_LOCK);
+
+    DispatchConfig springGradientConfig(numSprings);
+    springGradientConfig.Buffer(ipcSolver->DISTANCE); // springs
+    springGradientConfig.Buffer(Utils()->GetX()); //x
+    springGradientConfig.Buffer(GetPotentialGradient()); //g
+    springGradientConfig.Buffer(NODAL_LOCK); // locks
+    springGradientConfig.Uniform("numSprings", (unsigned int)numSprings);
+    springGradientConfig.Uniform("deltatime", (double)deltatime);
+    springGradientConfig.Uniform("springStiffness", (double)springStiffness);
+    Dispatcher()->Dispatch("gradient_spring.comp", springGradientConfig);
 }
 
 void GradientBuilder::GroundFieldGradient(double deltatime, double groundHeight, double groundStiffness){

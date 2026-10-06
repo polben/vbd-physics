@@ -22,7 +22,7 @@ public:
     [[nodiscard]]
     int BuildGroundFieldHessians(double deltatime, double groundHeight, double groundStiffness);
     [[nodiscard]]
-    int BuildSpringHessians();
+    int BuildSpringHessians(double deltatime, double springStiffness);
     [[nodiscard]]
     int BuildBarrierHessians();
 

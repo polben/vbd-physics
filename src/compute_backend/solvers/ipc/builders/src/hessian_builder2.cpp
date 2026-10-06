@@ -25,6 +25,8 @@ void HessianBuilder2::BuildHessians(const SimulationSettings& stepSettings){
     CopyTempHessians(
         BuildGroundFieldHessians(stepSettings.deltaTime, stepSettings.groundHeight, stepSettings.groundStiffness));
         
+    CopyTempHessians(
+        BuildSpringHessians(stepSettings.deltaTime, stepSettings.springStiffness));
 
 }
 
@@ -83,4 +85,21 @@ int HessianBuilder2::BuildGroundFieldHessians(double deltatime, double groundHei
 int HessianBuilder2::BuildGravityHessians(){
     //2nd derivative of gravitational potential energy is zero
     return 0;
+}
+
+int HessianBuilder2::BuildSpringHessians(double deltatime, double springStiffness){
+    int numSprings = BufferManager()->NumElements(ipcSolver->DISTANCE);
+
+    ComputeUtilities::ensureBuffer<idmat3>(TEMP_H, numSprings * 4, BufferManager());
+
+    DispatchConfig springHessianConfig(numSprings);
+    springHessianConfig.Buffer(Utils()->GetX());
+    springHessianConfig.Buffer(ipcSolver->DISTANCE);
+    springHessianConfig.Buffer(TEMP_H);
+    springHessianConfig.Uniform("numSprings", (unsigned int)numSprings);
+    springHessianConfig.Uniform("deltatime", (double)deltatime);
+    springHessianConfig.Uniform("springStiffness", (double)springStiffness);
+    Dispatcher()->Dispatch("hessian_spring.comp", springHessianConfig);
+
+    return numSprings * 4;
 }
