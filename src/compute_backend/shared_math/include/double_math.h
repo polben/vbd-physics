@@ -48,6 +48,11 @@ public:
         return (&x)[i];
     }
 
+    [[nodiscard]] static constexpr float dot(const dvec3& a, const dvec3& b)
+    {
+        return a.x * b.x + a.y * b.y + a.z * b.z;
+    }
+
 private:
     // testing against opengl operators
     void pad0(){

@@ -21,6 +21,8 @@ SimulationWindow::SimulationWindow(
     camera.resize(width, height);
 
     getInput()->addKey("space");
+    getInput()->addKey("up");
+    getInput()->addKey("down");
 
     simContainer = std::make_unique<SimulationContainer>(app);
 
@@ -42,9 +44,8 @@ int SimulationWindow::onUpdate(float deltaTime)
     circleRenderer.clear();
 
     SimulationSettings defaultSettings;
-
     if(simContainer){
-        simContainer->NextFrame(defaultSettings);
+        simContainer->NextFrame(defaultSettings, getInput());
     }
 
     GraphicsData physicsGraphics = simContainer->GetGraphicsData();

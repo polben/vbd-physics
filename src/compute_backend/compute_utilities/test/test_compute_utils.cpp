@@ -3,6 +3,7 @@
 #include "compute_dispatcher.h"
 #include "compute_utilities.h"
 #include "double_math.h"
+#include "scalars_math.h"
 #include "shared_test.h"
 #include "test_context.h"
 #include <gtest/gtest.h>
@@ -264,6 +265,191 @@ TEST_F(ComputeUltilityTest, TestAddDvec3) {
     for(int i = 0; i < numElements; i++){
         SharedMath::ASSERT_DVEC3(out[i], 
             dvec3(i, i + 1, i + 2) + dvec3(i - 1, i * 3, i - 2)
+        );
+    }
+}
+
+TEST_F(ComputeUltilityTest, TestSetDataIndexedDvec3) {
+
+    ComputeBufferManager* bm = computeDispatcher->GetBufferManager();
+
+    const int dstSize = 10;
+
+    std::string DST = "testSetDataIndexedDvec3";
+
+    // Initial destination contents.
+    std::vector<dvec3> initial(dstSize);
+
+    for (int i = 0; i < dstSize; ++i) {
+        initial[i] = dvec3(100 + i);
+    }
+
+    ComputeUtilities::ensureBuffer<dvec3>(
+        DST,
+        dstSize,
+        bm
+    );
+
+    bm->setData(DST, initial);
+
+    // Values we want to write.
+    std::vector<dvec3> src = {
+        dvec3(1.0, 2.0, 3.0),
+        dvec3(10.0, 20.0, 30.0),
+        dvec3(100.0, 200.0, 300.0),
+        dvec3(-1.0, -2.0, -3.0)
+    };
+
+    // Destination locations for those values.
+    std::vector<int> indices = {
+        7,
+        2,
+        9,
+        4
+    };
+
+    ComputeUtilities::SetDvec3Indexed(
+        computeDispatcher.get(),
+        DST,
+        src,
+        indices
+    );
+
+    std::vector<dvec3> output;
+    bm->getData(DST, output);
+
+    ASSERT_EQ(output.size(), dstSize);
+
+    // Everything should still have its original value,
+    // except the indexed locations.
+    for (int i = 0; i < dstSize; ++i) {
+
+        dvec3 expected = initial[i];
+
+        for (size_t j = 0; j < indices.size(); ++j) {
+            if (indices[j] == i) {
+                expected = src[j];
+            }
+        }
+
+        SharedMath::ASSERT_DVEC3(
+            output[i],
+            expected
+        );
+    }
+}
+
+TEST_F(ComputeUltilityTest, TestSetDataIndexedParticleInfo) {
+
+    ComputeBufferManager* bm = computeDispatcher->GetBufferManager();
+
+    const int dstSize = 10;
+
+    std::string DST = "testSetDataIndexedParticleInfo";
+
+    // Initial destination contents.
+    std::vector<particleinfo> initial(dstSize);
+
+    for (int i = 0; i < dstSize; ++i) {
+        initial[i].radius = 100.0f + i;
+        initial[i].flag = particleinfo::VisibleMask;
+        initial[i].bodyIndex = 100 + i;
+        initial[i].mass = 1000.0f + i;
+        initial[i].locality = float3(
+            static_cast<float>(i),
+            static_cast<float>(i + 1),
+            static_cast<float>(i + 2)
+        );
+    }
+
+    ComputeUtilities::ensureBuffer<particleinfo>(
+        DST,
+        dstSize,
+        bm
+    );
+
+    bm->setData(DST, initial);
+
+    // Values we want to write.
+    std::vector<particleinfo> src(4);
+
+    src[0].radius = 1.0f;
+    src[0].flag = particleinfo::DynamicMask | particleinfo::SelectedMask;
+    src[0].bodyIndex = 11;
+    src[0].mass = 10.0f;
+    src[0].locality = float3(1.0f, 2.0f, 3.0f);
+
+    src[1].radius = 2.0f;
+    src[1].flag = particleinfo::SurfaceMask;
+    src[1].bodyIndex = 22;
+    src[1].mass = 20.0f;
+    src[1].locality = float3(4.0f, 5.0f, 6.0f);
+
+    src[2].radius = 3.0f;
+    src[2].flag =
+        particleinfo::DynamicMask |
+        particleinfo::SurfaceMask |
+        particleinfo::VisibleMask;
+    src[2].bodyIndex = 33;
+    src[2].mass = 30.0f;
+    src[2].locality = float3(7.0f, 8.0f, 9.0f);
+
+    src[3].radius = 4.0f;
+    src[3].flag = particleinfo::SelectedMask;
+    src[3].bodyIndex = 44;
+    src[3].mass = 40.0f;
+    src[3].locality = float3(-1.0f, -2.0f, -3.0f);
+
+    // Destination locations for those values.
+    std::vector<int> indices = {
+        7,
+        2,
+        9,
+        4
+    };
+
+    ComputeUtilities::SetInfoIndexed(
+        computeDispatcher.get(),
+        DST,
+        src,
+        indices
+    );
+
+    std::vector<particleinfo> output;
+    bm->getData(DST, output);
+
+    ASSERT_EQ(output.size(), dstSize);
+
+    // Check every destination element.
+    for (int i = 0; i < dstSize; ++i) {
+
+        const particleinfo* expected = &initial[i];
+
+        for (size_t j = 0; j < indices.size(); ++j) {
+            if (indices[j] == i) {
+                expected = &src[j];
+                break;
+            }
+        }
+
+        ASSERT_FLOAT_EQ(output[i].radius, expected->radius);
+        ASSERT_EQ(output[i].flag, expected->flag);
+        ASSERT_EQ(output[i].bodyIndex, expected->bodyIndex);
+        ASSERT_FLOAT_EQ(output[i].mass, expected->mass);
+
+        ASSERT_FLOAT_EQ(
+            output[i].locality.x,
+            expected->locality.x
+        );
+
+        ASSERT_FLOAT_EQ(
+            output[i].locality.y,
+            expected->locality.y
+        );
+
+        ASSERT_FLOAT_EQ(
+            output[i].locality.z,
+            expected->locality.z
         );
     }
 }

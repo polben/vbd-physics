@@ -2,10 +2,11 @@
 
 
 #include "app.h"
-#include "compute_buffer_manager.h"
 #include "graphics_data.h"
 #include "opengl_context.h"
+#include "simulation_interaction.h"
 #include "simulation_settings.h"
+#include "user_input.h"
 #include <memory>
 #include <vector>
 
@@ -21,7 +22,7 @@ public:
 
     GraphicsData GetGraphicsData();
 
-    void NextFrame(SimulationSettings& stepSettings);
+    void NextFrame(SimulationSettings& stepSettings, const UserInput* input);
 
     void AddDebugData(GraphicsData& debugData){
         this->debugGraphics.Add(debugData);
@@ -53,6 +54,7 @@ private:
     std::unique_ptr<MeshBinder> meshBinder;
     std::unique_ptr<FemLoader> femLoader;
     std::unique_ptr<SolverBase> solver;
+    std::unique_ptr<SimulationInteration> simInteraction;
 
     std::vector<float3> outPositions;
 

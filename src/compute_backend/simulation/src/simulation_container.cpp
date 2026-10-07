@@ -11,6 +11,8 @@
 #include "mesh_binder.h"
 #include "opengl_context.h"
 #include "scalars_math.h"
+#include "simulation_interaction.h"
+#include "user_input.h"
 #include <memory>
 #include <vector>
 
@@ -21,6 +23,7 @@ SimulationContainer::SimulationContainer(Application* app) : OpenglContext(app){
     solver = std::make_unique<IpcSolver>(this);
     meshBinder = std::make_unique<MeshBinder>(solver.get());
     femLoader = std::make_unique<FemLoader>(solver.get());
+    simInteraction = std::make_unique<SimulationInteration>(solver.get());
     
 }
 
@@ -31,7 +34,7 @@ SimulationContainer::~SimulationContainer(){
 // -1 for infinite
 int maxSteps = -1;
 
-void SimulationContainer::NextFrame(SimulationSettings& stepSettings){
+void SimulationContainer::NextFrame(SimulationSettings& stepSettings, const UserInput* userInput){
     frameNumber++;
 
     if(frameNumber == maxSteps) {
@@ -43,6 +46,7 @@ void SimulationContainer::NextFrame(SimulationSettings& stepSettings){
         return;
     }
 
+    simInteraction->Interact(userInput, &debugGraphics);
 
     ActivateContext guard(this);
     solver->Integrate(stepSettings, &debugGraphics);

@@ -55,6 +55,80 @@ static void ZeroD3(
 
 }
 
+static void SetDvec3Indexed(
+    ComputeDispatcher* dispatcher,
+    const std::string& DVEC3_DST,
+    const std::vector<dvec3> srcData,
+    const std::vector<int> dstIndices
+){
+    if(srcData.size() != dstIndices.size()){
+        std::cerr << "SetDataIndexed invalid parameters" << std::endl;
+        return;
+    }
+
+    const auto& bm = dispatcher->GetBufferManager();
+
+    // todo: add type checking to buffermanager, save inital types, se we can make this tempalte T
+    int srcSize = srcData.size();
+    int numElementsDst = bm->NumElements(DVEC3_DST);
+
+    std::string TMP_SRC = "setDataIndexedTmpSrc";
+    std::string TMP_DST_IDX = "setDataIndexedTmpIdx";
+
+    ComputeUtilities::ensureBuffer<dvec3>(TMP_SRC, srcSize, bm);
+    ComputeUtilities::ensureBuffer<int>(TMP_DST_IDX, srcSize, bm);
+
+    bm->setData(TMP_SRC, srcData);
+    bm->setData(TMP_DST_IDX, dstIndices);
+
+    // todo: negative indices
+    DispatchConfig indexedSetConfig(srcSize);
+    indexedSetConfig.Buffer(TMP_SRC);
+    indexedSetConfig.Buffer(DVEC3_DST);
+    indexedSetConfig.Buffer(TMP_DST_IDX);
+    indexedSetConfig.Uniform("numElementsSrc", (unsigned int)srcSize);
+    indexedSetConfig.Uniform("numElementsDst", (unsigned int)numElementsDst);
+    dispatcher->Dispatch("set_dvec3_indexed.comp", indexedSetConfig);
+    
+}
+
+static void SetInfoIndexed(
+    ComputeDispatcher* dispatcher,
+    const std::string& PINFO_DST,
+    const std::vector<particleinfo> srcData,
+    const std::vector<int> dstIndices
+){
+    if(srcData.size() != dstIndices.size()){
+        std::cerr << "SetDataIndexed invalid parameters" << std::endl;
+        return;
+    }
+
+    const auto& bm = dispatcher->GetBufferManager();
+
+    // todo: add type checking to buffermanager, save inital types, se we can make this tempalte T
+    int srcSize = srcData.size();
+    int numElementsDst = bm->NumElements(PINFO_DST);
+
+    std::string TMP_SRC = "setDataIndexedTmpSrc";
+    std::string TMP_DST_IDX = "setDataIndexedTmpIdx";
+
+    ComputeUtilities::ensureBuffer<particleinfo>(TMP_SRC, srcSize, bm);
+    ComputeUtilities::ensureBuffer<int>(TMP_DST_IDX, srcSize, bm);
+
+    bm->setData(TMP_SRC, srcData);
+    bm->setData(TMP_DST_IDX, dstIndices);
+
+    // todo: negative indices
+    DispatchConfig indexedSetConfig(srcSize);
+    indexedSetConfig.Buffer(TMP_SRC);
+    indexedSetConfig.Buffer(PINFO_DST);
+    indexedSetConfig.Buffer(TMP_DST_IDX);
+    indexedSetConfig.Uniform("numElementsSrc", (unsigned int)srcSize);
+    indexedSetConfig.Uniform("numElementsDst", (unsigned int)numElementsDst);
+    dispatcher->Dispatch("set_pinfo_indexed.comp", indexedSetConfig);
+    
+}
+
 static void ZeroDvec3(
     ComputeDispatcher* dispatcher,
     const std::string& VEC)

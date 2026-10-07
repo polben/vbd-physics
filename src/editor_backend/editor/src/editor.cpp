@@ -230,12 +230,12 @@ void Editor::loadSceneToPhysics(){
         MeshWidget* meshWidget = nullptr;
         for(const std::unique_ptr<BaseWidget>& widget : transformWidgets){
 
-                meshWidget = widget->IsWidget<MeshWidget>();
+            meshWidget = widget->IsWidget<MeshWidget>();
 
-                if(meshWidget){
-                    break;
-                }
+            if(meshWidget){
+                break;
             }
+        }
 
         if(meshWidget){
 

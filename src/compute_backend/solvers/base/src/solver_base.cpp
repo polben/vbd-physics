@@ -1,6 +1,7 @@
 #include "solver_base.h"
 #include "compute_buffer_manager.h"
 #include "compute_dispatcher.h"
+#include "dispatch_config.h"
 #include "double_math.h"
 #include "opengl_context.h"
 #include "scalars_math.h"
@@ -86,6 +87,14 @@ void SolverBase::GetPositions(std::vector<float3>& outPositions){
     }
 }
 
+void SolverBase::GetPositions(std::vector<dvec3>& outPositions){
+    bufferManager->getData(POSITION, outPositions);
+}
+
+void SolverBase::GetInfos(std::vector<particleinfo>& outInfos){
+    bufferManager->getData(INFO, outInfos);
+}
+
 
 const std::vector<bodyid>& SolverBase::GetLoadedBodies() const{
     return loadedBodies;
@@ -106,3 +115,10 @@ int SolverBase::NumTriangles() const{ // 0
 int SolverBase::NumEdges() const{
     return bufferManager->NumElements(EDGES);
 };
+
+void SolverBase::SetPositions(const std::vector<int>& positionIndices, const std::vector<dvec3>& positions){
+    
+    
+
+
+}

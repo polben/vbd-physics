@@ -67,6 +67,7 @@ add_library(corelibs
     src/compute_backend/simulation/src/mesh_binder.cpp
     src/compute_backend/simulation/src/fem_loader.cpp
     src/compute_backend/simulation/src/simulation_container.cpp
+    src/compute_backend/simulation/src/simulation_interaction.cpp
 
     #io
     src/io/file_reader/src/file_reader.cpp

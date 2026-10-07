@@ -1,0 +1,48 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+
+uniform uint numElementsSrc;
+uniform uint numElementsDst;
+
+layout(std430, binding = 0) buffer SrcDvec3
+{
+    dvec3 src[];
+};
+
+layout(std430, binding = 1) buffer DstDvec3
+{
+    dvec3 dst[];
+};
+
+layout(std430, binding = 2) buffer DestinationIndex
+{
+    int dstIdx[];
+};
+
+
+
+
+void main(){
+
+    uint idx = gl_GlobalInvocationID.x;
+
+    if(idx >= numElementsSrc){
+        return;
+    }
+
+    dvec3 srcVal = src[idx];
+
+    int dstIdxthread = dstIdx[idx];
+
+    if(dstIdxthread < 0){
+        return;
+    }
+
+    if(dstIdxthread >= numElementsDst){
+        return;
+    }
+
+    dst[dstIdxthread] = srcVal;
+}

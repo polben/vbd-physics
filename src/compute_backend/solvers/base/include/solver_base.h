@@ -32,6 +32,10 @@ public:
     int NumEdges() const;
 
     void GetPositions(std::vector<float3>& outPositions);
+    void GetPositions(std::vector<dvec3>& outPositions);
+    void GetInfos(std::vector<particleinfo>& outInfos);
+
+    void SetPositions(const std::vector<int>& positionIndices, const std::vector<dvec3>& positions);
     ComputeBufferManager* BufferManager(){ return bufferManager.get(); }
     ComputeDispatcher* Dispatcher(){ return dispatcher.get(); }
     
