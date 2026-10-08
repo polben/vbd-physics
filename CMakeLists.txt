@@ -109,6 +109,7 @@ add_library(corelibs
     src/compute_backend/solvers/ipc/algorithm/src/sparse_matrix_vector.cpp
     src/compute_backend/solvers/ipc/algorithm/src/base_algorithm.cpp
     src/compute_backend/solvers/ipc/algorithm/src/conjugate_minimizer.cpp
+    src/compute_backend/solvers/ipc/algorithm/src/barzilai_borwein_minimizer.cpp
 
 
     # data and algorithms

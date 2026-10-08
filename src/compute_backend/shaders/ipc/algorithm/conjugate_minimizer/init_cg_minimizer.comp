@@ -34,7 +34,7 @@ void main()
 
     dvec3 gradient = gradients[idx];
 
-    r[idx] = gradient;
-    p[idx] = gradient;
+    r[idx] = -gradient;
+    p[idx] = -gradient;
     dx[idx] = dvec3(0);
 }

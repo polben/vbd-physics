@@ -47,6 +47,7 @@ void PotentialBuilder::InertalPotential(
 ){
 
 }
+
 void PotentialBuilder::GravitationalPotential(
     const std::string& x,
     const dvec3& gravity

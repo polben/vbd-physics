@@ -1,6 +1,7 @@
 #pragma once
 
 
+#include "barzilai_borwein_minimizer.h"
 #include "conjugate_minimizer.h"
 #include "gradient_builder.h"
 #include "hessian_builder2.h"
@@ -24,8 +25,8 @@ public:
     void Integrate(SimulationSettings& stepSettings, GraphicsData* debugData) override;
     
 public:
-    int maxNewtonIterations = 100;
-    double progressAccuracy = 1e-5;
+    const int kMaxSolverIterations = 2000;
+    double progressAccuracy = 1e-4;
 
 public:
     IpcUtils* GetIpcUtils(){ return ipcUtils.get(); }
@@ -39,6 +40,7 @@ private:
     std::unique_ptr<GradientBuilder> gradientBuilder;
     std::unique_ptr<HessianBuilder2> hessianBuilder;
     std::unique_ptr<ConjugateMinimizer> minimizer;
+    std::unique_ptr<BarzilaiBorweinMinimizer> barzilaiBorweinMinimizer;
 
     SolverStatus currentStatus = SolverStatus::SUCCESS;
 

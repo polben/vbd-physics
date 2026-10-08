@@ -276,7 +276,7 @@ TEST_F(GradientBuilderTest, TestIpcGradient)
     ASSERT_EQ(combinedGradients.size(), numElements / 2);
 
     for(int i = 0; i < numElements / 2; i++){
-        SharedMath::ASSERT_DVEC3(combinedGradients[i], -dvec3(i) * 2);
+        SharedMath::ASSERT_DVEC3(combinedGradients[i], dvec3(i) * 2);
     }
 
     gradientBuilder->CombineGradients(numElements);
@@ -286,7 +286,7 @@ TEST_F(GradientBuilderTest, TestIpcGradient)
     ASSERT_EQ(combinedGradients.size(), numElements);
 
     for(int i = 0; i < numElements; i++){
-        SharedMath::ASSERT_DVEC3(combinedGradients[i], -dvec3(i) * 2);
+        SharedMath::ASSERT_DVEC3(combinedGradients[i], dvec3(i) * 2);
     }
    
 }

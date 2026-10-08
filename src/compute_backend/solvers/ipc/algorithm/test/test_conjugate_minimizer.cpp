@@ -59,7 +59,7 @@ TEST_F(TestConjugateMinimizer, TestIdentityLineq){
         Mij.m = dmat3::identity;
 
         m[i] = Mij;
-        b[i] = dvec3(i);
+        b[i] = -dvec3(i); // note: negative sign because i initialize with -g in the init_cg.comp
     }
 
     ComputeUtilities::ensureBuffer<dvec3>(B, numElements, bm);
@@ -107,7 +107,7 @@ TEST_F(TestConjugateMinimizer, TestTridiagonalLineq){
             bx -= dvec3(i + 1);
         }
 
-        b[i] = bx;
+        b[i] = -bx;
 
         if(i > 0){
             idmat3 Mij;
