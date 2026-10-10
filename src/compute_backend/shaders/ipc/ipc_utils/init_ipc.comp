@@ -30,6 +30,7 @@ bool IsDynamic(particleinfo info)
 
 
 uniform uint numElements;
+uniform double kMaxMass;
 
 layout(std430, binding = 0) readonly buffer CurrentPositions
 {
@@ -68,6 +69,6 @@ void main()
     m[idx] = double(i.mass);
 
     if(!IsDynamic(i)){
-        m[idx] = 1000000.0;
+        m[idx] = kMaxMass;
     }
 }

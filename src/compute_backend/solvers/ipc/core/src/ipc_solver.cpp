@@ -50,18 +50,17 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
         gradientBuilder->BuildGradients(stepSettings);
         hessianBuilder->BuildHessians(stepSettings);
 
-        std::string DX;
-
-        // Hx = -g
-        const auto& solutionResult = minimizer->Solve(hessianBuilder->GetH(), gradientBuilder->GetIpcGradient(),
+        // Hdx = -g
+        const auto& solutionStatus = minimizer->Solve(hessianBuilder->GetH(), gradientBuilder->GetIpcGradient(),
             1e-4, 1000);
-        if(solutionResult == SolutionStatus::FAILURE){
-            std::cerr << "[IpcSolver::Integrate] Barzilai Borwein fallback" << std::endl;
-            barzilaiBorweinMinimizer->Minimize(ipcUtils->GetX(), gradientBuilder->GetIpcGradient(), solverIteration);
-            DX = barzilaiBorweinMinimizer->GetDX();
-        }else{
-            DX = minimizer->GetDX();
+
+        if(solutionStatus == SolutionStatus::FAILURE){
+            std::cerr << "[IpcSolver::Integrate] Conjugate Gradient failed, nit=" << solverIteration << std::endl;
+            currentStatus = SolverStatus::FAIL;
+            return;
         }
+
+        std::string DX = minimizer->GetDX();
         
         double maxGradient = ComputeUtilities::MaxLengthDvec3(
             Dispatcher(), numElements, gradientBuilder->GetIpcGradient());
@@ -69,22 +68,21 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
         if(maxGradient <= progressAccuracy){
             break;
         }
-        
 
         const auto& lineSearchResult = lineSearchModule->Search(ipcUtils->GetX(), DX, 
             2.0 / 3.0, stepSettings, potentialBuilder.get(), kPerformLineSearch);
 
-        if(lineSearchResult.GrabSuccess()){
-            const auto& LINE_DX = lineSearchModule->GrabTrialDX();
-            ComputeUtilities::AddDvec3(Dispatcher(), LINE_DX, ipcUtils->GetX());
-            //lineSearchResult.PrintInfo();
-        }else{
+        const auto& lineSearchSuccess = lineSearchResult.GrabSuccess();
+        
+        if(!lineSearchSuccess){
             std::cerr << "[IpcSolver::Integrate] Line search failed to decrease energy, nit=" << solverIteration << std::endl;
             lineSearchResult.PrintInfo();
             currentStatus = SolverStatus::FAIL;
             return;
         }
-        
+
+        const auto& LINE_DX = lineSearchModule->GrabTrialDX();
+        ComputeUtilities::AddDvec3(Dispatcher(), LINE_DX, ipcUtils->GetX());
         
         solverIteration++;
     }

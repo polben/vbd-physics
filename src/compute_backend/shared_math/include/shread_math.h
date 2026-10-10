@@ -1,9 +1,5 @@
 #pragma once
 
-struct vec3{
-public:
-    double x, y, z;
-
-
-
-};
+namespace SharedMath{
+    static constexpr double kMaxMass = 1234567.1234567;
+}

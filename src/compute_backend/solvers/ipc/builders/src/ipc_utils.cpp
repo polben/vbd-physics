@@ -4,6 +4,7 @@
 #include "compute_utilities.h"
 #include "dispatch_config.h"
 #include "ipc_solver.h"
+#include "shread_math.h"
 #include "simulation_settings.h"
 #include "solver_module.h"
 
@@ -36,6 +37,7 @@ void IpcUtils::InitTimestep(
     initIpcConfig.Buffer(INFOS);
     initIpcConfig.Buffer(M);
     initIpcConfig.Uniform("numElements", (unsigned int)numPositions);
+    initIpcConfig.Uniform("kMaxMass", (double)SharedMath::kMaxMass);
     ipcSolver->Dispatcher()->Dispatch("init_ipc.comp", initIpcConfig);
 }
 

@@ -6,6 +6,7 @@
 #include "ipc_utils.h"
 #include "scalars_math.h"
 #include "shared_test.h"
+#include "shread_math.h"
 #include "simulation_settings.h"
 #include "test_context.h"
 #include <gtest/gtest.h>
@@ -55,6 +56,11 @@ TEST_F(IpcUtilsTest, TestInit)
     std::vector<particleinfo> infos(numElements);
     for(int i = 0; i < numElements; i++){
         infos[i].SetMass(i);
+        infos[i].SetDynamic(true);
+
+        if(i % 2 == 0){
+            infos[i].SetDynamic(false);
+        }
     }
 
 
@@ -76,7 +82,12 @@ TEST_F(IpcUtilsTest, TestInit)
         ASSERT_DOUBLE_EQ(xPositions[i].x, positions[i].x);
         ASSERT_DOUBLE_EQ(xPositions[i].y, positions[i].y);
         ASSERT_DOUBLE_EQ(xPositions[i].z, positions[i].z);
-        ASSERT_DOUBLE_EQ(masses[i], i);
+
+        if(i % 2 == 0){
+            ASSERT_DOUBLE_EQ(masses[i], SharedMath::kMaxMass);
+        }else{
+            ASSERT_DOUBLE_EQ(masses[i], i);
+        }
     }
     
 }
