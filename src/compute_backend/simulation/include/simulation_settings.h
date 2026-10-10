@@ -12,5 +12,5 @@ public:
     dvec3 gravity = dvec3(0, -9.81, 0);
     double groundStiffness = 10000.0;
     double groundHeight = 0.0;
-    double springStiffness = 10000.0;
+    double springStiffness = 1000000.0;
 };

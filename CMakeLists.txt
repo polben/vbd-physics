@@ -61,6 +61,11 @@ add_library(corelibs
     src/compute_backend/shader_utils/src/opengl_shader.cpp
     src/compute_backend/shader_utils/src/shader_parser.cpp
 
+    # system manager
+    src/compute_backend/system_manager/src/system_configuration.cpp
+    src/compute_backend/system_manager/src/configuration_evaluator.cpp
+
+
     src/compute_backend/dispatch_utilities/src/compute_dispatcher.cpp
     src/compute_backend/dispatch_utilities/src/dispatch_config.cpp
 
@@ -104,12 +109,14 @@ add_library(corelibs
     src/compute_backend/solvers/ipc/builders/src/gradient_builder.cpp
     src/compute_backend/solvers/ipc/builders/src/hessian_builder.cpp
     src/compute_backend/solvers/ipc/builders/src/hessian_builder2.cpp
+    src/compute_backend/solvers/ipc/builders/src/line_search.cpp
 
     #algorithm
     src/compute_backend/solvers/ipc/algorithm/src/sparse_matrix_vector.cpp
     src/compute_backend/solvers/ipc/algorithm/src/base_algorithm.cpp
     src/compute_backend/solvers/ipc/algorithm/src/conjugate_minimizer.cpp
     src/compute_backend/solvers/ipc/algorithm/src/barzilai_borwein_minimizer.cpp
+    src/compute_backend/solvers/ipc/algorithm/src/gradient_descent_minimizer.cpp
 
 
     # data and algorithms
@@ -211,6 +218,9 @@ target_include_directories(corelibs PUBLIC
     src/compute_backend/solvers/ipc/core/include
     src/compute_backend/shared_math/include
     src/compute_backend/shared_math/test/shared_test/
+
+    # system manager
+    src/compute_backend/system_manager/include/
 
     src/compute_backend/dispatch_utilities/include
     src/compute_backend/compute_utilities/include

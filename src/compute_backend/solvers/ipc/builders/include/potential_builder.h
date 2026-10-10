@@ -12,25 +12,31 @@ class PotentialBuilder : public IpcModule{
 public:
     PotentialBuilder(IpcSolver* solver);
 
-    double IncrementalPotential(const SimulationSettings& stepSettings);
-    
-    void InertalPotential(
-        const std::string& x,
-        const std::string& x0,
-        const std::string& v0,
-        const std::string& masses
-    );
+    void ResetPotential(int numNodes);
+    double BuildPotentials(const std::string& X, const SimulationSettings& stepSettings);
+    void CombinePotentials(int numNodes);
 
-    void GravitationalPotential(
-        const std::string& x,
-        const dvec3& gravity
-    );
+    void InertalPotential(const std::string& X, double deltatime);
+    void GravityPotential(const std::string& X, double deltatime, dvec3 gravity);
+    void SpringPotential(const std::string& X, double deltatime, double springStiffness);
+    void GroundFieldPotential(const std::string& X, double deltatime, double groundHeight, double groundStiffness);
 
 public:
-    const std::string& GetE(){
-        return E;
+    const std::string& GetPotentialEnergyBuffer(){
+        return E_POTENTIAL;
+    }
+
+    const std::string& GetBarrierEnergyBuffer(){
+        return E_BARRIER;
+    }
+
+    const std::string& GetCombinedEnergyBuffer(){
+        return E_COMBINED;
     }
     
 private:
-    const std::string E = "potentialVector";
+    const std::string E_POTENTIAL = "potentialBuilderPotentialEnergy";
+    const std::string E_BARRIER = "potentialBuilderBarrierEnergy";
+    const std::string E_COMBINED = "potentialBuilderCombinedEnergy";
+    const std::string NODAL_LOCK = "potentialBuilderNodalLocks";
 };

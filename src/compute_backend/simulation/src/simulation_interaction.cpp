@@ -43,7 +43,7 @@ void SimulationInteration::Interact(const UserInput* uinput, GraphicsData* debug
             std::vector<particleinfo> newInfos(grabbedParticles.oldInfos.size());
             for(int i = 0; i < newInfos.size(); i++){
                 newInfos[i] = grabbedParticles.oldInfos[i];
-                newInfos[i].SetMass(1000);
+                newInfos[i].SetDynamic(false);
             }
 
             ComputeUtilities::SetInfoIndexed(

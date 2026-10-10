@@ -4,13 +4,16 @@
 #include "barzilai_borwein_minimizer.h"
 #include "conjugate_minimizer.h"
 #include "gradient_builder.h"
+#include "gradient_descent_minimizer.h"
 #include "hessian_builder2.h"
 #include "ipc_utils.h"
+#include "line_search.h"
 #include "opengl_context.h"
 #include "potential_builder.h"
 #include "solver_base.h"
 
 #include <memory>
+#include <vector>
 
 enum SolverStatus{
     SUCCESS,
@@ -23,10 +26,12 @@ public:
     ~IpcSolver() = default;
 
     void Integrate(SimulationSettings& stepSettings, GraphicsData* debugData) override;
-    
+    std::vector<dvec3> GrabNodes() const override;
+
 public:
-    const int kMaxSolverIterations = 2000;
+    const int kMaxSolverIterations = 200;
     double progressAccuracy = 1e-4;
+
 
 public:
     IpcUtils* GetIpcUtils(){ return ipcUtils.get(); }
@@ -35,12 +40,17 @@ public:
     HessianBuilder2* GetHessianBuilder(){ return hessianBuilder.get(); }
 
 private:
+    static constexpr bool kPerformLineSearch = true;
+
+private:
     std::unique_ptr<IpcUtils> ipcUtils;
     std::unique_ptr<PotentialBuilder> potentialBuilder;
     std::unique_ptr<GradientBuilder> gradientBuilder;
     std::unique_ptr<HessianBuilder2> hessianBuilder;
     std::unique_ptr<ConjugateMinimizer> minimizer;
     std::unique_ptr<BarzilaiBorweinMinimizer> barzilaiBorweinMinimizer;
+    std::unique_ptr<GradientDescentMinimizer> gradientMinimizer;
+    std::unique_ptr<LineSearch> lineSearchModule;
 
     SolverStatus currentStatus = SolverStatus::SUCCESS;
 

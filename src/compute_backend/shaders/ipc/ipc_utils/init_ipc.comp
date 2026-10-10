@@ -20,6 +20,14 @@ struct particleinfo
     float3 locality;
 };
 
+const int DynamicBit = 1 << 0;
+
+bool IsDynamic(particleinfo info)
+{
+    return (info.flag & DynamicBit) != 0;
+}
+
+
 
 uniform uint numElements;
 
@@ -58,4 +66,8 @@ void main()
 
     x[idx] = x0[idx];
     m[idx] = double(i.mass);
+
+    if(!IsDynamic(i)){
+        m[idx] = 1000000.0;
+    }
 }

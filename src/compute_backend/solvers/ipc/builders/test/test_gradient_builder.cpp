@@ -178,14 +178,15 @@ TEST_F(GradientBuilderTest, TestGroundFieldGradient)
 
     double dt = 0.1;
     double groundHeight = 0.0;
-    double groundStiffness = 0.0;
+    double groundStiffness = 10.0;
     gradientBuilder->GroundFieldGradient(dt, groundHeight, groundStiffness);
 
     std::vector<dvec3> actualGradient;
     bm->getData(solver->GetGradientBuilder()->GetPotentialGradient(), actualGradient);
 
     for(int i = 0; i < numElements; i++){
-        dvec3 expectedGradient = SharedMath::ground_field_derivative(position[i], groundHeight, groundStiffness);
+        dvec3 expectedGradient = SharedMath::ground_field_derivative(position[i], groundHeight, groundStiffness)
+            * dt * dt;
 
         SharedMath::ASSERT_DVEC3(expectedGradient, actualGradient[i]);
     }

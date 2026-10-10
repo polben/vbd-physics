@@ -17,7 +17,9 @@ public:
     SolverBase(OpenglContext* computeContext);
     virtual void Integrate(SimulationSettings& stepSettings, GraphicsData* debugGraphics = nullptr) = 0;
     virtual ~SolverBase() = default;
-    
+    virtual std::vector<dvec3> GrabNodes() const = 0;
+    std::vector<spring> GrabSprings() const;
+
     void AddBody(const bodyid& bodyId, 
         const std::vector<float3> positions, const std::vector<float3> velocities,
         const std::vector<distanceconstraint>& springs, const std::vector<int>& tetras,
@@ -36,9 +38,8 @@ public:
     void GetInfos(std::vector<particleinfo>& outInfos);
 
     void SetPositions(const std::vector<int>& positionIndices, const std::vector<dvec3>& positions);
-    ComputeBufferManager* BufferManager(){ return bufferManager.get(); }
+    ComputeBufferManager* BufferManager() const { return bufferManager.get(); }
     ComputeDispatcher* Dispatcher(){ return dispatcher.get(); }
-    
 public:
 
     std::string POSITION = "position";

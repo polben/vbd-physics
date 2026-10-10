@@ -35,6 +35,80 @@ protected:
     }
 };
 
+TEST_F(ComputeUltilityTest, TestDvec3Copy)
+{
+    int numElements = 123;
+
+    std::string SRC = "copyDvec3Source";
+    std::string DST = "copyDvec3Destination";
+
+    ComputeUtilities::ensureBuffer<dvec3>(
+        SRC,
+        numElements,
+        bufferManager.get());
+
+    ComputeUtilities::ensureBuffer<dvec3>(
+        DST,
+        numElements,
+        bufferManager.get());
+
+    std::vector<dvec3> source(numElements);
+    std::vector<dvec3> destination(numElements);
+
+    for (int i = 0; i < numElements; i++) {
+        source[i] = dvec3(
+            i,
+            i + 1,
+            i + 2);
+
+        destination[i] = dvec3(
+            -1,
+            -2,
+            -3);
+    }
+
+    bufferManager->setData(SRC, source);
+    bufferManager->setData(DST, destination);
+
+    // Verify source before dispatch.
+    std::vector<dvec3> preDispatchSource;
+    bufferManager->getData(SRC, preDispatchSource);
+
+    for (int i = 0; i < numElements; i++) {
+        SharedMath::ASSERT_DVEC3(
+            preDispatchSource[i],
+            dvec3(i, i + 1, i + 2));
+    }
+
+    // Verify destination is initially different.
+    std::vector<dvec3> preDispatchDestination;
+    bufferManager->getData(DST, preDispatchDestination);
+
+    for (int i = 0; i < numElements; i++) {
+        SharedMath::ASSERT_DVEC3(
+            preDispatchDestination[i],
+            dvec3(-1, -2, -3));
+    }
+
+    ComputeUtilities::CopyDvec3(
+        SRC,
+        DST,
+        computeDispatcher.get());
+
+    // Verify destination after copy.
+    std::vector<dvec3> output;
+    bufferManager->getData(DST, output);
+
+    ASSERT_EQ(output.size(), static_cast<size_t>(numElements));
+
+    for (int i = 0; i < numElements; i++) {
+        SharedMath::ASSERT_DVEC3(
+            output[i],
+            source[i]);
+    }
+}
+
+
 TEST_F(ComputeUltilityTest, ResetLocksTest){
    
     int numElements = 123;
@@ -104,6 +178,67 @@ TEST_F(ComputeUltilityTest, ZeroDvec3Test){
         SharedMath::ASSERT_DVEC3(output[i], dvec3(0));
     }
 
+}
+
+TEST_F(ComputeUltilityTest, TestParallelSumDouble) {
+
+    ComputeBufferManager* bm = computeDispatcher->GetBufferManager();
+
+    std::vector<int> testSizes = {
+        1,
+        2,
+        63,
+        64,
+        65,
+        123,
+        127,
+        128,
+        129,
+        255,
+        256,
+        257
+    };
+
+    for (int numElements : testSizes) {
+
+        std::string bufferName =
+            "testSumDouble_" + std::to_string(numElements);
+
+        std::vector<double> values(numElements);
+
+        double expectedValue = 0.0;
+
+        for (int i = 0; i < numElements; i++) {
+            values[i] = static_cast<double>(i + 1);
+            expectedValue += values[i];
+        }
+
+        ComputeUtilities::ensureBuffer<double>(
+            bufferName,
+            numElements,
+            bm);
+
+        bm->setData(bufferName, values);
+
+        // Verify that the input data was uploaded correctly.
+        std::vector<double> input;
+        bm->getData(bufferName, input);
+
+        ASSERT_EQ(input.size(), static_cast<size_t>(numElements));
+
+        for (int i = 0; i < numElements; i++) {
+            ASSERT_DOUBLE_EQ(input[i], values[i])
+                << "index: " << i
+                << ", num elements: " << numElements;
+        }
+
+        double result = ComputeUtilities::SumDouble(
+            bufferName,
+            computeDispatcher.get());
+
+        ASSERT_DOUBLE_EQ(expectedValue, result)
+            << "num elements: " << numElements;
+    }
 }
 
 TEST_F(ComputeUltilityTest, TestDotDvec3){

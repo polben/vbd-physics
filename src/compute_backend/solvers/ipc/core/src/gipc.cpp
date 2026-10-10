@@ -664,3 +664,9 @@ void GIPC::printDispatchInformation(){
 
     std::cout << std::endl;
 }
+
+std::vector<dvec3> GIPC::GrabNodes() const {
+    std::vector<dvec3> currentX;
+    BufferManager()->getData(X, currentX);
+    return currentX;
+}

@@ -18,6 +18,8 @@ public:
     GIPC(OpenglContext* solverContext);
     void Integrate(SimulationSettings& stepSettings, GraphicsData* debugData) override;
 
+    std::vector<dvec3> GrabNodes() const override;
+
 private:
     double3 gravity = double3(float3(0, -9.81, 0));
     //double3 gravity = double3(float3(0, 0, 0));

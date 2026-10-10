@@ -22,7 +22,7 @@ namespace SharedMath{
         double d = length(dx);
         double stretch = d - restLength;
 
-        if(d > 1e-12){
+        if(d > 1e-1){
             dvec3 dir = dx / d;
             
             Gs.e0 = dir * stretch * springStiffness;

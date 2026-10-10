@@ -4,6 +4,7 @@
 #include "compute_dispatcher.h"
 #include "compute_utilities.h"
 #include "dispatch_config.h"
+#include "double_math.h"
 #include "sparse_matrix_vector.h"
 #include <memory>
 
@@ -53,17 +54,14 @@ SolutionStatus ConjugateMinimizer::Solve(const std::string& Ma, const std::strin
 
         if(pMaP <= 0.0 && iteration == 0)
         {
-            std::cout << iteration << " Hessian isn't positive definite on the first iteration!!!" << std::endl;
+            std::cerr << "[ConjugateMinimizer::Solve] Non-SPD Hessian on first iteration" << std::endl;
             return SolutionStatus::FAILURE;
         }
 
         if(pMaP <= 0.0){
-            std::cout << "encountered a non spd it=" << iteration << std::endl;
+            std::cerr << "[ConjugateMinimizer::Solve] Encountered a Non-SPD iteration=" << iteration << std::endl;
             return SolutionStatus::PARTIAL;
         }
-
-        
-
 
         double alpha = rho / pMaP;
 
@@ -103,7 +101,7 @@ SolutionStatus ConjugateMinimizer::Solve(const std::string& Ma, const std::strin
     }
 
     if(iteration == maxIterations){
-        std::cout << "conjugate minimizer ran out of iterations=" << iteration << std::endl;
+        std::cerr << "[ConjugateMinimizer::Solve] max_iterations reached=" << iteration << std::endl;
         return SolutionStatus::PARTIAL;
     }
 

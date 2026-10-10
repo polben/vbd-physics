@@ -118,7 +118,10 @@ int SolverBase::NumEdges() const{
 
 void SolverBase::SetPositions(const std::vector<int>& positionIndices, const std::vector<dvec3>& positions){
     
-    
+}
 
-
+std::vector<spring> SolverBase::GrabSprings() const {
+    std::vector<spring> springs;
+    BufferManager()->getData(DISTANCE, springs);
+    return springs;
 }

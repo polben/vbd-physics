@@ -34,6 +34,221 @@ class ComputeUtilities{
 
 public:
 
+static void MultiplyDvec3(
+    const std::string& SRC_DVEC3,
+    double alpha,
+    ComputeDispatcher* dispatcher
+){
+    int numElementsSrc = dispatcher->GetBufferManager()->NumElements(SRC_DVEC3);
+
+    DispatchConfig multiplyDvec3Config(numElementsSrc);
+    multiplyDvec3Config.Buffer(SRC_DVEC3);
+    multiplyDvec3Config.Uniform("numElements", (unsigned int)numElementsSrc);
+    multiplyDvec3Config.Uniform("alpha", (double)alpha);
+    dispatcher->Dispatch("dvec3_multiply.comp", multiplyDvec3Config);
+}
+
+static void CopyDvec3(
+    const std::string& SRC_DVEC3,
+    const std::string& DST_DVEC3,
+    ComputeDispatcher* dispatcher
+){
+    int numElementsSrc = dispatcher->GetBufferManager()->NumElements(SRC_DVEC3);
+    int numElementsDst = dispatcher->GetBufferManager()->NumElements(DST_DVEC3);
+
+    if(numElementsDst != numElementsSrc){
+        std::cerr << "ComputeUtilities::CopyDvec3 invalid arguments" << std::endl;
+        return;
+    }
+
+    DispatchConfig copyDvec3Config(numElementsSrc);
+    copyDvec3Config.Buffer(SRC_DVEC3);
+    copyDvec3Config.Buffer(DST_DVEC3);
+    copyDvec3Config.Uniform("numElements", (unsigned int)numElementsSrc);
+    dispatcher->Dispatch("copy_dvec3.comp", copyDvec3Config);
+
+}
+
+static void CopyDouble(
+    const std::string& SRC_DVEC,
+    const std::string& DST_DVEC,
+    ComputeDispatcher* dispatcher
+){
+    int numElementsSrc = dispatcher->GetBufferManager()->NumElements(SRC_DVEC);
+    int numElementsDst = dispatcher->GetBufferManager()->NumElements(DST_DVEC);
+
+    if(numElementsDst != numElementsSrc){
+        std::cerr << "ComputeUtilities::CopyDouble invalid arguments" << std::endl;
+        return;
+    }
+
+    DispatchConfig copyDoubleConfig(numElementsSrc);
+    copyDoubleConfig.Buffer(SRC_DVEC);
+    copyDoubleConfig.Buffer(DST_DVEC);
+    copyDoubleConfig.Uniform("numElements", (unsigned int)numElementsSrc);
+    dispatcher->Dispatch("copy_double.comp", copyDoubleConfig);
+    
+}
+
+static double SumDouble(
+    const std::string& DOUBLE_VEC,
+    ComputeDispatcher* dispatcher)
+{
+
+    int numElements = dispatcher->GetBufferManager()->NumElements(DOUBLE_VEC);
+
+
+    if (numElements <= 0)
+    {
+        std::cerr << "Cant sum-reduce 0 elements" << std::endl;
+        return 0.0;
+    }
+
+    ComputeBufferManager* bufferManager = dispatcher->GetBufferManager();
+
+    ensureBuffer<double>(
+        UTIL_DOUBLE1_BUFFER_1,
+        numElements,
+        bufferManager);
+
+    ensureBuffer<double>(
+        UTIL_DOUBLE1_BUFFER_2,
+        numElements,
+        bufferManager);
+
+    // Benchmark 4/8/16 on your target hardware.
+    constexpr int ELEMENTS_PER_THREAD = 4;
+
+    std::string ping = UTIL_DOUBLE1_BUFFER_1;
+    std::string pong = UTIL_DOUBLE1_BUFFER_2;
+
+    int elementsToReduce = numElements;
+    int passNumber = 0;
+
+    while (elementsToReduce > 1)
+    {
+
+        int threadsNeeded =
+            (elementsToReduce + ELEMENTS_PER_THREAD - 1)
+            / ELEMENTS_PER_THREAD;
+
+        DispatchConfig reductionConfig(threadsNeeded);
+
+        reductionConfig.Buffer(DOUBLE_VEC);
+        reductionConfig.Buffer(ping);
+        reductionConfig.Buffer(pong);
+
+        reductionConfig.Uniform(
+            "elementsToReduce",
+            elementsToReduce);
+
+        reductionConfig.Uniform(
+            "elementsPerThread",
+            ELEMENTS_PER_THREAD);
+
+        reductionConfig.Uniform(
+            "passNumber",
+            passNumber);
+        
+        int dispatchedNum = 0;
+
+        dispatcher->Dispatch(
+            "sum_double.comp",
+            reductionConfig, nullptr, &dispatchedNum);
+
+        // The output becomes the input of the next pass.
+        std::swap(ping, pong);
+
+        elementsToReduce = dispatchedNum;
+        ++passNumber;
+    }
+
+    // important: fails the test if this is not here.
+    // this is a static methods, so if you just call it anywhere, you need the reference to the dispatcher
+    ActivateContext active(dispatcher->GetBufferManager()->GetOwningContext());
+
+
+    // If the original input was <= 1 element, there was no dispatch.
+    // In that case the result isn't in ping/pong yet.
+    //
+    // For the normal reduction path, ping contains the final result.
+    if (numElements == 1)
+    {
+        GLuint inputBufferId = 0;
+
+        if (!bufferManager->getBufferId(
+                DOUBLE_VEC,
+                inputBufferId))
+        {
+            std::cerr << DOUBLE_VEC
+                      << " does not exist."
+                      << std::endl;
+
+            return 0.0;
+        }
+
+        // We could either dispatch a special case or simply calculate
+        // the one-element dot product on the CPU.
+        //
+        // Since this case is normally irrelevant for a GPU reduction,
+        // do it here.
+        //
+        // This assumes your input buffer is laid out as your double3
+        // structure above.
+        double v1{};
+
+        glBindBuffer(
+            GL_SHADER_STORAGE_BUFFER,
+            inputBufferId);
+
+        glGetBufferSubData(
+            GL_SHADER_STORAGE_BUFFER,
+            0,
+            sizeof(double),
+            &v1);
+
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+
+
+        return v1;
+    }
+
+    // ping was swapped after every pass, so it contains the final
+    // reduction result.
+    const std::string& resultBuffer = ping;
+
+    GLuint resultBufferId = 0;
+
+    if (!bufferManager->getBufferId(
+            resultBuffer,
+            resultBufferId))
+    {
+        std::cerr << resultBuffer
+                  << " does not exist."
+                  << std::endl;
+
+        return 0.0;
+    }
+
+    double sumDouble = 0.0;
+
+    glBindBuffer(
+        GL_SHADER_STORAGE_BUFFER,
+        resultBufferId);
+
+    glGetBufferSubData(
+        GL_SHADER_STORAGE_BUFFER,
+        0,
+        sizeof(double),
+        &sumDouble);
+
+    glBindBuffer(
+        GL_SHADER_STORAGE_BUFFER,
+        0);
+
+    return sumDouble;
+}
+
 static void ZeroD3(
     ComputeDispatcher* dispatcher,
     const std::string& DST_D3)
