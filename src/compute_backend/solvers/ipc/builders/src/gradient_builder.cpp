@@ -93,18 +93,42 @@ void GradientBuilder::SpringGradient(double deltatime, double springStiffness){
     int numSprings = ipcSolver->BufferManager()->NumElements(ipcSolver->DISTANCE);
     int numNodes = ipcSolver->BufferManager()->NumElements(Utils()->GetX());
 
-    ComputeUtilities::ensureBuffer<unsigned int>(NODAL_LOCK, numNodes, BufferManager());
-    ComputeUtilities::ZeroUint(Dispatcher(), NODAL_LOCK);
+    std::string NODAL_SPRING_GRADIENTS = "gradientBuilderSpringNodeGradients";
+    std::string NODAL_INDICES = "gradientBuilderSpringGradientNodeIdx";
+    // for each spring potential (2nodes) emmit 1-1 potential and 1-1 idx of the given node
+
+    const int kNumSpringNodals = numSprings * 2;
+    ComputeUtilities::ensureBuffer<dvec3>(NODAL_SPRING_GRADIENTS, kNumSpringNodals, BufferManager());
+    ComputeUtilities::ensureBuffer<unsigned int>(NODAL_INDICES, kNumSpringNodals, BufferManager());
 
     DispatchConfig springGradientConfig(numSprings);
     springGradientConfig.Buffer(ipcSolver->DISTANCE); // springs
     springGradientConfig.Buffer(Utils()->GetX()); //x
-    springGradientConfig.Buffer(GetPotentialGradient()); //g
-    springGradientConfig.Buffer(NODAL_LOCK); // locks
+    springGradientConfig.Buffer(NODAL_SPRING_GRADIENTS); //g
+    springGradientConfig.Buffer(NODAL_INDICES); // indices
     springGradientConfig.Uniform("numSprings", (unsigned int)numSprings);
     springGradientConfig.Uniform("deltatime", (double)deltatime);
     springGradientConfig.Uniform("springStiffness", (double)springStiffness);
     Dispatcher()->Dispatch("gradient_spring.comp", springGradientConfig);
+
+    std::string NODAL_ORDERING = "springGradientReorderIndices";
+    ComputeUtilities::ensureBuffer<unsigned int>(NODAL_ORDERING, kNumSpringNodals, BufferManager());
+    ComputeUtilities::IndexBuffer(NODAL_ORDERING, Dispatcher());
+
+    ComputeUtilities::Radix(NODAL_INDICES, NODAL_ORDERING, Dispatcher(), kNumSpringNodals);
+    // 0,0,0,0,0,1,1,3,3,4,5,6...
+
+    ComputeUtilities::ensureBuffer<dvec3>(GetPotentialGradient(), numNodes, BufferManager());
+
+    DispatchConfig sumNodalGradientsConfig(numNodes);
+    sumNodalGradientsConfig.Buffer(NODAL_INDICES);
+    sumNodalGradientsConfig.Buffer(NODAL_ORDERING);
+    sumNodalGradientsConfig.Buffer(NODAL_SPRING_GRADIENTS);
+    sumNodalGradientsConfig.Buffer(POTENTIAL_GRADIENT);
+    sumNodalGradientsConfig.Uniform("numElements", (unsigned int)numNodes);
+    sumNodalGradientsConfig.Uniform("maxIdx", (unsigned int)kNumSpringNodals);
+    Dispatcher()->Dispatch("condense_spring_gradient.comp", sumNodalGradientsConfig);
+
 }
 
 void GradientBuilder::GroundFieldGradient(double deltatime, double groundHeight, double groundStiffness){

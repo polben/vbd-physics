@@ -1,0 +1,27 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numHessianEntries;
+
+layout(std430, binding = 0) readonly buffer Matrix
+{
+    idmat3 m[];
+};
+
+layout(std430, binding = 1) writeonly buffer Rows
+{
+    uint rowIdx[];
+};
+
+void main()
+{
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= numHessianEntries)
+    {
+        return;
+    }
+
+    rowIdx[idx] = m[idx].r;
+}

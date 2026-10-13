@@ -5,6 +5,30 @@ layout(local_size_x = 64) in;
 uniform uint numElements;
 uniform double deltatime;
 
+struct float3
+{
+    float x;
+    float y;
+    float z;
+};
+
+struct particleinfo
+{
+    float radius;
+    int flag;
+    int bodyIndex;
+    float mass;
+
+    float3 locality;
+};
+
+const int DynamicBit = 1 << 0;
+
+bool IsDynamic(particleinfo info)
+{
+    return (info.flag & DynamicBit) != 0;
+}
+
 
 layout(std430, binding = 0) buffer Positions
 {
@@ -16,9 +40,14 @@ layout(std430, binding = 1) buffer Velocity
     dvec3 v0[];
 };
 
-layout(std430, binding = 2) buffer X
+layout(std430, binding = 2) readonly buffer X
 {
     dvec3 x[];
+};
+
+layout(std430, binding = 3) readonly buffer Info
+{
+    particleinfo infos[];
 };
 
 
@@ -30,12 +59,18 @@ void main()
         return;
     }
 
+    particleinfo info = infos[idx];
+
     dvec3 prevPosition = x0[idx];
     dvec3 newPosition = x[idx];
 
     dvec3 newVelocity = (newPosition - prevPosition) / deltatime;
 
-    x0[idx] = newPosition;
-    v0[idx] = newVelocity;
-
+    if(IsDynamic(info)){
+        x0[idx] = newPosition;
+        v0[idx] = newVelocity;
+    }else{
+        v0[idx] = dvec3(0);
+        x0[idx] = x0[idx];
+    }
 }

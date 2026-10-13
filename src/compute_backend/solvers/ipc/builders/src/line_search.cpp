@@ -6,6 +6,7 @@
 #include "solver_module.h"
 #include "potential_builder.h"
 #include <limits>
+#include <vector>
 
 LineSearch::LineSearch(IpcSolver* solver) : IpcModule(solver){
 
@@ -14,7 +15,7 @@ LineSearch::LineSearch(IpcSolver* solver) : IpcModule(solver){
 LineSearchEvaluation LineSearch::Search(const std::string& X, const std::string& DX, double alphaFalloff,
                         const SimulationSettings& stepSettings, PotentialBuilder* potentialBuilder, bool doLineSearch)
 {
-    double Ecurrent = potentialBuilder->BuildPotentials(X, stepSettings);
+    double Einit = potentialBuilder->BuildPotentials(X, stepSettings);
 
     int numElements = BufferManager()->NumElements(X);
 
@@ -23,9 +24,10 @@ LineSearchEvaluation LineSearch::Search(const std::string& X, const std::string&
 
 
     double alpha = 1.0;
-    double Etrial = std::numeric_limits<double>::max();
+    double Efinal = std::numeric_limits<double>::max();
     int iteration = 0;
     double currentDxMaxLen = std::numeric_limits<double>::max();
+    std::vector<double> Elsit;
 
     while(true){
         DispatchConfig lineSearchTrialConfig(numElements);
@@ -37,9 +39,11 @@ LineSearchEvaluation LineSearch::Search(const std::string& X, const std::string&
         lineSearchTrialConfig.Uniform("alpha", (double)alpha);
         Dispatcher()->Dispatch("line_search_trial.comp", lineSearchTrialConfig);
 
-        Etrial = potentialBuilder->BuildPotentials(TRIAL_X, stepSettings);
+        Efinal = potentialBuilder->BuildPotentials(TRIAL_X, stepSettings);
 
-        if(Etrial < Ecurrent){
+        Elsit.push_back(Efinal);
+
+        if(Efinal < Einit){
             break;
         }
 
@@ -48,9 +52,9 @@ LineSearchEvaluation LineSearch::Search(const std::string& X, const std::string&
         
         if(currentDxMaxLen <= kMinimumDxLength || !doLineSearch){
             if(doLineSearch){
-                return LineSearchEvaluation(iteration, false, alphaFalloff, alpha, currentDxMaxLen, Ecurrent, Etrial);
+                return LineSearchEvaluation(iteration, false, alphaFalloff, alpha, currentDxMaxLen, Einit, Efinal, Elsit);
             }else{
-                return LineSearchEvaluation(iteration, true, alphaFalloff, alpha, currentDxMaxLen, Ecurrent, Etrial);
+                return LineSearchEvaluation(iteration, true, alphaFalloff, alpha, currentDxMaxLen, Einit, Efinal, Elsit);
             }
         }
 
@@ -60,7 +64,7 @@ LineSearchEvaluation LineSearch::Search(const std::string& X, const std::string&
     }
 
 
-    return LineSearchEvaluation(iteration, true, alphaFalloff, alpha, currentDxMaxLen, Ecurrent, Etrial);
+    return LineSearchEvaluation(iteration, true, alphaFalloff, alpha, currentDxMaxLen, Einit, Efinal, Elsit);
 }
 
 

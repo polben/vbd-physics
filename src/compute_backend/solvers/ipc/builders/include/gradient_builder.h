@@ -9,6 +9,10 @@
 
 class SolverBase;
 
+// note: important: atomic operations dont work on doubles (64 bits) or larger types
+// locks can be used to lock larger datatypes but explicit in-shader bufferSync() is required for it to work reliably, which is slow
+// todo: add tests that show that this really is the case
+
 class GradientBuilder : public IpcModule{
 public:
     GradientBuilder(IpcSolver* baseSolver);
@@ -30,5 +34,6 @@ private:
     const std::string POTENTIAL_GRADIENT = "potentialGradientBuffer";
     const std::string BARRIER_GRADIENT = "barrierGradientBuffer";
     const std::string COMBINED_GRADIENT = "combinedGradientBuffer";
-    const std::string NODAL_LOCK = "nodeLockBufferGradientBuilder";
+
+    
 };

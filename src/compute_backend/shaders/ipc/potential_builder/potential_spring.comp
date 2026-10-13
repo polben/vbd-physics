@@ -16,43 +16,16 @@ layout(std430, binding = 1) readonly buffer CurrentPositions
     dvec3 x[];
 };
 
-layout(std430, binding = 2) coherent buffer PotentialEnergy
+layout(std430, binding = 2) writeonly buffer PotentialEnergy
 {
-    double potentialEnergy[];
+    double nodalPotentials[];
 };
 
-layout(std430, binding = 3) coherent buffer NodalLockBuffer
+layout(std430, binding = 3) writeonly buffer NodalIdx
 {
-    uint nodalLocks[];
+    uint nodalIndices[];
 };
 
-bool AtomicAddDHelper(int index, double addValue)
-{
-    uint swapped = atomicCompSwap(nodalLocks[index], 0u, 1u);
-    
-    if(swapped != 0u){
-        return false;
-    }
-
-    // note: make sure buffer is coherent
-    double oldValue = potentialEnergy[index];
-        
-    potentialEnergy[index] = oldValue + addValue;
-
-    atomicExchange(nodalLocks[index], 0u);
-
-    return true;
-}
-
-
-void AtomicAddD(
-    int index,
-    double value)
-{
-    while(
-        !AtomicAddDHelper(index, value)
-    );
-}
 
 void main()
 {
@@ -71,6 +44,9 @@ void main()
     double springPotential = spring_potential(s0, s1, restLen, springStiffness)
         * deltatime * deltatime;
 
-    AtomicAddD(s.a, springPotential / 2.0);
-    AtomicAddD(s.b, springPotential / 2.0);
+    nodalPotentials[idx * 2 + 0] = springPotential * 0.5;
+    nodalPotentials[idx * 2 + 1] = springPotential * 0.5;
+    
+    nodalIndices[idx * 2 + 0] = uint(s.a);
+    nodalIndices[idx * 2 + 1] = uint(s.b);
 }

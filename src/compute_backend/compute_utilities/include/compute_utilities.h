@@ -34,6 +34,37 @@ class ComputeUtilities{
 
 public:
 
+template<typename T>
+[[nodiscard]]
+static T ReadValueAt(int index, const std::string& BUFFER, ComputeBufferManager* bm)
+{
+    ActivateContext active(bm->GetOwningContext());
+
+    GLuint inputBufferId = 0;
+
+    if (!bm->getBufferId(BUFFER, inputBufferId))
+    {
+        std::cerr << "[ReadValueAt] " << BUFFER << " does not exist." << std::endl;
+        return {};
+    }
+
+    T value{};
+
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, inputBufferId);
+
+    glGetBufferSubData(
+        GL_SHADER_STORAGE_BUFFER,
+        static_cast<GLintptr>(index * sizeof(T)),
+        sizeof(T),
+        &value
+    );
+
+    glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+
+    return value;
+}
+
+
 static void MultiplyDvec3(
     const std::string& SRC_DVEC3,
     double alpha,
@@ -46,6 +77,18 @@ static void MultiplyDvec3(
     multiplyDvec3Config.Uniform("numElements", (unsigned int)numElementsSrc);
     multiplyDvec3Config.Uniform("alpha", (double)alpha);
     dispatcher->Dispatch("dvec3_multiply.comp", multiplyDvec3Config);
+}
+
+static void IndexBuffer(
+    const std::string& DST_UINT,
+    ComputeDispatcher* dispatcher
+){
+    int numElementsDst = dispatcher->GetBufferManager()->NumElements(DST_UINT);
+
+    DispatchConfig indexBufferConfig(numElementsDst);
+    indexBufferConfig.Buffer(DST_UINT);
+    indexBufferConfig.Uniform("numElements", (unsigned int)numElementsDst);
+    dispatcher->Dispatch("index_buffer_uint.comp", indexBufferConfig);
 }
 
 static void CopyDvec3(
@@ -90,6 +133,7 @@ static void CopyDouble(
     
 }
 
+[[nodiscard]]
 static double SumDouble(
     const std::string& DOUBLE_VEC,
     ComputeDispatcher* dispatcher)
@@ -578,6 +622,7 @@ static double MaxLengthDvec3(
     return maxLength;
 }
 
+[[nodiscard]]
 static double DotDvec3(
     ComputeDispatcher* dispatcher,
     int numElements,

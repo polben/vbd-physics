@@ -1,0 +1,39 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numHessianEntries;
+
+layout(std430, binding = 0) readonly buffer RangeFlags
+{
+    uint rangeFlags[];
+};
+
+layout(std430, binding = 1) readonly buffer PrefixedRangeFlags
+{
+    uint prefixedRangeFlags[];
+};
+
+layout(std430, binding = 2) writeonly buffer RowStarts
+{
+    uint rowStarts[];
+};
+
+void main()
+{
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= numHessianEntries)
+    {
+        return;
+    }
+
+    if (rangeFlags[idx] == 0)
+    {
+        return;
+    }
+
+    uint rangeIdx = prefixedRangeFlags[idx];
+
+    rowStarts[rangeIdx] = idx;
+}

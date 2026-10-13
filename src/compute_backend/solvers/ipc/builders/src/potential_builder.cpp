@@ -6,6 +6,7 @@
 #include "solver_module.h"
 
 #include "ipc_solver.h"
+#include <string>
 
 PotentialBuilder::PotentialBuilder(IpcSolver* solver) : IpcModule(solver){
     
@@ -102,19 +103,43 @@ void PotentialBuilder::SpringPotential(const std::string& X, double deltatime, d
     int numSprings = ipcSolver->BufferManager()->NumElements(ipcSolver->DISTANCE);
     int numNodes = ipcSolver->BufferManager()->NumElements(X);
 
-    ComputeUtilities::ensureBuffer<double>(E_POTENTIAL, numNodes, BufferManager());
-    ComputeUtilities::ensureBuffer<unsigned int>(NODAL_LOCK, numNodes, BufferManager());
-    ComputeUtilities::ZeroUint(Dispatcher(), NODAL_LOCK);
+    std::string NODAL_POTENTIALS = "potentialBuilderSpringNodalPotentialBuffer";
+    std::string NODAL_INDICES = "potentialBuilderSpringPotentialNodeIdx";
+    // for each spring potential (2nodes) emmit 1-1 potential and 1-1 idx of the given node
+
+    const int kNumNodalPotentials = numSprings * 2;
+    
+    ComputeUtilities::ensureBuffer<double>(NODAL_POTENTIALS, kNumNodalPotentials, BufferManager());
+    ComputeUtilities::ensureBuffer<unsigned int>(NODAL_INDICES, kNumNodalPotentials, BufferManager());
 
     DispatchConfig springPotentialConfig(numSprings);
     springPotentialConfig.Buffer(ipcSolver->DISTANCE); // springs
     springPotentialConfig.Buffer(X); //x
-    springPotentialConfig.Buffer(E_POTENTIAL); // potential
-    springPotentialConfig.Buffer(NODAL_LOCK); // locks
+    springPotentialConfig.Buffer(NODAL_POTENTIALS); // potential
+    springPotentialConfig.Buffer(NODAL_INDICES); // indices
     springPotentialConfig.Uniform("numSprings", (unsigned int)numSprings);
     springPotentialConfig.Uniform("deltatime", (double)deltatime);
     springPotentialConfig.Uniform("springStiffness", (double)springStiffness);
     Dispatcher()->Dispatch("potential_spring.comp", springPotentialConfig);
+
+    std::string ORDERING = "springPotentialReorderIndices";
+    ComputeUtilities::ensureBuffer<unsigned int>(ORDERING, kNumNodalPotentials, BufferManager());
+    ComputeUtilities::IndexBuffer(ORDERING, Dispatcher());
+
+    ComputeUtilities::Radix(NODAL_INDICES, ORDERING, Dispatcher(), kNumNodalPotentials);
+    // 0,0,0,0,0,1,1,3,3,4,5,6...
+
+    ComputeUtilities::ensureBuffer<double>(E_POTENTIAL, numNodes, BufferManager());
+
+    DispatchConfig condensePotentialsConfig(numNodes);
+    condensePotentialsConfig.Buffer(NODAL_INDICES);
+    condensePotentialsConfig.Buffer(ORDERING);
+    condensePotentialsConfig.Buffer(NODAL_POTENTIALS);
+    condensePotentialsConfig.Buffer(E_POTENTIAL);
+    condensePotentialsConfig.Uniform("numElements", (unsigned int)numNodes);
+    condensePotentialsConfig.Uniform("maxIdx", (unsigned int)kNumNodalPotentials);
+    Dispatcher()->Dispatch("condense_spring_potential.comp", condensePotentialsConfig);
+
 }
 
 void PotentialBuilder::GroundFieldPotential(const std::string& X, double deltatime, double groundHeight, double groundStiffness){

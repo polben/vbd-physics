@@ -322,11 +322,19 @@ add_executable(unit_tests
     src/compute_linker/test/test_glsl_static_analyzer.cpp
     src/compute_linker/test/test_glsl_lexer.cpp
 
-    # io
-    src/io/file_reader/test/test_file_reader.cpp
+    # utils
+    src/compute_backend/compute_utilities/test/test_compute_utils.cpp
 
+
+    # shared math
     src/compute_backend/shared_math/test/double_math_test.cpp
     src/compute_backend/shared_math/test/gpu_double_math_test.cpp
+    src/compute_backend/shared_math/test/test_ipc_potentials.cpp
+    src/compute_backend/shared_math/test/test_ipc_derivatives.cpp
+    src/compute_backend/shared_math/test/test_ipc_second_derivatives.cpp
+
+    # io
+    src/io/file_reader/test/test_file_reader.cpp
 
     # ipc builders
     src/compute_backend/solvers/ipc/builders/test/test_ipc_utils.cpp
@@ -334,23 +342,12 @@ add_executable(unit_tests
     src/compute_backend/solvers/ipc/builders/test/test_gradient_builder.cpp
     src/compute_backend/solvers/ipc/builders/test/test_hessian_builder.cpp
 
-    #ipc
+    # ipc
     src/compute_backend/solvers/ipc/core/test/test_ipc_solver.cpp
 
-    #tokenizer
-
-    #shared math
-    src/compute_backend/shared_math/test/test_ipc_potentials.cpp
-    src/compute_backend/shared_math/test/test_ipc_derivatives.cpp
-    src/compute_backend/shared_math/test/test_ipc_second_derivatives.cpp
-    src/compute_backend/shared_math/test/test_shared_math.cpp
-
-    #utils
-    src/compute_backend/compute_utilities/test/test_compute_utils.cpp
-
-    #algorithm
-    src/compute_backend/solvers/ipc/algorithm/test/test_sparse_matrix_vector.cpp
+    # algorithm
     src/compute_backend/solvers/ipc/algorithm/test/test_conjugate_minimizer.cpp
+    src/compute_backend/solvers/ipc/algorithm/test/test_sparse_matrix_vector.cpp
 )
 
 target_link_libraries(unit_tests

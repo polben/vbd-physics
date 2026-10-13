@@ -35,6 +35,161 @@ protected:
     }
 };
 
+TEST_F(ComputeUltilityTest, ReadValueAt)
+{
+    // Prepare test data.
+    std::vector<unsigned int> integers = {10, 20, 30, 40};
+    std::vector<dvec3> vectors = {
+        dvec3(1, 2, 3),
+        dvec3(4, 5, 6),
+        dvec3(7, 8, 9)
+    };
+
+    std::vector<idmat3> matrices(2);
+
+    matrices[0].r = 2;
+    matrices[0].c = 3;
+    matrices[0].m = dmat3::identity * 5.0;
+
+    matrices[1].r = 4;
+    matrices[1].c = 1;
+    matrices[1].m = dmat3::identity * 7.0;
+
+    // Create and populate buffers.
+    ComputeUtilities::ensureBuffer<unsigned int>(
+        "testIntegers", integers.size(), bufferManager.get()
+    );
+    ComputeUtilities::ensureBuffer<dvec3>(
+        "testVectors", vectors.size(), bufferManager.get()
+    );
+    ComputeUtilities::ensureBuffer<idmat3>(
+        "testMatrices", matrices.size(), bufferManager.get()
+    );
+
+    bufferManager->setData("testIntegers", integers);
+    bufferManager->setData("testVectors", vectors);
+    bufferManager->setData("testMatrices", matrices);
+
+    // Read and verify individual elements.
+    EXPECT_EQ(ComputeUtilities::ReadValueAt<unsigned int>(2, "testIntegers", bufferManager.get()), 30u);
+
+    SharedMath::ASSERT_DVEC3(
+        ComputeUtilities::ReadValueAt<dvec3>(1, "testVectors", bufferManager.get()),
+        dvec3(4, 5, 6)
+    );
+
+    idmat3 matrix = ComputeUtilities::ReadValueAt<idmat3>(1, "testMatrices", bufferManager.get());
+
+    EXPECT_EQ(matrix.r, 4u);
+    EXPECT_EQ(matrix.c, 1u);
+    EXPECT_DOUBLE_EQ(matrix.m[0][0], 7.0);
+    EXPECT_DOUBLE_EQ(matrix.m[1][1], 7.0);
+    EXPECT_DOUBLE_EQ(matrix.m[2][2], 7.0);
+}
+
+
+TEST_F(ComputeUltilityTest, TestRadixSort)
+{
+    const std::vector<unsigned int> testSizes = {
+        1, 2, 3, 7, 15, 31, 32, 63, 64, 65,
+        100, 127, 128, 129, 255, 256, 257,
+        511, 512, 513, 999, 1000, 1023, 1024,
+        1025, 2048, 4096, 10000
+    };
+
+    std::string KEYS = "radixTestKeys";
+    std::string VALUES = "radixTestValues";
+
+    for (unsigned int numElements : testSizes)
+    {
+        SCOPED_TRACE("numElements = " + std::to_string(numElements));
+
+        std::vector<unsigned int> inputKeys(numElements);
+        std::vector<unsigned int> inputValues(numElements);
+
+        // Generate deterministic keys with duplicates.
+        for (unsigned int i = 0; i < numElements; ++i)
+        {
+            inputKeys[i] = (i * 37u + 17u) % 101u;
+            inputValues[i] = i;
+        }
+
+        ComputeUtilities::ensureBuffer<unsigned int>(
+            KEYS, numElements, bufferManager.get());
+
+        ComputeUtilities::ensureBuffer<unsigned int>(
+            VALUES, numElements, bufferManager.get());
+
+        // Upload initialized input data.
+        bufferManager->setData(KEYS, inputKeys);
+        bufferManager->setData(VALUES, inputValues);
+
+        // Sort keys while carrying their associated values.
+        ComputeUtilities::Radix(
+            KEYS, VALUES, computeDispatcher.get(), numElements);
+
+        std::vector<unsigned int> outputKeys;
+        std::vector<unsigned int> outputValues;
+
+        bufferManager->getData(KEYS, outputKeys);
+        bufferManager->getData(VALUES, outputValues);
+
+        ASSERT_EQ(outputKeys.size(), numElements);
+        ASSERT_EQ(outputValues.size(), numElements);
+
+        // 1. Verify that keys are sorted in ascending order.
+        for (unsigned int i = 1; i < numElements; ++i)
+        {
+            ASSERT_LE(outputKeys[i - 1], outputKeys[i])
+                << "Keys are not sorted at index " << i;
+        }
+
+        // 2. Verify key/value associations and permutation integrity.
+        std::vector<bool> seen(numElements, false);
+
+        for (unsigned int i = 0; i < numElements; ++i)
+        {
+            const unsigned int originalIndex = outputValues[i];
+
+            ASSERT_LT(originalIndex, numElements)
+                << "Invalid original index at output position " << i;
+
+            ASSERT_EQ(outputKeys[i], inputKeys[originalIndex])
+                << "Key/value association broken at output position " << i;
+
+            ASSERT_FALSE(seen[originalIndex])
+                << "Duplicate original index: " << originalIndex;
+
+            seen[originalIndex] = true;
+        }
+
+        // 3. Verify that every input element appears exactly once.
+        for (unsigned int i = 0; i < numElements; ++i)
+        {
+            ASSERT_TRUE(seen[i])
+                << "Missing original index: " << i;
+        }
+    }
+}
+
+
+TEST_F(ComputeUltilityTest, TestUnsignedIndex){
+
+    int numElements = 1000;
+    std::string IDX = "testIndexBuffer3123";
+
+    ComputeUtilities::ensureBuffer<unsigned int>(IDX, numElements, bufferManager.get());
+
+    ComputeUtilities::IndexBuffer(IDX, computeDispatcher.get());
+
+    std::vector<unsigned int> output;
+    bufferManager->getData(IDX, output);
+
+    for(int i = 0; i < numElements; i++){
+        ASSERT_EQ(output[i], i);
+    }
+}
+
 TEST_F(ComputeUltilityTest, TestDvec3Copy)
 {
     int numElements = 123;

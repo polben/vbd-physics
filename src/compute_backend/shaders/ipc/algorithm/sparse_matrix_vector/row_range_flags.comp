@@ -1,0 +1,40 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numElements;
+
+layout(std430, binding = 0) readonly buffer Values
+{
+    uint values[];
+};
+
+layout(std430, binding = 1) writeonly buffer Flags
+{
+    uint flags[];
+};
+
+void main()
+{
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= numElements)
+    {
+        return;
+    }
+
+    if (idx == 0)
+    {
+        flags[idx] = 1;
+        return;
+    }
+
+    if (values[idx] != values[idx - 1])
+    {
+        flags[idx] = 1;
+    }
+    else
+    {
+        flags[idx] = 0;
+    }
+}

@@ -4,20 +4,24 @@
 #include "potential_builder.h"
 #include "solver_module.h"
 #include <string>
+#include <vector>
 
 class LineSearchEvaluation{
 public:
     LineSearchEvaluation(int itersDone, bool success, 
                          double alphaFalloff, double finalAlpha, 
                          double finalDisplacement,
-                         double Ecurrent, double Etrial){
+                         double Einit, double Efinal,
+                         const std::vector<double>& searchedEnergies){
         this->iterationsDone = itersDone;
         this->success = success;
         this->alphaFalloff = alphaFalloff;
         this->finalAlpha = finalAlpha;
         this->finalDisplacement = finalDisplacement;
-        this->Ecurrent = Ecurrent;
-        this->Etrial = Etrial;
+        this->Einit = Einit;
+        this->Efinal = Efinal;
+        this->searchedEnergies = searchedEnergies;
+
     }
   
     const int& GrabIterations() const{ return iterationsDone; }
@@ -25,16 +29,24 @@ public:
     const double& GrabFinalAlpha() const{ return finalAlpha; }
     const double& GrabAlphaFalloff() const{ return alphaFalloff; }
     const double& GrabFinalDisplacement() const{ return finalDisplacement; }
-    const double GrabEnergyDifference() const{ return Ecurrent - Etrial; }
-    const double& GrabEcurrent() const{ return Ecurrent; }
-    const double& GrabEtrial() const{ return Etrial; }
+    const double GrabEnergyDifference() const{ return Einit - Efinal; }
+    const double& GrabEinit() const{ return Einit; }
+    const double& GrabEfinal() const{ return Efinal; }
+    const std::vector<double>& GrabSearchedEnergies() const{ return searchedEnergies; }
 
     void PrintInfo() const {
         if(!success){
-            std::cout << "[LineSearch::Info] [Failure] iterations=" << iterationsDone << ", alphaFalloff=" << alphaFalloff << ", finalAlpha=" << finalAlpha << ", finalDisplacement=" << finalDisplacement << std::endl;
+            std::cout << "[LineSearch::Info] [Failure] Einital(X)=" << GrabEinit() << ", Efinal=" << GrabEfinal() << ", gain=" << (GrabEinit() - GrabEfinal()) << std::endl;
+            std::cout << "[LineSearch::Info] [Failure] iterations=" << iterationsDone << ", alphaFalloff=" << alphaFalloff << ", finalAlpha=" << finalAlpha << ", maxDX(inf-norm)=" << finalDisplacement << std::endl;
+            for(int i = 0; i < searchedEnergies.size(); i++){
+                std::cout << "[LineSearch::Info] [Failure] iteration=" << i << ", Eit_ls=" << searchedEnergies[i] << ", Einit - Efinal=" << (GrabEinit() - searchedEnergies[i]) << std::endl;
+            }
+
         }else if(iterationsDone > 0){
-            std::cout << "[LineSearch::Info] [Success] iterations=" << iterationsDone<< ", energy_difference=" << GrabEnergyDifference() << ", Ecurrent=" << GrabEcurrent() << ", Etrial=" << GrabEtrial() << std::endl;
+            std::cout << "[LineSearch::Info] [Success] iterations=" << iterationsDone<< ", energy_difference=" << GrabEnergyDifference() << ", Einit=" << GrabEinit() << ", Efinal=" << GrabEfinal() << std::endl;
         }
+     
+        
     }
 
 private:
@@ -43,8 +55,10 @@ private:
     double alphaFalloff;
     double finalAlpha;
     double finalDisplacement;
-    double Ecurrent;
-    double Etrial;
+    double Einit;
+    double Efinal;
+    std::vector<double> searchedEnergies;
+
 };
 
 class LineSearch : public IpcModule{
@@ -61,7 +75,7 @@ public:
     const std::string& GrabTrialDX () const { return TRIAL_DX; }
     const std::string& GrabTrialX () const { return TRIAL_X; }
 private:
-    static constexpr double kMinimumDxLength = 1e-12;
+    static constexpr double kMinimumDxLength = 1e-10;
 
 private:
     std::string TRIAL_DX = "lineSearchTrialDX";

@@ -43,10 +43,12 @@ SolutionStatus ConjugateMinimizer::Solve(const std::string& Ma, const std::strin
         return SolutionStatus::VALID;
     }
 
+    sparseMatrixVectorOperator->SortMatrix(Ma);
+
     unsigned int iteration = 0;
     while(iteration < maxIterations){
 
-        sparseMatrixVectorOperator->Multiply(Ma, P);
+        sparseMatrixVectorOperator->Multiply(P);
         const std::string& MaP = sparseMatrixVectorOperator->GetHVP();
 
         double pMaP = ComputeUtilities::DotDvec3(

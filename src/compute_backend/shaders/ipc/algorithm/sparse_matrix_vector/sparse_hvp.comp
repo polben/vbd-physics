@@ -2,77 +2,85 @@
 
 layout(local_size_x = 64) in;
 
-uniform uint numElements;
+uniform uint numVec;
+uniform uint numRows;
+uniform uint threadsPerRow;
+
+struct rowrange
+{
+    uint row;
+    uint begin;
+    uint end;
+};
 
 layout(std430, binding = 0) readonly buffer Matrix
 {
-    idmat3 m[];
+    idmat3 matrix[];
 };
 
-layout(std430, binding = 1) readonly buffer Vector
+layout(std430, binding = 1) readonly buffer RowRanges
 {
-    dvec3 v[];
+    rowrange rowRanges[];
 };
 
-layout(std430, binding = 2) coherent buffer HVPs
+layout(std430, binding = 2) readonly buffer Vector
+{
+    dvec3 vector[];
+};
+
+layout(std430, binding = 3) writeonly buffer HVP
 {
     dvec3 hvp[];
 };
 
-layout(std430, binding = 3) coherent buffer HVPLocks
-{
-    uint locks[];
-};
-
-bool AtomicAddD3Helper(uint index, dvec3 addValue)
-{
-    uint swapped = atomicCompSwap(locks[index], 0u, 1u);
-    
-    if(swapped != 0u){
-        return false;
-    }
-
-    dvec3 oldValue =
-        dvec3(
-            hvp[index].x,
-            hvp[index].y,
-            hvp[index].z
-        );
-
-    hvp[index] = oldValue + addValue;
-
-    atomicExchange(locks[index], 0u);
-
-    return true;
-}
-
-
-void AtomicAddD3(
-    uint index,
-    dvec3 value)
-{
-    while(
-        !AtomicAddD3Helper(index, value)
-    );
-}
-
+shared dvec3 partialSums[64];
 
 void main()
 {
-    uint mIdx = gl_GlobalInvocationID.x;
+    uint rowIdx = gl_WorkGroupID.x;
+    uint localIdx = gl_LocalInvocationID.x;
 
-    if (mIdx >= numElements)
+    if (rowIdx >= numRows)
     {
         return;
     }
 
-    idmat3 imatrix = m[mIdx];
-    uint row = imatrix.r;
-    uint col = imatrix.c;
-    dvec3 vi = v[col];
+    rowrange range = rowRanges[rowIdx];
 
+    dvec3 sum = dvec3(0.0);
 
-    dvec3 hvpResult = imatrix.m * vi;
+    for (
+        uint i = range.begin + localIdx;
+        i < range.end;
+        i += threadsPerRow
+    )
+    {
+        idmat3 entry = matrix[i];
 
-    AtomicAddD3(row, hvpResult);
+        uint col = entry.c;
+
+        if (col < numVec)
+        {
+            sum += entry.m * vector[col];
+        }
+    }
+
+    partialSums[localIdx] = sum;
+
+    barrier();
+
+    for (uint stride = threadsPerRow / 2; stride > 0; stride /= 2)
+    {
+        if (localIdx < stride)
+        {
+            partialSums[localIdx] += partialSums[localIdx + stride];
+        }
+
+        barrier();
+    }
+
+    if (localIdx == 0)
+    {
+        hvp[range.row] = partialSums[0];
+    }
 }

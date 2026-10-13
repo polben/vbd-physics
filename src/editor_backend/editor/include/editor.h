@@ -20,7 +20,7 @@ class EditorWindow;
 class Editor {
 
 public:
-    std::string sceneName = "/home/ben/scenes/golfball.usdc";
+    std::string sceneName = "/home/ben/scenes/scene2_no_cutlass.usdc";
 
 
     Editor(Application* app, EditorWindow* editorWindow);

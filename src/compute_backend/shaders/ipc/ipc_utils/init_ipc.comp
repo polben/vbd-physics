@@ -53,7 +53,10 @@ layout(std430, binding = 3) writeonly buffer Mass
     double m[];
 };
 
-
+layout(std430, binding = 4) writeonly buffer Velocity
+{
+    dvec3 v[];
+};
 
 void main()
 {
@@ -70,5 +73,6 @@ void main()
 
     if(!IsDynamic(i)){
         m[idx] = kMaxMass;
+        v[idx] = dvec3(0);
     }
 }

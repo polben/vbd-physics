@@ -15,7 +15,7 @@ public:
         Initializes X to current positions
     */
     void InitTimestep(const std::string& X0, const std::string& INFOS);
-    void FinishTimestep(const std::string& X0, const std::string& X, const std::string& V0, const SimulationSettings& stepSettings);
+    void FinishTimestep(const std::string& X0, const std::string& X, const std::string& V0, const std::string& INFOS, const SimulationSettings& stepSettings);
 
 public:
     const std::string& GetX(){

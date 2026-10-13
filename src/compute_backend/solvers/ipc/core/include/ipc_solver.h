@@ -29,8 +29,8 @@ public:
     std::vector<dvec3> GrabNodes() const override;
 
 public:
-    const int kMaxSolverIterations = 200;
-    double progressAccuracy = 1e-4;
+    const int kMaxSolverIterations = 780;
+    static constexpr double kProgressAccuracy = 1e-4;
 
 
 public:
@@ -40,7 +40,7 @@ public:
     HessianBuilder2* GetHessianBuilder(){ return hessianBuilder.get(); }
 
 private:
-    static constexpr bool kPerformLineSearch = true;
+    static constexpr bool kPerformLineSearch = false;
 
 private:
     std::unique_ptr<IpcUtils> ipcUtils;

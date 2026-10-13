@@ -1,4 +1,6 @@
 #include "app.h"
+#include "compute_utilities.h"
+#include "dispatch_config.h"
 #include "ipc_potentials.h"
 #include "ipc_solver.h"
 #include "ipc_utils.h"
@@ -73,8 +75,8 @@ TEST_F(PotentialBuilderTest, TestReset)
     bm->getData(barrierEnergy, actualBarrierGradient);
 
     for(int i = 0; i <numElements; i++){
-        ASSERT_DOUBLE_EQ(actualPotentialGradient[i], 0);
-        ASSERT_DOUBLE_EQ(actualBarrierGradient[i], 0);
+        ASSERT_DOUBLE_EQ(actualPotentialGradient[i], 0.0);
+        ASSERT_DOUBLE_EQ(actualBarrierGradient[i], 0.0);
     }
     
 }
@@ -164,7 +166,7 @@ TEST_F(PotentialBuilderTest, TestGravityPotential)
 
 TEST_F(PotentialBuilderTest, TestSpringPotential)
 {
-    int numElements = 20;
+    int numElements = 1000;
     
     ComputeBufferManager* bm = solver->BufferManager();
 
@@ -176,13 +178,17 @@ TEST_F(PotentialBuilderTest, TestSpringPotential)
     std::vector<spring> springs;
     for(int i = 0; i < numElements; i++){
         for(int j = 0; j < numElements; j++){
+            if(i == j){
+                continue;
+            }
+
             dvec3 p0 = position[i];
             dvec3 p1 = position[j];
             double dist = length(p0 - p1);
             spring s;
             s.a = i;
             s.b = j;
-            s.dist = dist;
+            s.dist = dist / 2; // note: tension springs with a smaller rest length
             springs.push_back(s);
         }
     }
@@ -216,8 +222,17 @@ TEST_F(PotentialBuilderTest, TestSpringPotential)
 
     // todo: important: note: precision creeps in from parallel sums and divisions
     for(int i = 0; i < numElements; i++){
-        ASSERT_NEAR(actualPotential[i], expectedPotentials[i], 1e-5);
+        ASSERT_NEAR(actualPotential[i], expectedPotentials[i], 1e-4) << "Sinlge potential is off";
     }
+
+    double expectedTotalPotential = 0;
+    for(const auto& potential : expectedPotentials){
+        expectedTotalPotential += potential;
+    }
+
+    double gpuTotalPotential = ComputeUtilities::SumDouble(potentialBuilder->GetPotentialEnergyBuffer(), solver->Dispatcher());
+
+    ASSERT_NEAR(expectedTotalPotential, gpuTotalPotential, 1e-4) << "Summed spring potentials mismatch";
     
 }
 

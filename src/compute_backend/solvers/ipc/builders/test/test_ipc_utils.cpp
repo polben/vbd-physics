@@ -102,14 +102,20 @@ TEST_F(IpcUtilsTest, TestFinishIpc)
     ComputeUtilities::ensureBuffer<dvec3>(solver->POSITION, numElements, solver->BufferManager());
     ComputeUtilities::ensureBuffer<dvec3>(solver->VELOCITY, numElements, solver->BufferManager());
     ComputeUtilities::ensureBuffer<dvec3>(utils->GetX(), numElements, solver->BufferManager());
+    ComputeUtilities::ensureBuffer<particleinfo>(solver->INFO, numElements, solver->BufferManager());
     
     std::vector<dvec3> positions(numElements);
     std::vector<dvec3> newPositionsIn(numElements);
     std::vector<dvec3> velocities(numElements);
+    std::vector<particleinfo> infos(numElements);
+
     for(int i = 0; i < numElements; i++){
         positions[i] = dvec3(i);
         newPositionsIn[i] = dvec3(i) + dvec3(i) * (i % 2);
         velocities[i] = dvec3(i);
+        infos[i] = particleinfo();
+        infos[i].SetDynamic(true);
+        infos[i].SetMass(1);
     }
 
     for(int i = 0; i < numElements; i++){
@@ -119,12 +125,13 @@ TEST_F(IpcUtilsTest, TestFinishIpc)
     bm->setData(solver->POSITION, positions);
     bm->setData(solver->VELOCITY, velocities);
     bm->setData(utils->GetX(), newPositionsIn);
+    bm->setData(solver->INFO, infos);
     
     SimulationSettings settings;
     settings.deltaTime = dt;
 
     solver->GetIpcUtils()->FinishTimestep(
-        solver->POSITION, solver->GetIpcUtils()->GetX(), solver->VELOCITY, settings);
+        solver->POSITION, solver->GetIpcUtils()->GetX(), solver->VELOCITY, solver->INFO, settings);
 
 
     std::vector<dvec3> updatedX0;

@@ -33,10 +33,10 @@ public:
     const std::string& GetCombinedEnergyBuffer(){
         return E_COMBINED;
     }
-    
+
 private:
     const std::string E_POTENTIAL = "potentialBuilderPotentialEnergy";
     const std::string E_BARRIER = "potentialBuilderBarrierEnergy";
     const std::string E_COMBINED = "potentialBuilderCombinedEnergy";
-    const std::string NODAL_LOCK = "potentialBuilderNodalLocks";
+
 };

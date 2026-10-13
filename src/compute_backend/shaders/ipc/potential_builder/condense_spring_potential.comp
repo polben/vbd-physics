@@ -1,0 +1,94 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numElements;
+uniform uint maxIdx;
+
+layout(std430, binding = 0) readonly buffer NodalIndices {
+    uint nodalIndices[];
+};
+
+layout(std430, binding = 1) readonly buffer Ordering {
+    uint ordering[];
+};
+
+layout(std430, binding = 2) readonly buffer PotentialEnergy {
+    double nodalPotentials[];
+};
+
+layout(std430, binding = 3) buffer CondensedPotential {
+    double condensedPotentials[];
+};
+
+
+// Find the first position whose node index >= target.
+uint lowerBound(uint target)
+{
+    uint lo = 0;
+    uint hi = maxIdx;
+
+    while (lo < hi) {
+        uint mid = lo + (hi - lo) / 2;
+        uint nodeIdx = nodalIndices[mid];
+
+        if (nodeIdx < target){
+            lo = mid + 1;
+        }
+        else{
+            hi = mid;
+        }
+    }
+
+    return lo;
+}
+
+
+// Find the first position whose node index > target.
+uint upperBound(uint target)
+{
+    uint lo = 0;
+    uint hi = maxIdx;
+
+    while (lo < hi) {
+        uint mid = lo + (hi - lo) / 2;
+        uint nodeIdx = nodalIndices[mid];
+
+
+        if (nodeIdx <= target){
+            lo = mid + 1;
+        }
+        else{
+            hi = mid;
+        }
+    }
+
+    return lo;
+}
+
+
+void main()
+{
+    uint node = gl_GlobalInvocationID.x;
+
+    if (node >= numElements){
+        return;
+    }
+
+    uint begin = lowerBound(node);
+    uint end = upperBound(node);
+
+    // No contributions for this node.
+    if (begin == end){
+        return;
+    }
+
+    double total = 0.0;
+
+    for (uint i = begin; i < end; ++i) {
+        uint originalIdx = ordering[i];
+        total += nodalPotentials[originalIdx];
+    }
+
+    condensedPotentials[node] += total;
+}

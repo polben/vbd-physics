@@ -195,7 +195,7 @@ TEST_F(GradientBuilderTest, TestGroundFieldGradient)
 
 TEST_F(GradientBuilderTest, TestSpringGradient)
 {
-    int numElements = 20;
+    int numElements = 1000;
     
     ComputeBufferManager* bm = solver->BufferManager();
 
@@ -207,13 +207,17 @@ TEST_F(GradientBuilderTest, TestSpringGradient)
     std::vector<spring> springs;
     for(int i = 0; i < numElements; i++){
         for(int j = 0; j < numElements; j++){
+            if(i == j){
+                continue;
+            }
+
             dvec3 p0 = position[i];
             dvec3 p1 = position[j];
             double dist = length(p0 - p1);
             spring s;
             s.a = i;
             s.b = j;
-            s.dist = dist;
+            s.dist = dist / 2;
             springs.push_back(s);
         }
     }
