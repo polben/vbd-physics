@@ -341,6 +341,7 @@ add_executable(unit_tests
     src/compute_backend/solvers/ipc/builders/test/test_potential_builder.cpp
     src/compute_backend/solvers/ipc/builders/test/test_gradient_builder.cpp
     src/compute_backend/solvers/ipc/builders/test/test_hessian_builder.cpp
+    src/compute_backend/solvers/ipc/builders/test/test_line_search.cpp
 
     # ipc
     src/compute_backend/solvers/ipc/core/test/test_ipc_solver.cpp
@@ -355,6 +356,7 @@ target_link_libraries(unit_tests
         corelibs
         GTest::gtest
         GTest::gtest_main
+        GTest::gmock
 
         clangAST
         clangASTMatchers

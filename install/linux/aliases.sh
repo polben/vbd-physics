@@ -10,6 +10,7 @@ export VBD_PHYSICS_ROOT="$(cd -- "${VBD_PHYSICS_SCRIPT_DIR}/../.." && pwd)"
 alias build='bash "$VBD_PHYSICS_ROOT/install/linux/build.sh"'
 alias test='bash "$VBD_PHYSICS_ROOT/install/linux/test.sh"'
 alias run='bash "$VBD_PHYSICS_ROOT/install/linux/run.sh"'
+alias retest='bash "$VBD_PHYSICS_ROOT/install/linux/retest.sh"'
 alias lines='find src -type f \
   \( -name "*.cpp" -o -name "*.h" -o -name "*.hpp" -o -name "*.c" -o -name "*.vert" -o -name "*.frag" -o -name "*.comp" \) \
   -print0 | xargs -0 wc -l'

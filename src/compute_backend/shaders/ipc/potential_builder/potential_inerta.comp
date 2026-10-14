@@ -4,6 +4,7 @@ layout(local_size_x = 64) in;
 
 uniform uint numElements;
 uniform double deltatime;
+uniform double kMaxMass;
 
 layout(std430, binding = 0) readonly buffer StartPositions
 {
@@ -47,5 +48,7 @@ void main()
 
     double inertaPotential = inerta_potential(xi, x0i, v0i, deltatime, m);
 
-    potentialEnergy[idx] += inertaPotential;
+    if(m < kMaxMass){
+        potentialEnergy[idx] += inertaPotential;
+    }
 }

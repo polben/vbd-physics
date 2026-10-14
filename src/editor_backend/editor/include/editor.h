@@ -21,6 +21,7 @@ class Editor {
 
 public:
     std::string sceneName = "/home/ben/scenes/scene2_no_cutlass.usdc";
+    //std::string sceneName = "/home/ben/scenes/scene2.usdc";
 
 
     Editor(Application* app, EditorWindow* editorWindow);

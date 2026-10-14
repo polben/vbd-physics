@@ -12,8 +12,11 @@ class PotentialBuilder : public IpcModule{
 public:
     PotentialBuilder(IpcSolver* solver);
 
+    // so we can mock in gmock
+    virtual ~PotentialBuilder() = default;
+
     void ResetPotential(int numNodes);
-    double BuildPotentials(const std::string& X, const SimulationSettings& stepSettings);
+    virtual double BuildPotentials(const std::string& X, const SimulationSettings& stepSettings);
     void CombinePotentials(int numNodes);
 
     void InertalPotential(const std::string& X, double deltatime);

@@ -1,6 +1,7 @@
 #include "line_search.h"
 #include "compute_utilities.h"
 #include "dispatch_config.h"
+#include "gradient_builder.h"
 #include "ipc_solver.h"
 #include "simulation_settings.h"
 #include "solver_module.h"
@@ -12,7 +13,7 @@ LineSearch::LineSearch(IpcSolver* solver) : IpcModule(solver){
 
 }
 
-LineSearchEvaluation LineSearch::Search(const std::string& X, const std::string& DX, double alphaFalloff,
+LineSearchEvaluation LineSearch::Search(const std::string& X, const std::string& DX, const std::string& GRADIENT, double alphaFalloff,
                         const SimulationSettings& stepSettings, PotentialBuilder* potentialBuilder, bool doLineSearch)
 {
     double Einit = potentialBuilder->BuildPotentials(X, stepSettings);
@@ -24,9 +25,9 @@ LineSearchEvaluation LineSearch::Search(const std::string& X, const std::string&
 
 
     double alpha = 1.0;
-    double Efinal = std::numeric_limits<double>::max();
+    double Etrial = std::numeric_limits<double>::max();
     int iteration = 0;
-    double currentDxMaxLen = std::numeric_limits<double>::max();
+    double trialDxInfNorm = std::numeric_limits<double>::max();
     std::vector<double> Elsit;
 
     while(true){
@@ -39,22 +40,28 @@ LineSearchEvaluation LineSearch::Search(const std::string& X, const std::string&
         lineSearchTrialConfig.Uniform("alpha", (double)alpha);
         Dispatcher()->Dispatch("line_search_trial.comp", lineSearchTrialConfig);
 
-        Efinal = potentialBuilder->BuildPotentials(TRIAL_X, stepSettings);
+        Etrial = potentialBuilder->BuildPotentials(TRIAL_X, stepSettings);
 
-        Elsit.push_back(Efinal);
+        Elsit.push_back(Etrial);
 
-        if(Efinal < Einit){
+        // Armojo line search decrease
+
+        // note: do not sclae TRIAL_DX by alpha again in armojo condition
+        double armojoCondition = Einit + kC1 * alpha * ComputeUtilities::DotDvec3(Dispatcher(), numElements, 
+            GRADIENT, DX);
+
+        if(Etrial <= armojoCondition){
             break;
         }
 
-        currentDxMaxLen = ComputeUtilities::MaxLengthDvec3(
+        trialDxInfNorm = ComputeUtilities::MaxLengthDvec3(
             Dispatcher(), numElements, TRIAL_DX);
         
-        if(currentDxMaxLen <= kMinimumDxLength || !doLineSearch){
+        if(trialDxInfNorm <= kMinimumDxLength || !doLineSearch){
             if(doLineSearch){
-                return LineSearchEvaluation(iteration, false, alphaFalloff, alpha, currentDxMaxLen, Einit, Efinal, Elsit);
+                return LineSearchEvaluation(iteration, false, alphaFalloff, alpha, trialDxInfNorm, Einit, Etrial, Elsit);
             }else{
-                return LineSearchEvaluation(iteration, true, alphaFalloff, alpha, currentDxMaxLen, Einit, Efinal, Elsit);
+                return LineSearchEvaluation(iteration, true, alphaFalloff, alpha, trialDxInfNorm, Einit, Etrial, Elsit);
             }
         }
 
@@ -64,7 +71,7 @@ LineSearchEvaluation LineSearch::Search(const std::string& X, const std::string&
     }
 
 
-    return LineSearchEvaluation(iteration, true, alphaFalloff, alpha, currentDxMaxLen, Einit, Efinal, Elsit);
+    return LineSearchEvaluation(iteration, true, alphaFalloff, alpha, trialDxInfNorm, Einit, Etrial, Elsit);
 }
 
 

@@ -351,7 +351,9 @@ TEST_F(ComputeUltilityTest, TestParallelSumDouble) {
         129,
         255,
         256,
-        257
+        257,
+        10000,
+        100000
     };
 
     for (int numElements : testSizes) {

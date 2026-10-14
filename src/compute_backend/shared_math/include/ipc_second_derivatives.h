@@ -39,7 +39,7 @@ namespace SharedMath{
         dvec3 r = s0 - s1;
         double d = length(r);
 
-        if (d > 1e-1)
+        if (d > 1e-12)
         {
             dvec3 n = r / d;
 

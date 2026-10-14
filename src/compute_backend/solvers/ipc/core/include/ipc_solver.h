@@ -17,7 +17,8 @@
 
 enum SolverStatus{
     SUCCESS,
-    FAIL,
+    ERROR,
+    INDEFINITE
 };
 
 class IpcSolver : public SolverBase{
@@ -29,7 +30,7 @@ public:
     std::vector<dvec3> GrabNodes() const override;
 
 public:
-    const int kMaxSolverIterations = 780;
+    const int kMaxSolverIterations = 400;
     static constexpr double kProgressAccuracy = 1e-4;
 
 
@@ -40,7 +41,8 @@ public:
     HessianBuilder2* GetHessianBuilder(){ return hessianBuilder.get(); }
 
 private:
-    static constexpr bool kPerformLineSearch = false;
+    static constexpr bool kPerformLineSearch = true;
+    bool isDescent(const std::string gradient, const std::string step, double* firstOrderGain = nullptr);
 
 private:
     std::unique_ptr<IpcUtils> ipcUtils;

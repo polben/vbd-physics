@@ -160,3 +160,97 @@ TEST_F(TestConjugateMinimizer, TestTridiagonalLineq){
     }
 }
 
+TEST_F(TestConjugateMinimizer, TestNontrivialLinearEquationResidual){
+
+    ComputeBufferManager* bm = computeDispatcher->GetBufferManager();
+
+    const int numElements = 4;
+
+    const std::string M = "testMatrixLinearEquation";
+    const std::string G = "testVectorLinearEquation";
+
+    // Construct a symmetric positive-definite, tridiagonal Hessian.
+    //
+    // H = [  4  -1   0   0 ]
+    //     [ -1   4  -1   0 ]
+    //     [  0  -1   4  -1 ]
+    //     [  0   0  -1   4 ]
+
+    std::vector<idmat3> hessian;
+
+    for(int i = 0; i < numElements; i++){
+
+        if(i > 0){
+            idmat3 entry;
+            entry.c = i - 1;
+            entry.r = i;
+            entry.m = -dmat3::identity;
+
+            hessian.push_back(entry);
+        }
+
+        idmat3 diagonal;
+        diagonal.c = i;
+        diagonal.r = i;
+        diagonal.m = 4.0 * dmat3::identity;
+
+        hessian.push_back(diagonal);
+
+        if(i < numElements - 1){
+            idmat3 entry;
+            entry.c = i + 1;
+            entry.r = i;
+            entry.m = -dmat3::identity;
+
+            hessian.push_back(entry);
+        }
+    }
+
+    // Choose a nontrivial right-hand side.
+    std::vector<dvec3> b = {
+        dvec3(1.0,  2.0,  3.0),
+        dvec3(4.0, -1.0,  2.0),
+        dvec3(2.0,  5.0, -3.0),
+        dvec3(7.0,  1.0, -2.0)
+    };
+
+    ComputeUtilities::ensureBuffer<dvec3>(G, numElements, bm);
+    ComputeUtilities::ensureBuffer<idmat3>(M, hessian.size(), bm);
+
+    bm->setData(G, b);
+    bm->setData(M, hessian);
+
+    // Solve Hx = b.
+    unsigned int iterations = 0;
+    const double tolerance = 1e-10;
+
+    minimizer->Solve(M, G, tolerance, 100, &iterations);
+
+    ASSERT_GT(iterations, 0u);
+
+    std::vector<dvec3> solution;
+    bm->getData(minimizer->GetDX(), solution);
+
+    ASSERT_EQ(solution.size(), numElements);
+
+    // Independently calculate Hx using the original Hessian.
+    std::vector<dvec3> Hx(numElements, dvec3(0.0));
+
+    for(idmat3& entry : hessian){
+        Hx[entry.r] += entry.m * solution[entry.c];
+    }
+
+    // Verify that Hx = b by checking the residual r = Hx - b.
+    const double residualTolerance = 1e-8;
+
+    for(int i = 0; i < numElements; i++){
+        dvec3 residual = Hx[i] + b[i];
+
+        EXPECT_NEAR(residual.x, 0.0, residualTolerance)
+            << "Residual x-component at row " << i;
+        EXPECT_NEAR(residual.y, 0.0, residualTolerance)
+            << "Residual y-component at row " << i;
+        EXPECT_NEAR(residual.z, 0.0, residualTolerance)
+            << "Residual z-component at row " << i;
+    }
+}

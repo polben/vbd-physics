@@ -31,9 +31,9 @@ public:
     std::string GetBarrierGradient() { return BARRIER_GRADIENT; }
     std::string GetIpcGradient() { return COMBINED_GRADIENT; }
 private:
-    const std::string POTENTIAL_GRADIENT = "potentialGradientBuffer";
-    const std::string BARRIER_GRADIENT = "barrierGradientBuffer";
-    const std::string COMBINED_GRADIENT = "combinedGradientBuffer";
+    std::string POTENTIAL_GRADIENT = "potentialGradientBuffer";
+    std::string BARRIER_GRADIENT = "barrierGradientBuffer";
+    std::string COMBINED_GRADIENT = "combinedGradientBuffer";
 
     
 };

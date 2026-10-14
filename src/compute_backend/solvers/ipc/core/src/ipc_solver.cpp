@@ -1,6 +1,7 @@
 #include "ipc_solver.h"
 #include "activate_context.h"
 #include "barzilai_borwein_minimizer.h"
+#include "compute_buffer_manager.h"
 #include "compute_utilities.h"
 #include "conjugate_minimizer.h"
 #include "double_math.h"
@@ -8,8 +9,10 @@
 #include "gradient_descent_minimizer.h"
 #include "line_search.h"
 #include "potential_builder.h"
+#include <limits>
 #include <memory>
 #include <vector>
+
 
 
 IpcSolver::IpcSolver(OpenglContext* ctx) : SolverBase(ctx){
@@ -33,7 +36,7 @@ IpcSolver::IpcSolver(OpenglContext* ctx) : SolverBase(ctx){
 
 void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
    
-    if(currentStatus == FAIL){
+    if(currentStatus != SolverStatus::SUCCESS){
         return;
     }
 
@@ -49,23 +52,35 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
     int solverIteration = 0;
 
     std::vector<double> iterationEnergyies;
+    std::vector<double> gradientInfNorms;
+    std::vector<double> proposedStepInfNorms;
 
     while(solverIteration < kMaxSolverIterations){
         
-
-        gradientBuilder->BuildGradients(stepSettings);
-        hessianBuilder->BuildHessians(stepSettings);
-
         double Ecurrent = potentialBuilder->BuildPotentials(ipcUtils->GetX(), stepSettings);
         iterationEnergyies.push_back(Ecurrent);
 
+        gradientBuilder->BuildGradients(stepSettings);
+
+        double gradientInfNorm = ComputeUtilities::MaxLengthDvec3(
+            Dispatcher(), numElements, gradientBuilder->GetIpcGradient());
+        gradientInfNorms.push_back(gradientInfNorm);
+        
+        if(gradientInfNorm <= kProgressAccuracy){
+            // reaching a stationary-pointű
+            currentStatus = SolverStatus::SUCCESS;
+            break;
+        }
+      
+        hessianBuilder->BuildHessians(stepSettings);
+
         // Hdx = -g
         const auto& solutionStatus = minimizer->Solve(hessianBuilder->GetH(), gradientBuilder->GetIpcGradient(),
-            1e-4, 1000);
+            1e-8, 1000);
 
         if(solutionStatus == SolutionStatus::FAILURE){
             std::cerr << "[IpcSolver::Integrate] Conjugate Gradient failed, nit=" << solverIteration << std::endl;
-            currentStatus = SolverStatus::FAIL;
+            currentStatus = SolverStatus::ERROR;
             return;
         }
 
@@ -73,58 +88,62 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
             std::cerr << "[IpcSolver::Integrate] CG returned a partial solution" << std::endl;
         }
 
+        double firstOrderEnergyGain = std::numeric_limits<double>::max();
+        bool validDx = isDescent(gradientBuilder->GetIpcGradient(), minimizer->GetDX(), 
+            &firstOrderEnergyGain);
 
-        std::string DX = minimizer->GetDX();
-        
-        double maxGradient = ComputeUtilities::MaxLengthDvec3(
-            Dispatcher(), numElements, gradientBuilder->GetIpcGradient());
 
-        if(maxGradient <= kProgressAccuracy){
-            // reaching a stationary-point
+        if(!validDx){
+            std::cerr << "[IpcSolver::Integrate] [ERROR] Newton DX is not a descent direction" << std::endl;
+            std::cerr << "[IpcSolver::Integrate] [DEBUG] current gradient (inf-norm)=" << gradientInfNorm << std::endl;
+
+            double dxInfNorm = ComputeUtilities::MaxLengthDvec3(
+                Dispatcher(), numElements, minimizer->GetDX());
+
+            std::cerr << "[IpcSolver::Integrate] [DEBUG] proposed step dx (inf-norm)=" << dxInfNorm << std::endl;
+            std::cerr << "[IpcSolver::Integrate] [DEBUG] first order Egain=" << firstOrderEnergyGain << std::endl;
+
+            currentStatus = SolverStatus::ERROR;
             break;
         }
 
-
-        double energyGain = ComputeUtilities::DotDvec3(Dispatcher(), numElements, 
-            gradientBuilder->GetIpcGradient(), DX);
-
-        if(energyGain > 0){
-            std::cerr << "[IpcSolver::Integrate] DX is not a descent direction" << std::endl;
-        }else if(std::abs(energyGain) < 1e-16){
-            std::cerr << "[IpcSolver::Integrate] DX is orthogonal to the gradient" << std::endl;
-        }else{
-            // first order energy is decreasing
+        // note: this helps with line search's numerical instability near a stationary point
+        double dxInfNorm = ComputeUtilities::MaxLengthDvec3(Dispatcher(), numElements, minimizer->GetDX());
+        proposedStepInfNorms.push_back(dxInfNorm);
+        if(dxInfNorm <= kProgressAccuracy){
+            currentStatus = SolverStatus::SUCCESS;
+            break;
         }
 
+        const auto& lineSearchResultNewton = lineSearchModule->Search(ipcUtils->GetX(), minimizer->GetDX(), gradientBuilder->GetIpcGradient(), 
+            0.5, stepSettings, potentialBuilder.get(), kPerformLineSearch);
 
-        const auto& lineSearchResult = lineSearchModule->Search(ipcUtils->GetX(), DX, 
-            0.667, stepSettings, potentialBuilder.get(), kPerformLineSearch);
+        if(!lineSearchResultNewton.GrabSuccess()){
+            
+            std::string NEGATIVE_GRADIENT = "ipcSolverNegativeGradient";
 
-        if(!lineSearchResult.GrabSuccess()){
-            std::cerr << "[IpcSolver::Integrate] Line search failed to decrease energy, nit=" << solverIteration << std::endl;
-            double maxDx = ComputeUtilities::MaxLengthDvec3(
-                Dispatcher(), numElements, DX);
-            std::cerr << "[IpcSolver::Integrate] maxDX(inf-norm)=" << maxDx << std::endl;
-            std::cerr << "[IpcSolver::Integrate] maxGradient(inf-norm)=" << maxGradient << std::endl;
-            std::cerr << "[IpcSolver::Integrate] first order energyGain=" << energyGain << std::endl;
+            ComputeUtilities::ensureBuffer<dvec3>(NEGATIVE_GRADIENT, numElements, BufferManager());
+            ComputeUtilities::CopyDvec3(gradientBuilder->GetIpcGradient(), NEGATIVE_GRADIENT, Dispatcher());
+            ComputeUtilities::MultiplyDvec3(NEGATIVE_GRADIENT, -1.0, Dispatcher());
 
+            const auto& lineSearchResultGradient = lineSearchModule->Search(ipcUtils->GetX(), NEGATIVE_GRADIENT, gradientBuilder->GetIpcGradient(), 
+            0.5, stepSettings, potentialBuilder.get(), kPerformLineSearch);
 
-            for(int i = 0; i < iterationEnergyies.size(); i++){
-                double Eit = iterationEnergyies[i];
+            if(!lineSearchResultGradient.GrabSuccess()){
+                std::cerr << "[IpcSolver::LineSearch] [ERROR] Neither the newton nor the gradient direction can decrease energy" << std::endl;
 
-                if(i == 0){
-                    std::cerr << "[IpcSolver::Integrate] (Start energy) nit=" << i << ", Enit=" << Eit << std::endl;
-                }else if (i == iterationEnergyies.size() - 1){
-                    std::cerr << "[IpcSolver::Integrate] (Final/Fail energy) nit=" << i << ", Enit=" << Eit << std::endl;
-                }else{
-                    std::cerr << "[IpcSolver::Integrate] nit=" << i << ", Enit=" << Eit << std::endl;
-                }
+                std::cerr << "[IpcSolver::Integrate] [ERROR] Newton line search failed to decrease energy" << std::endl;
+                lineSearchResultNewton.PrintInfo();
+
+                std::cerr << "[IpcSolver::Integrate] [ERROR] Gradient line search failed to decrease energy" << std::endl;
+                lineSearchResultGradient.PrintInfo();
+
+                currentStatus = SolverStatus::ERROR;
+                break;
+            }else{
+                std::cerr << "[IpcSolver::LineSearch] [INFO] Gradient descent fallback performed" << std::endl;
             }
 
-            lineSearchResult.PrintInfo();
-
-            currentStatus = SolverStatus::FAIL;
-            break;
         }
 
         const auto& LINE_DX = lineSearchModule->GrabTrialDX();
@@ -134,19 +153,37 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
         solverIteration++;
     }
 
+    if(solverIteration >= kMaxSolverIterations){
+        currentStatus = SolverStatus::INDEFINITE;
+    }
     
-    if(currentStatus == SolverStatus::FAIL){
-        double Efail = potentialBuilder->BuildPotentials(ipcUtils->GetX(), stepSettings);
-        std::cerr << "[IpcSolver::Integrate] Solver failed to converge Ebegin=" << iterationEnergyies[0] << ", Efail(currentX)=" << Efail << std::endl;
-    }else{
-        if(solverIteration >= kMaxSolverIterations){
-            std::cout << "[IpcSolver::Integrate] max solver iterations reached" << std::endl;
-            currentStatus = SolverStatus::FAIL;
-        }else{
-            ipcUtils->FinishTimestep(
-                POSITION, ipcUtils->GetX(), VELOCITY, INFO, stepSettings);
-            currentStatus = SolverStatus::SUCCESS;
-        }
+    switch (currentStatus) {
+        case SolverStatus::SUCCESS:
+            ipcUtils->FinishTimestep(POSITION, ipcUtils->GetX(), VELOCITY, INFO, stepSettings);
+            break;
+        case SolverStatus::INDEFINITE:
+            std::cout << "[IpcSolver::Integrate] [ERROR] maximum solver iterations reached" << std::endl;
+        case SolverStatus::ERROR:
+            {
+                std::cerr << "[IpcSolver::Integrate] [ERROR] Solver status failure" << std::endl;
+                std::cerr << "[IpcSolver::Integrate] [DEBUG] Solver energies:" << std::endl;
+
+
+                for(int i = 0; i < iterationEnergyies.size(); i++){
+                    std::cerr << "[IpcSolver::Integrate] [DEBUG] nit=" << i << ", E=" << iterationEnergyies[i] << std::endl;
+                }
+
+                for(int i = 0; i < gradientInfNorms.size(); i++){
+                    std::cerr << "[IpcSolver::Integrate] [DEBUG] nit=" << i << ", G(inf-norm)=" << gradientInfNorms[i] << std::endl;
+                }
+
+                for(int i = 0; i < proposedStepInfNorms.size(); i++){
+                    std::cerr << "[IpcSolver::Integrate] [DEBUG] nit=" << i << ", DX-newton(inf-norm)=" << proposedStepInfNorms[i] << std::endl;
+                }
+
+            }
+
+            break;
     }
 
     std::cout << "[IpcSolver::/Integrate] nits=" << solverIteration << std::endl;
@@ -157,4 +194,29 @@ std::vector<dvec3> IpcSolver::GrabNodes() const {
     std::vector<dvec3> currentX;
     BufferManager()->getData(ipcUtils->GetX(), currentX);
     return currentX;
+}
+
+bool IpcSolver::isDescent(const std::string gradient, const std::string step, double* firstOrderGain){
+
+    int numG = BufferManager()->NumElements(gradient);
+    int numS = BufferManager()->NumElements(step);
+
+    if(numG != numS){
+        std::cerr << "[SystemEval] isDescent invalid parameters" << std::endl;
+        return false;
+    }
+
+    double firstOrderDescent = ComputeUtilities::DotDvec3(Dispatcher(), numG, 
+        gradient, step);
+
+    if(firstOrderGain){
+        *firstOrderGain = firstOrderDescent;
+    }
+
+    if(firstOrderDescent < 0){
+        return true;
+    }
+
+
+    return false;
 }
