@@ -1,6 +1,7 @@
 #include "app.h"
 #include "compute_utilities.h"
 #include "dispatch_config.h"
+#include "double_math.h"
 #include "ipc_potentials.h"
 #include "ipc_solver.h"
 #include "ipc_utils.h"
@@ -319,4 +320,106 @@ TEST_F(PotentialBuilderTest, TestCombinePotentials)
         ASSERT_DOUBLE_EQ(expected, actualCombined[i])
             << "index: " << i;
     }
+}
+
+TEST_F(PotentialBuilderTest, CanBuildVolumePotentials){
+    int numTets = 100;
+
+    ComputeBufferManager* bm = solver->BufferManager();
+
+    std::vector<dvec3> position;
+    for(int i = 0; i < numTets; i++){
+        dvec3 v0 = dvec3(0,0,0) * (i + 1);
+        dvec3 v1 = dvec3(0,1,0) * (i + 1);
+        dvec3 v2 = dvec3(1,0,0) * (i + 1);
+        dvec3 v3 = dvec3(1) * (i + 1);
+
+        position.push_back(v0);
+        position.push_back(v1);
+        position.push_back(v2);
+        position.push_back(v3);
+    }
+
+    std::vector<tetrahedron> tetras;
+    for(int i = 0; i < numTets; i++){
+        tetrahedron t;
+        t.v0 = i * 4 + 0;
+        t.v1 = i * 4 + 1;
+        t.v2 = i * 4 + 2;
+        t.v3 = i * 4 + 3;
+
+        t.restVolume = SharedMath::signed_tetrahedron_volume(
+            position[t.v0], position[t.v1], position[t.v2], position[t.v3]);
+
+        t.restVolume /= 2; // tense volumes
+
+        tetras.push_back(t);
+    }
+
+    std::string TETS = "testTetrahedralVolumeTets";
+    std::string X = "testTetrahedralVolumeX";
+
+    ComputeUtilities::ensureBuffer<tetrahedron>(TETS, numTets, bm);
+    bm->setData(TETS, tetras);
+    ComputeUtilities::ensureBuffer<dvec3>(X, position.size(), bm);
+    bm->setData(X, position);
+    
+
+    potentialBuilder->ResetPotential(numTets);
+
+    int numPotentials = bm->NumElements(potentialBuilder->GetPotentialEnergyBuffer());
+    int numBarriers = bm->NumElements(potentialBuilder->GetBarrierEnergyBuffer());
+    ASSERT_EQ(numPotentials, numTets) << "Here we expect as many potentials as tetrahedrons";
+    ASSERT_EQ(numBarriers, numTets) << "Here we expect as many barrier potentials as tetrahedrons";
+
+    std::vector<double> initPotentials;
+    bm->getData(potentialBuilder->GetPotentialEnergyBuffer(), initPotentials);
+    for(int i = 0; i < numTets; i++){
+        ASSERT_EQ(initPotentials[i], 0.0);
+    }
+
+    std::vector<double> initBarriers;
+    bm->getData(potentialBuilder->GetBarrierEnergyBuffer(), initBarriers);
+    for(int i = 0; i < numTets; i++){
+        ASSERT_EQ(initBarriers[i], 0.0);
+    }
+
+    double dt = 0.1;
+    double volumeStiffness = 10.0;
+    
+    potentialBuilder->VolumePotential(X, TETS, dt, volumeStiffness);
+
+    std::vector<double> actualPotential;
+    bm->getData(potentialBuilder->GetPotentialEnergyBuffer(), actualPotential);
+
+    ASSERT_EQ(actualPotential.size(), numTets);
+
+    std::vector<double> expectedPotentials(numTets);
+    for(int i = 0; i < numTets; i++){
+        const auto& tet = tetras[i];
+
+        dvec3 v0 = position[tet.v0];
+        dvec3 v1 = position[tet.v1];
+        dvec3 v2 = position[tet.v2];
+        dvec3 v3 = position[tet.v3];
+        double Vrest = tet.restVolume;
+
+        double volumePotential = SharedMath::volume_potential(v0, v1, v2, v3, Vrest, volumeStiffness);
+
+        expectedPotentials[i] += volumePotential * dt * dt;
+    }
+
+    for(int i = 0; i < numTets; i++){
+        ASSERT_NEAR(actualPotential[i], expectedPotentials[i], 1e-4) << "Tetrahedron potential is off";
+    }
+
+    double expectedTotalPotential = 0;
+    for(const auto& potential : expectedPotentials){
+        expectedTotalPotential += potential;
+    }
+
+    double gpuTotalPotential = ComputeUtilities::SumDouble(potentialBuilder->GetPotentialEnergyBuffer(), solver->Dispatcher());
+
+    ASSERT_NEAR(expectedTotalPotential, gpuTotalPotential, 1e-4) << "Summed tetrahedron potentials mismatch";
+    
 }

@@ -184,3 +184,23 @@ void PotentialBuilder::CombinePotentials(int numNodes){
     Dispatcher()->Dispatch("potential_combine.comp", combinePotentialConfig);
 
 }
+
+void PotentialBuilder::VolumePotential(const std::string& X, const std::string& TETS, double deltatime, double volumeStiffness){
+    int numTets = ipcSolver->BufferManager()->NumElements(TETS);
+    int numNodes = ipcSolver->BufferManager()->NumElements(X);
+
+    // cheating, emitting 1 potential to the first node of the 4
+
+    ComputeUtilities::ensureBuffer<double>(E_POTENTIAL, numTets, BufferManager());
+    
+    DispatchConfig volumePotentialConfig(numTets);
+    volumePotentialConfig.Buffer(TETS); // tetrahedra
+    volumePotentialConfig.Buffer(X); //x
+    // todo: improtant: note: i can comment out the EPOTENTIAL here, and i get no warning
+    volumePotentialConfig.Buffer(E_POTENTIAL); // energies
+    volumePotentialConfig.Uniform("numTets", (unsigned int)numTets);
+    volumePotentialConfig.Uniform("deltatime", (double)deltatime);
+    volumePotentialConfig.Uniform("volumeStiffness", (double)volumeStiffness);
+    Dispatcher()->Dispatch("potential_volume.comp", volumePotentialConfig);
+
+}

@@ -22,6 +22,7 @@ public:
     void InertalPotential(const std::string& X, double deltatime);
     void GravityPotential(const std::string& X, double deltatime, dvec3 gravity);
     void SpringPotential(const std::string& X, double deltatime, double springStiffness);
+    void VolumePotential(const std::string& X, const std::string& TETS, double deltatime, double volumeStiffness);
     void GroundFieldPotential(const std::string& X, double deltatime, double groundHeight, double groundStiffness);
 
 public:

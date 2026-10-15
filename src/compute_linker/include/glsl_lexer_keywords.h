@@ -15,6 +15,7 @@ enum class KeyWord {
     MIN, // todo: proper type checking and function overloading
     MAX,
     RANK,
+    CROSS,
 
     // Control flow
     IF,
@@ -316,6 +317,7 @@ inline const std::unordered_map<std::string_view, KeyWord> keywordMap = {
     {"min",        KeyWord::MIN},
     {"max",        KeyWord::MAX},
     {"rank",        KeyWord::RANK},
+    {"cross",        KeyWord::CROSS},
 
     // Control flow
     {"if",          KeyWord::IF},

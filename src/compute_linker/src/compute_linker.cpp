@@ -3,7 +3,10 @@
 #include "code_dependency.h"
 #include "cpp_static_analyzer.h"
 #include "file_reader.h"
+#include "glsl_lexer.h"
 #include "glsl_static_analyzer.h"
+#include <algorithm>
+#include <unordered_set>
 #include "source_file.h"
 
 #include <memory>
@@ -15,6 +18,7 @@ ComputeLinker::ComputeLinker()
 {
     cppStaticAnalyzer = std::make_unique<CppStaticAnalyzer>();
     glslStaticAnalyzer = std::make_unique<GlslStaticAnalyzer>();
+    lexer = std::make_unique<GlslLexer>();
 
     sharedMathCodeDependencies =
         cppStaticAnalyzer->ParseDependencies(
@@ -33,51 +37,96 @@ CodeDependency ComputeLinker::SearchDependencies(std::string& shaderCode)
     const auto& cppDependencies =
         sharedMathCodeDependencies;
 
-    const auto& shaderDependencies =
+    auto shaderDependencies =
         glslStaticAnalyzer->Analyze(source, cppDependencies);
 
     
 
 
     // ------------------------------------------------------------
-    // Find shared-math functions used by the shader
+    // Find all shared-math functions used by the shader,
+    // including recursively nested function dependencies.
     // ------------------------------------------------------------
 
     std::vector<FunctionDependency> shaderFunctionDependencies;
+    std::vector<FunctionDependency> pendingDependencies =
+        shaderDependencies.functionDependencies;
 
-    for(const auto& shaderFunction : shaderDependencies.functionDependencies){
+    // Track functions we've already processed to avoid duplicates
+    // and infinite loops caused by recursive function calls.
+    auto makeFunctionKey = [](const FunctionDependency& function)
+    {
+        return function.GetFunctionName() + "#" +
+            std::to_string(function.GetArguments().size());
+    };
 
-        const std::string& shaderName =
-            shaderFunction.GetName();
+    std::unordered_set<std::string> processedFunctions;
+    std::unordered_set<std::string> addedFunctions;
 
-        const std::size_t shaderArgumentCount =
-            shaderFunction.GetArguments().size();
+    for (std::size_t i = 0; i < pendingDependencies.size(); ++i)
+    {
+        // Copy the current dependency because pendingDependencies
+        // may grow while discovering nested dependencies.
+        const FunctionDependency functionCall = pendingDependencies[i];
 
-        for(const auto& cppFunction : cppDependencies.functionDependencies){
+        const std::string shaderName = functionCall.GetName();
+        const std::size_t argumentCount =
+            functionCall.GetArguments().size();
 
-            if(cppFunction.GetFunctionName() != shaderName)
+        // Find the corresponding shared-math function.
+        const FunctionDependency* cppFunction = nullptr;
+
+        for (const auto& candidate :
+            cppDependencies.functionDependencies)
+        {
+            if (candidate.GetFunctionName() != shaderName)
                 continue;
 
-            if(cppFunction.GetArguments().size() != shaderArgumentCount)
+            if (candidate.GetArguments().size() != argumentCount)
                 continue;
 
+            cppFunction = &candidate;
+            break;
+        }
 
-            // Avoid duplicates.
-            bool alreadyAdded = false;
+        // This isn't a shared-math function.
+        // For example, it might be a GLSL built-in.
+        if (cppFunction == nullptr)
+            continue;
 
-            for(const auto& dependency : shaderFunctionDependencies){
-                if(dependency.GetFunctionName() == cppFunction.GetFunctionName()
-                    && dependency.GetArguments().size() == cppFunction.GetArguments().size()){
-                    alreadyAdded = true;
-                    break;
-                }
-            }
+        const std::string functionKey = makeFunctionKey(*cppFunction);
 
-            if(!alreadyAdded){
-                shaderFunctionDependencies.push_back(cppFunction);
-            }
+        // Add the resolved function to the final dependency list.
+        if (addedFunctions.insert(functionKey).second)
+        {
+            shaderFunctionDependencies.push_back(*cppFunction);
+        }
+
+        // Already analyzed this function's body.
+        if (!processedFunctions.insert(functionKey).second)
+            continue;
+
+        // Analyze the body to discover nested function calls.
+        SourceFile tmpSrc;
+        tmpSrc.SetContentMemory(cppFunction->GetBody());
+
+        const auto& tokens = lexer->Analyze(tmpSrc);
+        const auto nestedDependencies =
+            glslStaticAnalyzer->matchFunctionCalls(tokens);
+
+        // Append nested calls to the worklist.
+        // Newly appended dependencies will also be processed.
+        for (const auto& nestedDependency : nestedDependencies)
+        {
+            pendingDependencies.push_back(nestedDependency);
         }
     }
+
+    // todo: importnat: hack to proper dependency order. consider a graph instead
+    std::reverse(
+        shaderFunctionDependencies.begin(),
+        shaderFunctionDependencies.end()
+    );
 
 
     // ------------------------------------------------------------

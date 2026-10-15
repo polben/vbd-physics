@@ -1,0 +1,48 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numTets;
+
+/*
+struct tetrahedron{
+    int v0;
+    int v1;
+    int v2;
+    int v3;
+    double restVolume;
+};
+*/
+
+layout(std430, binding = 0) buffer InputTets
+{
+    tetrahedron inputTets[];
+};
+
+layout(std430, binding = 1) buffer OutputTets
+{
+    tetrahedron outputTets[];
+};
+
+
+void main()
+{
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= numTets){
+        return;
+    }
+
+    tetrahedron tOut = inputTets[idx];
+
+    tOut.v0 += 1;
+    tOut.restVolume += 1.0;
+
+    outputTets[idx] = tOut;
+
+    inputTets[idx].v0 *= 2;    
+    inputTets[idx].v1 *= 3;    
+    inputTets[idx].v2 *= 4;    
+    inputTets[idx].v3 *= 5;    
+    inputTets[idx].restVolume *= 6;    
+}

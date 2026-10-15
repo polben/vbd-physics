@@ -136,8 +136,15 @@ static inline double dot(const dvec3& lhs, const dvec3& rhs){
 static inline double length(const dvec3& v){
     return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
 }
+static inline dvec3 cross(const dvec3& lhs, const dvec3& rhs){
+    return {
+        lhs.y * rhs.z - lhs.z * rhs.y,
+        lhs.z * rhs.x - lhs.x * rhs.z,
+        lhs.x * rhs.y - lhs.y * rhs.x
+    };
+}
 
-static dmat3 outerProduct(const dvec3& v1, const dvec3& v2)
+static dmat3 outerProduct(dvec3 v1, dvec3 v2)
 {
     return dmat3(
         dvec3(
@@ -180,6 +187,13 @@ struct dvec3x2{
     dvec3 e1;
 };
 
+struct dvec3x4{
+    dvec3 e0;
+    dvec3 e1;
+    dvec3 e2;
+    dvec3 e3;
+};
+
 struct dmat3x2x2{
     dmat3 m00, m01;
     dmat3 m10, m11;
@@ -190,4 +204,12 @@ struct spring{ // same as distanceconstraint
     int b;
     float dist;
     float lambda;
+};
+
+struct tetrahedron{
+    int v0;
+    int v1;
+    int v2;
+    int v3;
+    double restVolume;
 };

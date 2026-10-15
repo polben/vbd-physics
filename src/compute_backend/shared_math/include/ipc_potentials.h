@@ -38,6 +38,21 @@ namespace SharedMath{
             return Eground_field * groundStiffness;
         }
     }
+
+    static double signed_tetrahedron_volume(dvec3 v0, dvec3 v1, dvec3 v2, dvec3 v3) {
+        dvec3 e1 = v1 - v0;
+        dvec3 e2 = v2 - v0;
+        dvec3 e3 = v3 - v0;
+
+        return dot(e1, cross(e2, e3)) / 6.0;
+    }
+
+
+    static double volume_potential(dvec3 v0, dvec3 v1, dvec3 v2, dvec3 v3, double restVolume, double volumeStiffness){
+        double Vsigned = signed_tetrahedron_volume(v0, v1, v2, v3);
+        double Vdiff = restVolume - Vsigned;
+        return 0.5 * volumeStiffness * Vdiff * Vdiff;
+    }
 }
 
 

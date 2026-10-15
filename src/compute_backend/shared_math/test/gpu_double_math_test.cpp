@@ -275,3 +275,62 @@ TEST_F(DoubleMathTest, TestIDmat3Align){
 
 }
 
+TEST_F(DoubleMathTest, TestTetrahedronAlign){
+    int numTets = 100;
+
+    std::vector<tetrahedron> originalInputTetras(numTets);
+
+    for(int i = 0; i < numTets; i++){
+        tetrahedron t;
+        t.v0 = i;
+        t.v1 = i;
+        t.v2 = i;
+        t.v3 = i;
+        t.restVolume = (double)i;
+
+        originalInputTetras[i] = t;
+    }
+
+    std::string INPUT_TETS = "testTetrahedronAlignInput";
+    std::string OUTPUT_TETS = "testTetrahedronAlignOutput";
+
+    ComputeUtilities::ensureBuffer<tetrahedron>(INPUT_TETS, numTets, bufferManager.get());
+    ComputeUtilities::ensureBuffer<tetrahedron>(OUTPUT_TETS, numTets, bufferManager.get());
+
+    bufferManager->setData(INPUT_TETS, originalInputTetras);
+
+    DispatchConfig testTetraAlignComp(numTets);
+    testTetraAlignComp.Buffer(INPUT_TETS);
+    testTetraAlignComp.Buffer(OUTPUT_TETS);
+    testTetraAlignComp.Uniform("numTets", (unsigned int)numTets);
+    computeDispatcher->Dispatch("test_tetrahedron_align.comp", testTetraAlignComp);
+
+    std::vector<tetrahedron> outputTets;
+    std::vector<tetrahedron> modifiedInputTets;
+
+    bufferManager->getData(INPUT_TETS, modifiedInputTets);
+    bufferManager->getData(OUTPUT_TETS, outputTets);
+
+    for(int i = 0; i < numTets; i++){
+        tetrahedron originalInput = originalInputTetras[i];
+
+        // test modified input
+        tetrahedron modifiedInput = modifiedInputTets[i];
+        ASSERT_EQ(modifiedInput.v0, originalInput.v0 * 2) << "Invalid modified input";
+        ASSERT_EQ(modifiedInput.v1, originalInput.v1 * 3) << "Invalid modified input";
+        ASSERT_EQ(modifiedInput.v2, originalInput.v2 * 4) << "Invalid modified input";
+        ASSERT_EQ(modifiedInput.v3, originalInput.v3 * 5) << "Invalid modified input";
+        ASSERT_EQ(modifiedInput.restVolume, originalInput.restVolume * 6) << "Invalid modified input";
+
+
+        // test output
+        tetrahedron output = outputTets[i];
+        tetrahedron expected = originalInput;
+        expected.v0 += 1;
+        expected.restVolume += 1.0;
+
+        ASSERT_EQ(expected.v0, output.v0) << "Invalid output";
+        ASSERT_EQ(expected.restVolume, output.restVolume) << "Invalid output";
+
+    }
+}

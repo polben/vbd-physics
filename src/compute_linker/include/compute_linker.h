@@ -21,5 +21,7 @@ private:
 private:
     std::unique_ptr<CppStaticAnalyzer> cppStaticAnalyzer;
     std::unique_ptr<GlslStaticAnalyzer> glslStaticAnalyzer;
+    std::unique_ptr<GlslLexer> lexer;
+
     CodeDependency sharedMathCodeDependencies;
 };

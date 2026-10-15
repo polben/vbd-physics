@@ -17,7 +17,7 @@ SimulationInteration::SimulationInteration(SolverBase* solver){
 void SimulationInteration::Interact(const UserInput* uinput, GraphicsData* debugGraphics){
 
     
-    static double particleProximity = 0.3;
+    static double particleProximity = 0.5;
 
     
 

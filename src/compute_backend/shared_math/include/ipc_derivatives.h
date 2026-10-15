@@ -2,6 +2,7 @@
 
 
 #include "double_math.h"
+#include "ipc_potentials.h"
 
 namespace SharedMath{
 
@@ -48,5 +49,27 @@ namespace SharedMath{
         }else{
             return Gground_gradient * Gground_y * groundStiffness;
         }
+    }
+
+    static dvec3x4 volume_derivative(dvec3 v0, dvec3 v1, dvec3 v2, dvec3 v3, double restVolume, double volumeStiffness){
+        
+        double V = signed_tetrahedron_volume(v0, v1, v2, v3);
+
+        double dEvoldV = volumeStiffness * (V - restVolume);
+
+        dvec3x4 Gvol;
+
+        Gvol.e1 = (1.0 / 6.0) * cross(v2 - v0, v3 - v0);
+        Gvol.e2 = (1.0 / 6.0) * cross(v3 - v0, v1 - v0);
+        Gvol.e3 = (1.0 / 6.0) * cross(v1 - v0, v2 - v0);
+
+        Gvol.e0 = -(Gvol.e1 + Gvol.e2 + Gvol.e3);
+
+        Gvol.e0 *= dEvoldV;
+        Gvol.e1 *= dEvoldV;
+        Gvol.e2 *= dEvoldV;
+        Gvol.e3 *= dEvoldV;
+
+        return Gvol;
     }
 }
