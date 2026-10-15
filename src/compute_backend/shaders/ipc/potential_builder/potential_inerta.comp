@@ -48,7 +48,5 @@ void main()
 
     double inertaPotential = inerta_potential(xi, x0i, v0i, deltatime, m);
 
-    if(m < kMaxMass){
-        potentialEnergy[idx] += inertaPotential;
-    }
+    potentialEnergy[idx] += inertaPotential;
 }

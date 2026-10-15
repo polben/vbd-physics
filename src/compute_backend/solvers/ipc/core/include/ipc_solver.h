@@ -44,6 +44,9 @@ private:
     static constexpr bool kPerformLineSearch = true;
     bool isDescent(const std::string gradient, const std::string step, double* firstOrderGain = nullptr);
 
+    int maxNits = 0;
+    int maxCGs = 0;
+
 private:
     std::unique_ptr<IpcUtils> ipcUtils;
     std::unique_ptr<PotentialBuilder> potentialBuilder;

@@ -61,6 +61,10 @@ add_library(corelibs
     src/compute_backend/shader_utils/src/opengl_shader.cpp
     src/compute_backend/shader_utils/src/shader_parser.cpp
 
+    #logging
+    src/compute_backend/logging/src/logging.cpp
+
+
     # system manager
     src/compute_backend/system_manager/src/system_configuration.cpp
     src/compute_backend/system_manager/src/configuration_evaluator.cpp
@@ -218,6 +222,9 @@ target_include_directories(corelibs PUBLIC
     src/compute_backend/solvers/ipc/core/include
     src/compute_backend/shared_math/include
     src/compute_backend/shared_math/test/shared_test/
+
+    #logging
+    src/compute_backend/logging/include
 
     # system manager
     src/compute_backend/system_manager/include/

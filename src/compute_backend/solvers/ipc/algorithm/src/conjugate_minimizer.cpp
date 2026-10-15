@@ -5,6 +5,7 @@
 #include "compute_utilities.h"
 #include "dispatch_config.h"
 #include "double_math.h"
+#include "logging.h"
 #include "sparse_matrix_vector.h"
 #include <memory>
 
@@ -56,12 +57,12 @@ SolutionStatus ConjugateMinimizer::Solve(const std::string& Ma, const std::strin
 
         if(pMaP <= 0.0 && iteration == 0)
         {
-            std::cerr << "[ConjugateMinimizer::Solve] Non-SPD Hessian on first iteration" << std::endl;
+            LOG_ERROR() << "[ConjugateMinimizer::Solve] Non-SPD Hessian on first iteration";
             return SolutionStatus::FAILURE;
         }
 
         if(pMaP <= 0.0){
-            std::cerr << "[ConjugateMinimizer::Solve] Encountered a Non-SPD iteration=" << iteration << std::endl;
+            LOG_WARN() << "[ConjugateMinimizer::Solve] Encountered a Non-SPD iteration=" << iteration;
             return SolutionStatus::PARTIAL;
         }
 
@@ -81,7 +82,6 @@ SolutionStatus ConjugateMinimizer::Solve(const std::string& Ma, const std::strin
 
         // relative convergence
         if(sqrt(rhoNew) < tolerance * sqrt(rho0)){
-            //std::cout << "cg converged" << std::endl;
             break;
         }
 
@@ -103,7 +103,7 @@ SolutionStatus ConjugateMinimizer::Solve(const std::string& Ma, const std::strin
     }
 
     if(iteration == maxIterations){
-        std::cerr << "[ConjugateMinimizer::Solve] max_iterations reached=" << iteration << std::endl;
+        LOG_WARN() << "[ConjugateMinimizer::Solve] max_iterations reached=" << iteration;
         return SolutionStatus::PARTIAL;
     }
 

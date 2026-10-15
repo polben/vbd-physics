@@ -2,6 +2,7 @@
 
 
 #include "gradient_builder.h"
+#include "logging.h"
 #include "potential_builder.h"
 #include "solver_module.h"
 #include <string>
@@ -37,12 +38,12 @@ public:
 
     void PrintInfo() const {
         if(!success){
-            std::cout << "[LineSearch::Info] [DEBUG] line search iterations=" << iterationsDone << ", alphaFalloff=" << alphaFalloff << ", finalAlpha=" << finalAlpha << std::endl;
-            std::cout << "[LineSearch::Info] [DEBUG] energy (X)=" << GrabEinit() << std::endl;
+            LOG_DEBUG() << "[LineSearch] line search iterations=" << iterationsDone << ", alphaFalloff=" << alphaFalloff << ", finalAlpha=" << finalAlpha;
+            LOG_DEBUG() << "[LineSearch] energy (X)=" << GrabEinit() << std::endl;
             for(int i = 0; i < searchedEnergies.size(); i++){
-                std::cout << "[LineSearch::Info] [DEBUG] trial position=" << i << ", E=" << searchedEnergies[i] << ", gain=" << (GrabEinit() - searchedEnergies[i]) << std::endl;
+                LOG_DEBUG() << "[LineSearch] trial position=" << i << ", E=" << searchedEnergies[i] << ", gain=" << (GrabEinit() - searchedEnergies[i]);
             }
-            std::cout << "[LineSearch::Info] [DEBUG] final step (inf-norm)=" << GrabFinalDisplacement() << std::endl;
+            LOG_DEBUG() << "[LineSearch] final step (inf-norm)=" << GrabFinalDisplacement();
 
             
             if(searchedEnergies.size() > 0){
@@ -61,12 +62,12 @@ public:
                 }
 
                 if(monotonDecrease){
-                    std::cout << "[LineSearch::Info] [WARN] Energy monotonically decreases towards X along DX" << std::endl;
+                    LOG_WARN() << "[LineSearch] Energy monotonically decreases towards X along DX";
                 }
             }
 
         }else if(iterationsDone > 0){
-            std::cout << "[LineSearch::Info] [Success] iterations=" << iterationsDone<< ", energy_difference=" << GrabEnergyDifference() << ", Einit=" << GrabEinit() << ", Efinal=" << GrabEfinal() << std::endl;
+            LOG_INFO() << "[LineSearch] Success, iterations=" << iterationsDone<< ", energy_difference=" << GrabEnergyDifference() << ", Einit=" << GrabEinit() << ", Efinal=" << GrabEfinal();
         }
      
         

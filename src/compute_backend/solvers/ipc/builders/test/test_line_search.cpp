@@ -133,8 +133,9 @@ TEST_F(LineSearchTest, AcceptsTrialWhenEnergyDecreases) {
 
     std::vector<dvec3> dummyData(numElements);
     for(int i = 0; i < numElements; i++){
-        dummyData[i] = dvec3(i);
+        dummyData[i] = dvec3(1);
     }
+    std::vector<dvec3> gradients(numElements, dvec3(-1));
 
     ComputeUtilities::ensureBuffer<dvec3>(X, numElements, bm);
     ComputeUtilities::ensureBuffer<dvec3>(DX, numElements, bm);
@@ -142,7 +143,7 @@ TEST_F(LineSearchTest, AcceptsTrialWhenEnergyDecreases) {
 
     bm->setData(X, dummyData);
     bm->setData(DX, dummyData);
-    bm->setData(G, dummyData);
+    bm->setData(G, gradients);
 
     const auto& lsResult = 
         lineSearch->Search(X, DX, G, 0.5, SimulationSettings(), &mockPotentialBuilder);
@@ -186,6 +187,7 @@ TEST_F(LineSearchTest, FailsWhenDxVanishes) {
     // Initialize buffers.
     std::vector<dvec3> positions(numElements, dvec3(0.0));
     std::vector<dvec3> displacements(numElements, dvec3(1.0));
+    std::vector<dvec3> gradients(numElements, dvec3(-1));
 
     ComputeUtilities::ensureBuffer<dvec3>(X, numElements, bm);
     ComputeUtilities::ensureBuffer<dvec3>(DX, numElements, bm);
@@ -193,7 +195,7 @@ TEST_F(LineSearchTest, FailsWhenDxVanishes) {
 
     bm->setData(X, positions);
     bm->setData(DX, displacements);
-    bm->setData(G, displacements);
+    bm->setData(G, gradients);
 
     auto result = lineSearch->Search(
         X,

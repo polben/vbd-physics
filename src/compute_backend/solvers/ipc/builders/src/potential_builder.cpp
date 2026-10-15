@@ -68,7 +68,7 @@ void PotentialBuilder::InertalPotential(const std::string& X, double deltatime){
     inertalPotentialConfig.Buffer(E_POTENTIAL);
     inertalPotentialConfig.Uniform("numElements", (unsigned int)numNodes);
     inertalPotentialConfig.Uniform("deltatime", (double)deltatime);
-    inertalPotentialConfig.Uniform("kMaxMass", (double)SharedMath::kMaxMass);
+    //inertalPotentialConfig.Uniform("kMaxMass", (double)SharedMath::kMaxMass);
     Dispatcher()->Dispatch("potential_inerta.comp", inertalPotentialConfig);
 
 }

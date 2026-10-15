@@ -40,10 +40,11 @@ bool FemLoader::TransferToSimulation(const FemData* femData, bodyid* outLoadedBo
     std::vector<particleinfo> infos = femData->Infos();
     std::vector<distanceconstraint> distances = femData->Distances();
 
-    float randomVelocityScale = 0.0f; 
-
     for(int i = 0; i < initialVelocities.size(); i++){
-        initialVelocities[i] = float3(0,-100,0) ; //randomVelocity(randomVelocityScale);
+        initialVelocities[i] = 
+            //float3(0, -99,0) ; 
+            //randomVelocity(1000.0);
+            float3(0);
     }
 
     const int bodyIndex = solver->GetLoadedBodies().size();

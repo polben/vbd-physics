@@ -13,4 +13,5 @@ public:
     double groundStiffness = 10000.0;
     double groundHeight = 0.0;
     double springStiffness = 10000.0;
+    double volumeStiffness = 10000.0;
 };
