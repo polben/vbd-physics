@@ -116,8 +116,10 @@ void GradientBuilder::SpringGradient(double deltatime, double springStiffness){
     std::string ranges;
     int numRanges;
 
-    
+    // note: hessian vector product also calls contraction. if the ensure buffer doesnt reset element size (previous commit) this will report an issue in ContractGradients
     ComputeUtilities::RangeContraction(NODAL_INDICES, &ranges, &numRanges, Dispatcher(), &ordering);
+
+    ComputeUtilities::ensureBuffer<dvec3>(GetPotentialGradient(), numNodes, BufferManager());
 
     ContractGradients(NODAL_SPRING_GRADIENTS, ordering, ranges, GetPotentialGradient());
 
@@ -163,6 +165,9 @@ void GradientBuilder::VolumeGradient(const std::string& X, const std::string& TE
     int numRanges;
 
     ComputeUtilities::RangeContraction(NODE_INDICES, &ranges, &numRanges, Dispatcher(), &ordering);
+
+    ComputeUtilities::ensureBuffer<dvec3>(GetPotentialGradient(), numNodes, BufferManager());
+
 
     ContractGradients(NODE_GRADIENTS, ordering, ranges, GetPotentialGradient());
 

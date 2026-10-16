@@ -1667,6 +1667,7 @@ public:
         if(requiredNumElements > numElementsHelper){
             bufferManager->AppendData(requiredBufferName, std::vector<T>(requiredNumElements - numElementsHelper));
         }else{
+            // todo: note: take deeper consideration how we want the lazy buffer evaulations
             bufferManager->UpdateElements(requiredBufferName, requiredNumElements);
         }
     }
