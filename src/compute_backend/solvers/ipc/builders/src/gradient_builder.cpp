@@ -5,6 +5,7 @@
 #include "dispatch_config.h"
 #include "double_math.h"
 #include "ipc_utils.h"
+#include "logging.h"
 #include "solver_module.h"
 
 #include "ipc_solver.h"
@@ -144,5 +145,25 @@ void GradientBuilder::GroundFieldGradient(double deltatime, double groundHeight,
     groundFieldGradient.Uniform("groundStiffness", (double)groundStiffness);
     groundFieldGradient.Uniform("groundHeight", (double)groundHeight);
     Dispatcher()->Dispatch("gradient_ground_field.comp", groundFieldGradient);
+}
+
+
+void GradientBuilder::ContractGradients(std::string& SRC_GRADIENTS, std::string& SRC_INDICES, const std::string& DST_GRADIENTS){
+    int numGradientsSrc = BufferManager()->NumElements(SRC_GRADIENTS);
+    int numIndicesSrc = BufferManager()->NumElements(SRC_INDICES);
+    int numGradientsDst = BufferManager()->NumElements(DST_GRADIENTS);
+
+    if(numGradientsSrc != numIndicesSrc){
+        LOG_ERROR() << "Contract gradients invalid parameters";
+        return;
+    }
+
+    std::string ORDERING = "gradientBuilderGradientOrdering";
+    ComputeUtilities::ensureBuffer<unsigned int>(ORDERING, numGradientsSrc, BufferManager());
+    ComputeUtilities::IndexBuffer(ORDERING, Dispatcher());
+
+    ComputeUtilities::Radix(SRC_INDICES, ORDERING, Dispatcher(), numIndicesSrc);
+
+
 }
 

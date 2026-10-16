@@ -1,0 +1,54 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numKeys;
+uniform uint numRanges;
+
+struct rowrange
+{
+    uint row;
+    uint begin;
+    uint end;
+};
+
+layout(std430, binding = 0) readonly buffer RowStarts
+{
+    uint rangeStarts[];
+};
+
+layout(std430, binding = 1) readonly buffer SortedRows
+{
+    uint keys[];
+};
+
+layout(std430, binding = 2) writeonly buffer RowRanges
+{
+    range ranges[];
+};
+
+void main()
+{
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= numRanges)
+    {
+        return;
+    }
+
+    uint begin = rangeStarts[idx];
+    uint end;
+
+    if (idx + 1 < numRanges)
+    {
+        end = rangeStarts[idx + 1];
+    }
+    else
+    {
+        end = numKeys;
+    }
+
+    ranges[idx].key = keys[begin];
+    ranges[idx].start = begin;
+    ranges[idx].end = end;
+}

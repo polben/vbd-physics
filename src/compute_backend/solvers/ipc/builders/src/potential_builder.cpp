@@ -196,7 +196,7 @@ void PotentialBuilder::VolumePotential(const std::string& X, const std::string& 
     DispatchConfig volumePotentialConfig(numTets);
     volumePotentialConfig.Buffer(TETS); // tetrahedra
     volumePotentialConfig.Buffer(X); //x
-    // todo: improtant: note: i can comment out the EPOTENTIAL here, and i get no warning
+    // todo: improtant: note: i can comment out the E_POTENTIAL here, and i get no warning or error initially
     volumePotentialConfig.Buffer(E_POTENTIAL); // energies
     volumePotentialConfig.Uniform("numTets", (unsigned int)numTets);
     volumePotentialConfig.Uniform("deltatime", (double)deltatime);

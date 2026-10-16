@@ -7,6 +7,7 @@
 #include "shared_test.h"
 #include "test_context.h"
 #include <gtest/gtest.h>
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -33,7 +34,121 @@ protected:
         
 
     }
+
+    void ValidateRangeContraction(const std::vector<unsigned int>& input);
+
+
 };
+
+TEST_F(ComputeUltilityTest, TestRangeContractionSmallInputs)
+{
+    const std::vector<std::vector<unsigned int>> testCases = {
+        // Minimal input.
+        {42},
+
+        // All unique: every element starts a new range.
+        {5, 3, 1, 4, 2},
+
+        // All identical: only one range.
+        {7, 7, 7, 7, 7},
+
+        // One range followed by another, with uneven lengths.
+        {3, 3, 3, 1, 1, 2},
+
+        // Alternating duplicates: tests range flags after sorting.
+        {2, 1, 2, 1, 2, 1},
+
+        // Every key occurs multiple times, in arbitrary order.
+        {4, 2, 3, 2, 4, 3, 2, 4},
+
+        // Zero is a valid key and should form its own range.
+        {1, 0, 1, 0, 0, 2},
+
+        // Unsigned extremes: catches signed comparisons and radix issues.
+        {std::numeric_limits<unsigned int>::max(), 0, std::numeric_limits<unsigned int>::max() - 1, 0, std::numeric_limits<unsigned int>::max()},
+
+        // Many ranges, with the final range containing duplicates.
+        {6, 1, 5, 2, 4, 3, 6, 6},
+
+        // A single distinct key surrounded by another repeated key.
+        {2, 2, 1, 2, 2, 2}
+    };
+
+    for (size_t i = 0; i < testCases.size(); ++i)
+    {
+        SCOPED_TRACE("testCase = " + std::to_string(i));
+        ValidateRangeContraction(testCases[i]);
+    }
+}
+
+TEST_F(ComputeUltilityTest, TestRangeContractionLargeInputs)
+{
+    const std::vector<unsigned int> testSizes = {
+        63, 64, 65,
+        127, 128, 129,
+        1024, 4096, 10000
+    };
+
+    for (unsigned int numKeys : testSizes)
+    {
+        SCOPED_TRACE("numKeys = " + std::to_string(numKeys));
+
+        // Case 1: Many duplicates, producing relatively few ranges.
+        {
+            std::vector<unsigned int> input(numKeys);
+
+            for (unsigned int i = 0; i < numKeys; ++i)
+            {
+                input[i] = (i * 37u + 17u) % 13u;
+            }
+
+            SCOPED_TRACE("pattern = many duplicates");
+            ValidateRangeContraction(input);
+        }
+
+        // Case 2: Every key is unique, producing numKeys ranges.
+        {
+            std::vector<unsigned int> input(numKeys);
+
+            for (unsigned int i = 0; i < numKeys; ++i)
+            {
+                input[i] = numKeys - i;
+            }
+
+            SCOPED_TRACE("pattern = all unique");
+            ValidateRangeContraction(input);
+        }
+
+        // Case 3: Long runs of duplicates, with irregular run lengths.
+        {
+            std::vector<unsigned int> input;
+            input.reserve(numKeys);
+
+            unsigned int key = 0;
+
+            while (input.size() < numKeys)
+            {
+                const unsigned int runLength = 1u + (key * 7u) % 31u;
+
+                for (unsigned int j = 0;
+                     j < runLength && input.size() < numKeys;
+                     ++j)
+                {
+                    input.push_back(key);
+                }
+
+                ++key;
+            }
+
+            // Reverse the runs' order to exercise sorting.
+            std::reverse(input.begin(), input.end());
+
+            SCOPED_TRACE("pattern = duplicate runs");
+            ValidateRangeContraction(input);
+        }
+    }
+}
+
 
 TEST_F(ComputeUltilityTest, ReadValueAt)
 {
@@ -746,4 +861,241 @@ TEST_F(ComputeUltilityTest, TestSetDataIndexedParticleInfo) {
     }
 }
 
+void ComputeUltilityTest::ValidateRangeContraction(const std::vector<unsigned int>& input)
+{
+    ASSERT_FALSE(input.empty());
+
+    const unsigned int numKeys =
+        static_cast<unsigned int>(input.size());
+
+    // ---------------------------------------------------------
+    // 1. Prepare buffers and run RangeContraction.
+    // ---------------------------------------------------------
+
+    const std::string KEYS = "rangeContractionTestKeys";
+
+    std::string RANGES;
+    std::string ORDERING;
+    std::string RANGE_FLAGS;
+    std::string RANGE_FLAG_PREFIXES;
+    std::string RANGE_STARTS;
+
+    int numRanges = -1;
+
+    ComputeUtilities::ensureBuffer<unsigned int>(
+        KEYS, numKeys, bufferManager.get());
+
+    bufferManager->setData(KEYS, input);
+
+    ComputeUtilities::RangeContraction(
+        const_cast<std::string&>(KEYS),
+        &RANGES,
+        computeDispatcher.get(),
+        &ORDERING,
+        &RANGE_FLAGS,
+        &RANGE_FLAG_PREFIXES,
+        &RANGE_STARTS,
+        &numRanges);
+
+    // ---------------------------------------------------------
+    // 2. Build CPU reference: sorted keys and ordering.
+    // ---------------------------------------------------------
+
+    std::vector<unsigned int> expectedOrdering(numKeys);
+
+    std::iota(
+        expectedOrdering.begin(),
+        expectedOrdering.end(),
+        0u);
+
+    std::stable_sort(
+        expectedOrdering.begin(),
+        expectedOrdering.end(),
+        [&](unsigned int a, unsigned int b)
+        {
+            return input[a] < input[b];
+        });
+
+    std::vector<unsigned int> expectedKeys(numKeys);
+
+    for (unsigned int i = 0; i < numKeys; ++i)
+    {
+        expectedKeys[i] = input[expectedOrdering[i]];
+    }
+
+    // ---------------------------------------------------------
+    // 3. Build CPU reference: range flags.
+    // ---------------------------------------------------------
+
+    std::vector<unsigned int> expectedFlags(numKeys, 0u);
+
+    for (unsigned int i = 0; i < numKeys; ++i)
+    {
+        if (i == 0 || expectedKeys[i] != expectedKeys[i - 1])
+        {
+            expectedFlags[i] = 1u;
+        }
+    }
+
+    // ---------------------------------------------------------
+    // 4. Build CPU reference: exclusive prefix sums.
+    // ---------------------------------------------------------
+
+    std::vector<unsigned int> expectedPrefixes(numKeys);
+
+    unsigned int prefix = 0;
+
+    for (unsigned int i = 0; i < numKeys; ++i)
+    {
+        expectedPrefixes[i] = prefix;
+        prefix += expectedFlags[i];
+    }
+
+    // ---------------------------------------------------------
+    // 5. Build CPU reference: range starts and ranges.
+    // ---------------------------------------------------------
+
+    std::vector<unsigned int> expectedStarts;
+    std::vector<range> expectedRanges;
+
+    for (unsigned int i = 0; i < numKeys; ++i)
+    {
+        if (expectedFlags[i] == 0)
+            continue;
+
+        const unsigned int begin = i;
+
+        unsigned int end = begin + 1;
+
+        while (end < numKeys &&
+               expectedKeys[end] == expectedKeys[begin])
+        {
+            ++end;
+        }
+
+        expectedStarts.push_back(begin);
+
+        range r{};
+        r.key = expectedKeys[begin];
+        r.start = begin;
+        r.end = end;
+
+        expectedRanges.push_back(r);
+    }
+
+    // ---------------------------------------------------------
+    // 6. Validate number of ranges.
+    // ---------------------------------------------------------
+
+    ASSERT_EQ(numRanges, expectedRanges.size())
+        << "Incorrect number of ranges";
+
+    // ---------------------------------------------------------
+    // 7. Validate sorted keys.
+    // ---------------------------------------------------------
+
+    std::vector<unsigned int> actualKeys;
+    bufferManager->getData(KEYS, actualKeys);
+
+    ASSERT_GE(actualKeys.size(), numKeys);
+
+    for (unsigned int i = 0; i < numKeys; ++i)
+    {
+        EXPECT_EQ(actualKeys[i], expectedKeys[i])
+            << "Sorted key mismatch at index " << i;
+    }
+
+    // ---------------------------------------------------------
+    // 8. Validate ordering.
+    // ---------------------------------------------------------
+
+    std::vector<unsigned int> actualOrdering;
+    bufferManager->getData(ORDERING, actualOrdering);
+
+    ASSERT_GE(actualOrdering.size(), numKeys);
+
+    for (unsigned int i = 0; i < numKeys; ++i)
+    {
+        EXPECT_EQ(actualOrdering[i], expectedOrdering[i])
+            << "Ordering mismatch at index " << i;
+    }
+
+    // ---------------------------------------------------------
+    // 9. Validate range flags.
+    // ---------------------------------------------------------
+
+    std::vector<unsigned int> actualFlags;
+    bufferManager->getData(RANGE_FLAGS, actualFlags);
+
+    ASSERT_GE(actualFlags.size(), numKeys);
+
+    for (unsigned int i = 0; i < numKeys; ++i)
+    {
+        EXPECT_EQ(actualFlags[i], expectedFlags[i])
+            << "Range flag mismatch at index " << i;
+    }
+
+    // ---------------------------------------------------------
+    // 10. Validate exclusive prefix sums.
+    // ---------------------------------------------------------
+
+    std::vector<unsigned int> actualPrefixes;
+    bufferManager->getData(
+        RANGE_FLAG_PREFIXES, actualPrefixes);
+
+    ASSERT_GE(actualPrefixes.size(), numKeys);
+
+    for (unsigned int i = 0; i < numKeys; ++i)
+    {
+        EXPECT_EQ(actualPrefixes[i], expectedPrefixes[i])
+            << "Prefix sum mismatch at index " << i;
+    }
+
+    // ---------------------------------------------------------
+    // 11. Validate range starts.
+    // ---------------------------------------------------------
+
+    std::vector<unsigned int> actualStarts;
+    bufferManager->getData(RANGE_STARTS, actualStarts);
+
+    ASSERT_GE(actualStarts.size(), expectedStarts.size());
+
+    for (size_t i = 0; i < expectedStarts.size(); ++i)
+    {
+        EXPECT_EQ(actualStarts[i], expectedStarts[i])
+            << "Range start mismatch at index " << i;
+    }
+
+    // ---------------------------------------------------------
+    // 12. Validate constructed ranges.
+    // ---------------------------------------------------------
+
+    std::vector<range> actualRanges;
+    bufferManager->getData(RANGES, actualRanges);
+
+    ASSERT_GE(actualRanges.size(), expectedRanges.size());
+
+    for (size_t i = 0; i < expectedRanges.size(); ++i)
+    {
+        SCOPED_TRACE("range index = " + std::to_string(i));
+
+        EXPECT_EQ(actualRanges[i].key, expectedRanges[i].key);
+        EXPECT_EQ(actualRanges[i].start, expectedRanges[i].start);
+        EXPECT_EQ(actualRanges[i].end, expectedRanges[i].end);
+
+        EXPECT_LT(actualRanges[i].start, actualRanges[i].end);
+
+        EXPECT_EQ(
+            actualRanges[i].key,
+            actualKeys[actualRanges[i].start]);
+
+        for (unsigned int j = actualRanges[i].start;
+             j < actualRanges[i].end;
+             ++j)
+        {
+            EXPECT_EQ(actualKeys[j], actualRanges[i].key)
+                << "Range contains an unexpected key";
+        }
+    }
+}
 

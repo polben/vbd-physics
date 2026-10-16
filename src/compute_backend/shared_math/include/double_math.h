@@ -213,3 +213,9 @@ struct tetrahedron{
     int v3;
     double restVolume;
 };
+
+struct range{
+    unsigned int key;
+    unsigned int start;
+    unsigned int end;
+};

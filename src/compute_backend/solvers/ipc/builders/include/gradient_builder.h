@@ -25,8 +25,11 @@ public:
     void InertalGradient(double deltatime);
     void GravityGradient(double deltatime, dvec3 gravity);
     void SpringGradient(double deltatime, double springStiffness);
+    void VolumeGradient(const std::string& X, const std::string& TETS, double deltatime, double volumeStiffness);
     void GroundFieldGradient(double deltatime, double groundHeight, double groundStiffness);
     
+    void ContractGradients(std::string& SRC_GRADIENTS, std::string& SRC_INDICES, const std::string& DST_GRADIENTS);
+
     std::string GetPotentialGradient() { return POTENTIAL_GRADIENT; }
     std::string GetBarrierGradient() { return BARRIER_GRADIENT; }
     std::string GetIpcGradient() { return COMBINED_GRADIENT; }
@@ -34,6 +37,8 @@ private:
     std::string POTENTIAL_GRADIENT = "potentialGradientBuffer";
     std::string BARRIER_GRADIENT = "barrierGradientBuffer";
     std::string COMBINED_GRADIENT = "combinedGradientBuffer";
+
+    std::string TMP_GRADIENT = "gradientBuilderTmpGradients";
 
     
 };

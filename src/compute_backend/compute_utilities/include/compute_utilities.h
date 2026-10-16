@@ -6,7 +6,9 @@
 #include "compute_dispatcher.h"
 #include "dispatch_config.h"
 #include "double_math.h"
+#include "logging.h"
 #include "scalars_math.h"
+#include "sparse_matrix_vector.h"
 
 #include <algorithm>
 #include <chrono>
@@ -33,6 +35,111 @@ class ComputeUtilities{
 
 
 public:
+
+static void RangeContraction(std::string& SORT_KEYS, std::string* OUT_RANGES, ComputeDispatcher* dispatcher,
+    std::string* OUT_ORDERING = nullptr,
+    std::string* OUT_RANGE_FLAGS = nullptr,
+    std::string* OUT_RANGE_FLAG_PREFIXES = nullptr,
+    std::string* OUT_RANGE_STARTS = nullptr,
+    int* OUT_NUM_RANGES = nullptr
+){
+
+    const auto& bm = dispatcher->GetBufferManager();
+
+    int numKeys = bm->NumElements(SORT_KEYS);
+
+    std::string ORDERING = "rangeContractionOrdering";
+    if(OUT_ORDERING){
+        *OUT_ORDERING = ORDERING;
+    }
+
+    ComputeUtilities::ensureBuffer<unsigned int>(ORDERING, numKeys, bm);
+    ComputeUtilities::IndexBuffer(ORDERING, dispatcher);
+
+    ComputeUtilities::Radix(SORT_KEYS, ORDERING, dispatcher, numKeys);
+
+    std::string RANGE_FLAGS = "rangeContractionRangeFlags";
+    if(OUT_RANGE_FLAGS){
+        *OUT_RANGE_FLAGS = RANGE_FLAGS;
+    }
+
+    ComputeUtilities::ensureBuffer<unsigned int>(RANGE_FLAGS, numKeys, bm);
+
+    DispatchConfig rangeFlagConfig(numKeys);
+    rangeFlagConfig.Buffer(SORT_KEYS);
+    rangeFlagConfig.Buffer(RANGE_FLAGS);
+    rangeFlagConfig.Uniform("numElements", (unsigned int)numKeys);
+    dispatcher->Dispatch("determine_range_flags.comp", rangeFlagConfig);
+
+    std::string RANGE_FLAG_PREFIXES = "rangeContractionFlagPrefixBuffer";
+    if(OUT_RANGE_FLAG_PREFIXES){
+        *OUT_RANGE_FLAG_PREFIXES = RANGE_FLAG_PREFIXES;
+    }
+
+    ComputeUtilities::ensureBuffer<unsigned int>(RANGE_FLAG_PREFIXES, numKeys, bm);
+
+    ComputeUtilities::PrefixScan(RANGE_FLAGS, RANGE_FLAG_PREFIXES, numKeys, 1, dispatcher);
+
+    int numRanges = 0;
+
+    if (numKeys > 0)
+    {
+        unsigned int lastPrefix = ComputeUtilities::ReadValueAt<unsigned int>(
+            numKeys - 1,
+            RANGE_FLAG_PREFIXES,
+            bm
+        );
+
+        unsigned int lastFlag = ComputeUtilities::ReadValueAt<unsigned int>(
+            numKeys - 1,
+            RANGE_FLAGS,
+            bm
+        );
+
+        numRanges = static_cast<int>(lastPrefix + lastFlag);
+    }
+
+    if(numRanges <= 0){
+        LOG_ERROR() << "Invalid parameters in range contraction";
+        return;
+    }
+
+    if(OUT_NUM_RANGES){
+        *OUT_NUM_RANGES = numRanges;
+    }
+
+    std::string RANGE_STARTS = "rangeContractionRangeStarts";
+    if(OUT_RANGE_STARTS){
+        *OUT_RANGE_STARTS = RANGE_STARTS;
+    }
+
+    ComputeUtilities::ensureBuffer<unsigned int>(RANGE_STARTS, numRanges, bm);
+
+    DispatchConfig scatterRowStartsConfig(numKeys);
+    scatterRowStartsConfig.Buffer(RANGE_FLAGS);
+    scatterRowStartsConfig.Buffer(RANGE_FLAG_PREFIXES);
+    scatterRowStartsConfig.Buffer(RANGE_STARTS);
+    scatterRowStartsConfig.Uniform("numKeys", (unsigned int)numKeys);
+    dispatcher->Dispatch("scatter_ranges.comp", scatterRowStartsConfig);
+
+    std::string RANGES = "rangeContractionRanges";
+    if(OUT_RANGES){
+        *OUT_RANGES = RANGES;
+    }
+
+    // construct row ranges
+    // (0,0,3), (2,3,4), (3,4,5), (9,5,...), ... 
+    ComputeUtilities::ensureBuffer<range>(RANGES, numRanges, bm);
+
+    DispatchConfig constructRangeConfig(numRanges);
+    constructRangeConfig.Buffer(RANGE_STARTS);
+    constructRangeConfig.Buffer(SORT_KEYS);
+    constructRangeConfig.Buffer(RANGES);
+    constructRangeConfig.Uniform("numKeys", (unsigned int)numKeys);
+    constructRangeConfig.Uniform("numRanges", (unsigned int)numRanges);
+    dispatcher->Dispatch("construct_ranges.comp", constructRangeConfig);
+
+}
 
 template<typename T>
 [[nodiscard]]
