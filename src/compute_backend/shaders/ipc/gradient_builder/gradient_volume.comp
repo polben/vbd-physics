@@ -1,0 +1,61 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numTets;
+uniform double deltatime;
+uniform double volumeStiffness;
+
+layout(std430, binding = 0) readonly buffer CurrentPositions
+{
+    dvec3 x[];
+};
+
+layout(std430, binding = 1) readonly buffer TetrahedronBuffer
+{
+    tetrahedron tets[];
+};
+
+layout(std430, binding = 2) writeonly buffer NodalGradients
+{
+    dvec3 nodalGradients[];
+};
+
+layout(std430, binding = 3) writeonly buffer NodalIndices
+{
+    uint nodalIndices[];
+};
+
+void main()
+{
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= numTets){
+        return;
+    }
+
+    tetrahedron t = tets[idx];
+
+    dvec3 v0 = x[t.v0];
+    dvec3 v1 = x[t.v1];
+    dvec3 v2 = x[t.v2];
+    dvec3 v3 = x[t.v3];
+    double restVolume = double(t.restVolume);
+
+    dvec3x4 volumeGradient = volume_derivative(v0, v1, v2, v3, restVolume, volumeStiffness);
+
+    dvec3 Gv0 = volumeGradient.e0 * deltatime * deltatime;
+    dvec3 Gv1 = volumeGradient.e1 * deltatime * deltatime;
+    dvec3 Gv2 = volumeGradient.e2 * deltatime * deltatime;
+    dvec3 Gv3 = volumeGradient.e3 * deltatime * deltatime;
+
+    nodalGradients[idx * 4 + 0] = Gv0;
+    nodalGradients[idx * 4 + 1] = Gv1;
+    nodalGradients[idx * 4 + 2] = Gv2;
+    nodalGradients[idx * 4 + 3] = Gv3;
+
+    nodalIndices[idx * 4 + 0] = uint(t.v0);
+    nodalIndices[idx * 4 + 1] = uint(t.v1);
+    nodalIndices[idx * 4 + 2] = uint(t.v2);
+    nodalIndices[idx * 4 + 3] = uint(t.v3);
+}

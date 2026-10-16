@@ -887,15 +887,16 @@ void ComputeUltilityTest::ValidateRangeContraction(const std::vector<unsigned in
 
     bufferManager->setData(KEYS, input);
 
+    
     ComputeUtilities::RangeContraction(
         const_cast<std::string&>(KEYS),
         &RANGES,
+        &numRanges,
         computeDispatcher.get(),
         &ORDERING,
         &RANGE_FLAGS,
         &RANGE_FLAG_PREFIXES,
-        &RANGE_STARTS,
-        &numRanges);
+        &RANGE_STARTS);
 
     // ---------------------------------------------------------
     // 2. Build CPU reference: sorted keys and ordering.

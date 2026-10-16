@@ -112,23 +112,14 @@ void GradientBuilder::SpringGradient(double deltatime, double springStiffness){
     springGradientConfig.Uniform("springStiffness", (double)springStiffness);
     Dispatcher()->Dispatch("gradient_spring.comp", springGradientConfig);
 
-    std::string NODAL_ORDERING = "springGradientReorderIndices";
-    ComputeUtilities::ensureBuffer<unsigned int>(NODAL_ORDERING, kNumSpringNodals, BufferManager());
-    ComputeUtilities::IndexBuffer(NODAL_ORDERING, Dispatcher());
+    std::string ordering;
+    std::string ranges;
+    int numRanges;
 
-    ComputeUtilities::Radix(NODAL_INDICES, NODAL_ORDERING, Dispatcher(), kNumSpringNodals);
-    // 0,0,0,0,0,1,1,3,3,4,5,6...
+    
+    ComputeUtilities::RangeContraction(NODAL_INDICES, &ranges, &numRanges, Dispatcher(), &ordering);
 
-    ComputeUtilities::ensureBuffer<dvec3>(GetPotentialGradient(), numNodes, BufferManager());
-
-    DispatchConfig sumNodalGradientsConfig(numNodes);
-    sumNodalGradientsConfig.Buffer(NODAL_INDICES);
-    sumNodalGradientsConfig.Buffer(NODAL_ORDERING);
-    sumNodalGradientsConfig.Buffer(NODAL_SPRING_GRADIENTS);
-    sumNodalGradientsConfig.Buffer(POTENTIAL_GRADIENT);
-    sumNodalGradientsConfig.Uniform("numElements", (unsigned int)numNodes);
-    sumNodalGradientsConfig.Uniform("maxIdx", (unsigned int)kNumSpringNodals);
-    Dispatcher()->Dispatch("condense_spring_gradient.comp", sumNodalGradientsConfig);
+    ContractGradients(NODAL_SPRING_GRADIENTS, ordering, ranges, GetPotentialGradient());
 
 }
 
@@ -147,23 +138,63 @@ void GradientBuilder::GroundFieldGradient(double deltatime, double groundHeight,
     Dispatcher()->Dispatch("gradient_ground_field.comp", groundFieldGradient);
 }
 
+void GradientBuilder::VolumeGradient(const std::string& X, const std::string& TETS, double deltatime, double volumeStiffness){
+    int numTets = BufferManager()->NumElements(TETS);
+    int numNodes = BufferManager()->NumElements(X);
 
-void GradientBuilder::ContractGradients(std::string& SRC_GRADIENTS, std::string& SRC_INDICES, const std::string& DST_GRADIENTS){
+    std::string NODE_GRADIENTS = "gradientBuilderVolumeGradients";
+    std::string NODE_INDICES = "gradientBuilderVolumeGradients";
+
+    ComputeUtilities::ensureBuffer<dvec3>(NODE_GRADIENTS, numTets * 4, BufferManager());
+    ComputeUtilities::ensureBuffer<unsigned int>(NODE_INDICES, numTets * 4, BufferManager());
+
+    DispatchConfig volumeGradientConfig(numTets);
+    volumeGradientConfig.Buffer(X);
+    volumeGradientConfig.Buffer(TETS);
+    volumeGradientConfig.Buffer(NODE_GRADIENTS);
+    volumeGradientConfig.Buffer(NODE_INDICES);
+    volumeGradientConfig.Uniform("numTets", (unsigned int)numTets);
+    volumeGradientConfig.Uniform("deltatime", (double)deltatime);
+    volumeGradientConfig.Uniform("volumeStiffness", (double)volumeStiffness);
+    Dispatcher()->Dispatch("gradient_volume.comp", volumeGradientConfig);
+
+    std::string ordering;
+    std::string ranges;
+    int numRanges;
+
+    ComputeUtilities::RangeContraction(NODE_INDICES, &ranges, &numRanges, Dispatcher(), &ordering);
+
+    ContractGradients(NODE_GRADIENTS, ordering, ranges, GetPotentialGradient());
+
+}
+
+// todo: important: bug: if some elements are deleted from the simulation, input buffers will report unchanged sizes, unless num elements explicitly track it in buffer manager
+
+void GradientBuilder::ContractGradients(std::string& SRC_GRADIENTS, std::string& ORDERING, std::string& RANGES, const std::string& DST_GRADIENTS){
     int numGradientsSrc = BufferManager()->NumElements(SRC_GRADIENTS);
-    int numIndicesSrc = BufferManager()->NumElements(SRC_INDICES);
+    int numOrdering = BufferManager()->NumElements(ORDERING);
+    int numRanges = BufferManager()->NumElements(RANGES);
     int numGradientsDst = BufferManager()->NumElements(DST_GRADIENTS);
 
-    if(numGradientsSrc != numIndicesSrc){
-        LOG_ERROR() << "Contract gradients invalid parameters";
+    if(numGradientsSrc != numOrdering){
+        LOG_ERROR() << "Contract gradients: numOrdering=" << numOrdering << ", numGradientsSrc=" << numGradientsSrc;
         return;
     }
 
-    std::string ORDERING = "gradientBuilderGradientOrdering";
-    ComputeUtilities::ensureBuffer<unsigned int>(ORDERING, numGradientsSrc, BufferManager());
-    ComputeUtilities::IndexBuffer(ORDERING, Dispatcher());
+    if(numRanges > numGradientsSrc){
+        LOG_ERROR() << "Contract gradients invalid parameters: Ranges";
+        return;
+    }
 
-    ComputeUtilities::Radix(SRC_INDICES, ORDERING, Dispatcher(), numIndicesSrc);
 
+    DispatchConfig gradientContractionConfig(numRanges);
+    gradientContractionConfig.Buffer(SRC_GRADIENTS);
+    gradientContractionConfig.Buffer(ORDERING);
+    gradientContractionConfig.Buffer(RANGES);
+    gradientContractionConfig.Buffer(DST_GRADIENTS);
+    gradientContractionConfig.Uniform("numRanges", (unsigned int)numRanges);
+    gradientContractionConfig.Uniform("maxSrcGradients", (unsigned int)numGradientsSrc);
+    Dispatcher()->Dispatch("gradient_contract.comp", gradientContractionConfig);
 
 }
 

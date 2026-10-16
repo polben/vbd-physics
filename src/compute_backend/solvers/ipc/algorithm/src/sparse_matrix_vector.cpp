@@ -23,7 +23,9 @@ void SparseMatrixVector::SortMatrix(const std::string& MATRIX){
     copyColumnIdxConfig.Uniform("numHessianEntries", (unsigned int)numHessianEntries);
     Dispatcher()->Dispatch("copy_hvp_row.comp", copyColumnIdxConfig);
 
-    ComputeUtilities::RangeContraction(SORTED_ROW_INDICES, &ROW_RANGES, Dispatcher(),
+    int numRanges;
+
+    ComputeUtilities::RangeContraction(SORTED_ROW_INDICES, &ROW_RANGES, &numRanges, Dispatcher(),
         &SORTING_INDICES);
 
     ComputeUtilities::ensureBuffer<idmat3>(REORDERED_HESSIAN, numHessianEntries, bm);

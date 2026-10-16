@@ -28,7 +28,7 @@ public:
     void VolumeGradient(const std::string& X, const std::string& TETS, double deltatime, double volumeStiffness);
     void GroundFieldGradient(double deltatime, double groundHeight, double groundStiffness);
     
-    void ContractGradients(std::string& SRC_GRADIENTS, std::string& SRC_INDICES, const std::string& DST_GRADIENTS);
+    void ContractGradients(std::string& SRC_GRADIENTS, std::string& ORDERING, std::string& RANGES, const std::string& DST_GRADIENTS);
 
     std::string GetPotentialGradient() { return POTENTIAL_GRADIENT; }
     std::string GetBarrierGradient() { return BARRIER_GRADIENT; }

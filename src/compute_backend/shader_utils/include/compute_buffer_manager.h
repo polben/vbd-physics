@@ -21,7 +21,15 @@ public:
 
     bool hasBuffer(const std::string& bufferName);
 
-    
+    void UpdateElements(const std::string& bufferName, int newNumElements){
+        if (!hasBuffer(bufferName))
+        {
+            std::cout << "Set element count failed, no such buffer: " << bufferName << std::endl;
+            return;
+        }
+
+        bufferSizes[bufferName] = newNumElements;
+    }
 
     bool getBufferId(std::string bufferName, GLuint& idOut);
 

@@ -36,27 +36,26 @@ class ComputeUtilities{
 
 public:
 
-static void RangeContraction(std::string& SORT_KEYS, std::string* OUT_RANGES, ComputeDispatcher* dispatcher,
-    std::string* OUT_ORDERING = nullptr,
+static void RangeContraction(std::string& SORT_KEYS, std::string* OUT_RANGES, int* OUT_NUM_RANGES, ComputeDispatcher* dispatcher,
+    std::string* OUT_PERMUTATION = nullptr,
     std::string* OUT_RANGE_FLAGS = nullptr,
     std::string* OUT_RANGE_FLAG_PREFIXES = nullptr,
-    std::string* OUT_RANGE_STARTS = nullptr,
-    int* OUT_NUM_RANGES = nullptr
+    std::string* OUT_RANGE_STARTS = nullptr
 ){
 
     const auto& bm = dispatcher->GetBufferManager();
 
     int numKeys = bm->NumElements(SORT_KEYS);
 
-    std::string ORDERING = "rangeContractionOrdering";
-    if(OUT_ORDERING){
-        *OUT_ORDERING = ORDERING;
+    std::string PERMUTATION = "rangeContractionOrdering";
+    if(OUT_PERMUTATION){
+        *OUT_PERMUTATION = PERMUTATION;
     }
 
-    ComputeUtilities::ensureBuffer<unsigned int>(ORDERING, numKeys, bm);
-    ComputeUtilities::IndexBuffer(ORDERING, dispatcher);
+    ComputeUtilities::ensureBuffer<unsigned int>(PERMUTATION, numKeys, bm);
+    ComputeUtilities::IndexBuffer(PERMUTATION, dispatcher);
 
-    ComputeUtilities::Radix(SORT_KEYS, ORDERING, dispatcher, numKeys);
+    ComputeUtilities::Radix(SORT_KEYS, PERMUTATION, dispatcher, numKeys);
 
     std::string RANGE_FLAGS = "rangeContractionRangeFlags";
     if(OUT_RANGE_FLAGS){
@@ -1667,6 +1666,8 @@ public:
 
         if(requiredNumElements > numElementsHelper){
             bufferManager->AppendData(requiredBufferName, std::vector<T>(requiredNumElements - numElementsHelper));
+        }else{
+            bufferManager->UpdateElements(requiredBufferName, requiredNumElements);
         }
     }
 

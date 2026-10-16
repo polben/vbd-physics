@@ -195,66 +195,70 @@ TEST_F(GradientBuilderTest, TestGroundFieldGradient)
 
 TEST_F(GradientBuilderTest, TestSpringGradient)
 {
-    int numElements = 1000;
-    
-    ComputeBufferManager* bm = solver->BufferManager();
+    int repeats = 2;
 
-    std::vector<dvec3> position(numElements);
-    for(int i = 0; i < numElements; i++){
-        position[i] = dvec3(i - numElements / 2.0);
-    }
+    for(int r = repeats; r > 0; r--){
+        int numElements = 100 * r;
+        
+        ComputeBufferManager* bm = solver->BufferManager();
 
-    std::vector<spring> springs;
-    for(int i = 0; i < numElements; i++){
-        for(int j = 0; j < numElements; j++){
-            if(i == j){
-                continue;
+        std::vector<dvec3> position(numElements);
+        for(int i = 0; i < numElements; i++){
+            position[i] = dvec3(i - numElements / 2.0);
+        }
+
+        std::vector<spring> springs;
+        for(int i = 0; i < numElements; i++){
+            for(int j = 0; j < numElements; j++){
+                if(i == j){
+                    continue;
+                }
+
+                dvec3 p0 = position[i];
+                dvec3 p1 = position[j];
+                double dist = length(p0 - p1);
+                spring s;
+                s.a = i;
+                s.b = j;
+                s.dist = dist / 2;
+                springs.push_back(s);
             }
+        }
 
-            dvec3 p0 = position[i];
-            dvec3 p1 = position[j];
-            double dist = length(p0 - p1);
-            spring s;
-            s.a = i;
-            s.b = j;
-            s.dist = dist / 2;
-            springs.push_back(s);
+        gradientBuilder->ResetGradient(numElements);
+
+        ComputeUtilities::ensureBuffer<dvec3>(solver->GetIpcUtils()->GetX(), numElements, bm);
+        ComputeUtilities::ensureBuffer<dvec3>(solver->POSITION, numElements, bm);
+        ComputeUtilities::ensureBuffer<spring>(solver->DISTANCE, springs.size(), bm);
+        bm->setData(solver->GetIpcUtils()->GetX(), position);
+        bm->setData(solver->POSITION, position);
+        bm->setData(solver->DISTANCE, springs);
+
+        double dt = 0.1;
+        double springStiffness = 10.0;
+        
+        gradientBuilder->SpringGradient(dt, springStiffness);
+
+        std::vector<dvec3> actualGradient;
+        bm->getData(solver->GetGradientBuilder()->GetPotentialGradient(), actualGradient);
+
+        std::vector<dvec3> expectedGradients(numElements);
+        for(const auto& spr : springs){
+            dvec3 s0 = position[spr.a];
+            dvec3 s1 = position[spr.b];
+            double restLen = spr.dist;
+
+            dvec3x2 springGradient = SharedMath::spring_derivative(s0, s1, restLen, springStiffness);
+
+            expectedGradients[spr.a] += springGradient.e0 * dt * dt;
+            expectedGradients[spr.b] += springGradient.e1 * dt * dt;
+        }
+
+        for(int i = 0; i < numElements; i++){
+            SharedMath::ASSERT_DVEC3(expectedGradients[i], actualGradient[i]);
         }
     }
 
-    gradientBuilder->ResetGradient(numElements);
-
-    ComputeUtilities::ensureBuffer<dvec3>(solver->GetIpcUtils()->GetX(), numElements, bm);
-    ComputeUtilities::ensureBuffer<dvec3>(solver->POSITION, numElements, bm);
-    ComputeUtilities::ensureBuffer<spring>(solver->DISTANCE, springs.size(), bm);
-    bm->setData(solver->GetIpcUtils()->GetX(), position);
-    bm->setData(solver->POSITION, position);
-    bm->setData(solver->DISTANCE, springs);
-
-    double dt = 0.1;
-    double springStiffness = 10.0;
-    
-    gradientBuilder->SpringGradient(dt, springStiffness);
-
-    std::vector<dvec3> actualGradient;
-    bm->getData(solver->GetGradientBuilder()->GetPotentialGradient(), actualGradient);
-
-    std::vector<dvec3> expectedGradients(numElements);
-    for(const auto& spr : springs){
-        dvec3 s0 = position[spr.a];
-        dvec3 s1 = position[spr.b];
-        double restLen = spr.dist;
-
-        dvec3x2 springGradient = SharedMath::spring_derivative(s0, s1, restLen, springStiffness);
-
-        expectedGradients[spr.a] += springGradient.e0 * dt * dt;
-        expectedGradients[spr.b] += springGradient.e1 * dt * dt;
-    }
-
-    for(int i = 0; i < numElements; i++){
-        SharedMath::ASSERT_DVEC3(expectedGradients[i], actualGradient[i]);
-    }
-    
 }
 
 TEST_F(GradientBuilderTest, TestIpcGradient)
