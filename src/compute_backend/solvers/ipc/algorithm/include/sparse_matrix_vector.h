@@ -19,7 +19,6 @@ public:
     // vector is dvec3
     void Multiply(const std::string& VECTOR);
     void SortMatrix(const std::string& MATRIX);
-    void CompactRanges();
 
     const std::string& GetHVP(){ return HVP; }
     const std::string& GetReorderedHessian(){ return REORDERED_HESSIAN; }

@@ -251,7 +251,6 @@ TEST_F(TestSparseMatrixVector, CompactRanges)
     bufferManager->setData(MATRIX, matrix);
 
     sparseMatrixVectorOperator->SortMatrix(MATRIX);
-    sparseMatrixVectorOperator->CompactRanges();
 
     std::vector<rowrange> ranges;
     bufferManager->getData(
