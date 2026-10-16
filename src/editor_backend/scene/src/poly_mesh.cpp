@@ -34,10 +34,23 @@ PolyMesh::PolyMesh(pxr::UsdGeomMesh& usdMesh) :
     BuildTriangleIndices();
 }
 
-
+// todo: important: use normals from input mesh, rework rendering
 void PolyMesh::BuildTriangleIndices()
 {
     triangleFans.clear();
+
+    if (meshPoints.empty())
+        return;
+
+    // Calculate the mesh center of mass.
+    float3 center(0.0f);
+
+    for (const auto& p : meshPoints)
+    {
+        center += p;
+    }
+
+    center /= static_cast<float>(meshPoints.size());
 
     int faceIndexPrefixSum = 0;
 
@@ -51,16 +64,51 @@ void PolyMesh::BuildTriangleIndices()
 
         const int first = faceIndices[faceIndexPrefixSum];
 
+        // Triangulate the polygon using a triangle fan.
         for (int i = 1; i < faceCount - 1; ++i)
         {
-            triangleFans.push_back(first);
-            triangleFans.push_back(faceIndices[faceIndexPrefixSum + i]);
-            triangleFans.push_back(faceIndices[faceIndexPrefixSum + i + 1]);
+            int a = first;
+            int b = faceIndices[faceIndexPrefixSum + i];
+            int c = faceIndices[faceIndexPrefixSum + i + 1];
+
+            // Validate vertex indices.
+            if (a < 0 || a >= meshPoints.size() ||
+                b < 0 || b >= meshPoints.size() ||
+                c < 0 || c >= meshPoints.size())
+            {
+                std::cerr << "PolyMesh::BuildTriangleIndices: "
+                          << "invalid vertex index" << std::endl;
+                continue;
+            }
+
+            const float3& va = meshPoints[a];
+            const float3& vb = meshPoints[b];
+            const float3& vc = meshPoints[c];
+
+            // Calculate the triangle normal.
+            float3 normal = float3::cross(vb - va, vc - va);
+
+            // Calculate the triangle centroid.
+            float3 triangleCenter = (va + vb + vc) / 3.0f;
+
+            // Direction from the mesh center toward the triangle.
+            float3 outward = triangleCenter - center;
+
+            // Reverse the winding if the normal points inward.
+            if (float3::dot(normal, outward) < 0.0f)
+            {
+                std::swap(b, c);
+            }
+
+            triangleFans.push_back(a);
+            triangleFans.push_back(b);
+            triangleFans.push_back(c);
         }
 
         faceIndexPrefixSum += faceCount;
     }
 }
+
 
 void PolyMesh::WriteAnimationFrame(pxr::UsdStageRefPtr stage, int frame, const std::vector<float3>& newPositions) const{
 

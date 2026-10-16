@@ -1,5 +1,6 @@
 #include "editor_window.h"
 #include "camera.h"
+#include "scalars_math.h"
 #include "user_input.h"
 #include "graphics_data.h"
 #include "interface_renderer.h"
@@ -13,7 +14,7 @@ EditorWindow::EditorWindow(
 ) : Window(app, width, height, title), lineRenderer(this), gridRenderer(this), circleRenderer(this), triangleRenderer(this), editor(app, this)
 {
     camera.resize(width, height);
-    camera.setPosition(float3(2, 5, 13  ));
+    camera.setPosition(float3(2, 3, 5  ));
 
     getInput()->addKey("e");
     getInput()->addKey("t");

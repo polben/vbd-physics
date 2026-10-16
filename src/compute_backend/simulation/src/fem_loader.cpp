@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <vector>
+#include "logging.h"
 
 FemLoader::FemLoader(SolverBase* solver){
     this->solver = solver;
@@ -31,6 +32,11 @@ bool FemLoader::TransferToSimulation(const FemData* femData, bodyid* outLoadedBo
             *outLoadedBody = bodyid::nullbody;
         }
         
+        return false;
+    }
+
+    if(femData->Positions().size() <= 0){
+        LOG_ERROR() << "Fem data contains no positions";
         return false;
     }
 
