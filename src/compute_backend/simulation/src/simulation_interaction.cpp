@@ -2,6 +2,7 @@
 #include "compute_utilities.h"
 #include "double_math.h"
 #include "graphics_data.h"
+#include "logging.h"
 #include "scalars_math.h"
 #include "solver_base.h"
 #include "simulation_interaction.h"
@@ -17,7 +18,7 @@ SimulationInteration::SimulationInteration(SolverBase* solver){
 void SimulationInteration::Interact(const UserInput* uinput, GraphicsData* debugGraphics){
 
     
-    static double particleProximity = 0.5;
+    static double particleProximity = 0.2;
 
     
 
@@ -38,37 +39,16 @@ void SimulationInteration::Interact(const UserInput* uinput, GraphicsData* debug
 
     if(uinput->leftMousePressed){
         grabbedParticles = initGrabData(rayOrigin, rayDir, particleProximity);
-
-        if(!grabbedParticles.empty){
-            std::vector<particleinfo> newInfos(grabbedParticles.oldInfos.size());
-            for(int i = 0; i < newInfos.size(); i++){
-                newInfos[i] = grabbedParticles.oldInfos[i];
-                newInfos[i].SetDynamic(false);
-            }
-
-            ComputeUtilities::SetInfoIndexed(
-                solverContext->Dispatcher(),
-                solverContext->INFO,
-                newInfos,
-                grabbedParticles.particleIndices
-            );
-        }
     }
 
     if(uinput->leftMouseReleased){
         // reset sim state
 
         if(!grabbedParticles.empty){
-            ComputeUtilities::SetInfoIndexed(
-                solverContext->Dispatcher(),
-                solverContext->INFO,
-                grabbedParticles.oldInfos,
-                grabbedParticles.particleIndices
-            );
-            
-            if(!grabbedParticles.empty){
-                grabbedParticles.Clear();
-            }
+
+            ComputeUtilities::ensureBuffer<grabconstraint>(solverContext->GrabConstraintsBuffer(), 0, solverContext->BufferManager());
+            grabbedParticles.Clear();
+
         }
     }
 
@@ -85,12 +65,16 @@ void SimulationInteration::Interact(const UserInput* uinput, GraphicsData* debug
 
         const auto& grabbedPositions = grabbedParticles.GetTransformedGrab(currentIntersection);
 
-        ComputeUtilities::SetDvec3Indexed(
-            solverContext->Dispatcher(),
-            solverContext->POSITION,
-            grabbedPositions,
-            grabbedParticles.particleIndices
-        );
+        std::vector<grabconstraint> grabConstraints;
+        for(int i = 0; i < grabbedPositions.size(); i++){
+            grabconstraint gc;
+            gc.targetPos = grabbedPositions[i];
+            gc.targetIndex = grabbedParticles.particleIndices[i];
+            grabConstraints.push_back(gc);
+        }
+
+        ComputeUtilities::ensureBuffer<grabconstraint>(solverContext->GrabConstraintsBuffer(), grabConstraints.size(), solverContext->BufferManager());
+        solverContext->BufferManager()->setData(solverContext->GrabConstraintsBuffer(), grabConstraints);
 
         for(const auto& pos : grabbedPositions){
             float3 tp = float3(pos.x, pos.y, pos.z);

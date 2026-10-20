@@ -50,6 +50,13 @@ void GradientBuilder::BuildGradients(const SimulationSettings& stepSettings){
         }
     }
 
+    const std::string& kGRAB_CONSTRAINTS = ipcSolver->GrabConstraintsBuffer();
+    int numGrabConstraints = BufferManager()->NumElements(kGRAB_CONSTRAINTS);
+
+    if(numGrabConstraints > 0){
+        GrabGradient(Utils()->GetX(), kGRAB_CONSTRAINTS, stepSettings.deltaTime, stepSettings.grabstiffness);
+    }
+
     CombineGradients(numElements);
 }
 
@@ -266,3 +273,25 @@ void GradientBuilder::ContractGradients(std::string& SRC_GRADIENTS, std::string&
 
 }
 
+void GradientBuilder::GrabGradient(const std::string& X, const std::string& GRAB_CONSTRAINTS, double deltatime, double grabstiffness){
+
+    int numgrabs = BufferManager()->NumElements(GRAB_CONSTRAINTS);
+    int numPositions = BufferManager()->NumElements(X);
+
+    if(numgrabs <= 0){
+        LOG_ERROR() << "[GradientBuilder::GrabGradient] No grab constraints in grab buffer";
+        return;
+    }
+
+    
+    DispatchConfig grabGradientConfig(numgrabs);
+    grabGradientConfig.Buffer(X); //x
+    grabGradientConfig.Buffer(GRAB_CONSTRAINTS); // constraints
+    grabGradientConfig.Buffer(GetPotentialGradient()); //g
+    grabGradientConfig.Uniform("numgrabs", (unsigned int)numgrabs);
+    grabGradientConfig.Uniform("deltatime", (double)deltatime);
+    grabGradientConfig.Uniform("grabstiffness", (double)grabstiffness);
+    Dispatcher()->Dispatch("gradient_grab.comp", grabGradientConfig);
+
+
+}

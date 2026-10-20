@@ -365,3 +365,15 @@ struct range{
     unsigned int start;
     unsigned int end;
 };
+
+struct alignas(32) grabconstraint {
+    unsigned int targetIndex;
+    unsigned int _pads[7];
+    dvec3 targetPos;
+};
+
+static_assert(alignof(grabconstraint) == 32);
+static_assert(sizeof(grabconstraint) == 64);
+
+static_assert(offsetof(grabconstraint, targetPos) == 32);
+static_assert(offsetof(grabconstraint, targetIndex) == 0);

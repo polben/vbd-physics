@@ -271,6 +271,14 @@ namespace SharedMath{
         return H;
     }
 
+    static dmat3 grab_potential_second_derivative(double grabstiffness){
+        dmat3 Hgrab;
 
+        Hgrab[0] = dvec3(grabstiffness, 0, 0);
+        Hgrab[1] = dvec3(0, grabstiffness, 0);
+        Hgrab[2] = dvec3(0, 0, grabstiffness);
+
+        return Hgrab;
+    }
 }
 

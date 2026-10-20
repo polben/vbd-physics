@@ -42,6 +42,13 @@ double PotentialBuilder::BuildPotentials(const std::string& X, const SimulationS
             Etotal += VolumePotential(X, ipcSolver->TETRAS, stepSettings.deltaTime, stepSettings.volumeStiffness);
         }
     }
+
+    const std::string& kGRAB_CONSTRAINTS = ipcSolver->GrabConstraintsBuffer();
+    int numGrabConstraints = BufferManager()->NumElements(kGRAB_CONSTRAINTS);
+
+    if(numGrabConstraints > 0){
+        Etotal += GrabPotential(X, kGRAB_CONSTRAINTS, stepSettings.deltaTime, stepSettings.grabstiffness);
+    }
     
     // todo: barrier potentials
 
@@ -330,4 +337,29 @@ double PotentialBuilder::VolumeBarrierPotential(const std::string& X, const std:
     double Evolume_barrier = ComputeUtilities::SumDouble(kTMP_POTENTIALS, Dispatcher());
 
     return Evolume_barrier;
+}
+
+double PotentialBuilder::GrabPotential(const std::string& X, const std::string& GRAB_CONSTRAINTS, double deltatime, double grabstiffness){
+    int numgrabs = BufferManager()->NumElements(GRAB_CONSTRAINTS);
+
+    if(numgrabs <= 0){
+        LOG_ERROR() << "[PotentialBuilder::GrabPotential] No grab constraints in grab buffer";
+        return 0.0;
+    }
+    
+    ComputeUtilities::ensureBuffer<double>(kTMP_POTENTIALS, numgrabs, BufferManager());
+    
+    DispatchConfig grabPotentialConfig(numgrabs);
+    grabPotentialConfig.Buffer(X);
+    grabPotentialConfig.Buffer(GRAB_CONSTRAINTS);
+    grabPotentialConfig.Buffer(kTMP_POTENTIALS);
+    grabPotentialConfig.Uniform("numgrabs", (unsigned int)numgrabs);
+    grabPotentialConfig.Uniform("deltatime", (double)deltatime);
+    grabPotentialConfig.Uniform("grabstiffness", (double)grabstiffness);
+    Dispatcher()->Dispatch("potential_grab.comp", grabPotentialConfig);
+
+    double Egrab = ComputeUtilities::SumDouble(kTMP_POTENTIALS, Dispatcher());
+
+    return Egrab;
+
 }

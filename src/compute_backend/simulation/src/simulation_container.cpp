@@ -86,31 +86,35 @@ GraphicsData SimulationContainer::GetGraphicsData(){
         meshBinder->Deform(bodyid, outPositions, &simulationVisuals);
     }
 
-    solver->GrabTetrahedron(outTetras);
-    solver->GetPositions(outPositions);
+    bool showTetras = false;
 
-    for(const auto& tet : outTetras){
+    if(showTetras){
+        solver->GrabTetrahedron(outTetras);
+        solver->GetPositions(outPositions);
 
-        float3 v0 = outPositions[tet.v0];
-        float3 v1 = outPositions[tet.v1];
-        float3 v2 = outPositions[tet.v2];
-        float3 v3 = outPositions[tet.v3];
+        for(const auto& tet : outTetras){
 
-        simulationVisuals.addLine(v0, v1, Colors::Blue);
-        simulationVisuals.addLine(v1, v2, Colors::Blue);
-        simulationVisuals.addLine(v2, v0, Colors::Blue);
-        simulationVisuals.addLine(v3, v0, Colors::Blue);
-        simulationVisuals.addLine(v3, v1, Colors::Blue);
-        simulationVisuals.addLine(v3, v2, Colors::Blue);
+            float3 v0 = outPositions[tet.v0];
+            float3 v1 = outPositions[tet.v1];
+            float3 v2 = outPositions[tet.v2];
+            float3 v3 = outPositions[tet.v3];
 
-        float3 dx = float3(1.3, 0, 0);
-        simulationVisuals.addLine(v0 + dx, v1 + dx, Colors::Blue);
-        simulationVisuals.addLine(v1 + dx, v2 + dx, Colors::Blue);
-        simulationVisuals.addLine(v2 + dx, v0 + dx, Colors::Blue);
-        simulationVisuals.addLine(v3 + dx, v0 + dx, Colors::Blue);
-        simulationVisuals.addLine(v3 + dx, v1 + dx, Colors::Blue);
-        simulationVisuals.addLine(v3 + dx, v2 + dx, Colors::Blue);
+            simulationVisuals.addLine(v0, v1, Colors::Blue);
+            simulationVisuals.addLine(v1, v2, Colors::Blue);
+            simulationVisuals.addLine(v2, v0, Colors::Blue);
+            simulationVisuals.addLine(v3, v0, Colors::Blue);
+            simulationVisuals.addLine(v3, v1, Colors::Blue);
+            simulationVisuals.addLine(v3, v2, Colors::Blue);
 
+            float3 dx = float3(1.3, 0, 0);
+            simulationVisuals.addLine(v0 + dx, v1 + dx, Colors::Blue);
+            simulationVisuals.addLine(v1 + dx, v2 + dx, Colors::Blue);
+            simulationVisuals.addLine(v2 + dx, v0 + dx, Colors::Blue);
+            simulationVisuals.addLine(v3 + dx, v0 + dx, Colors::Blue);
+            simulationVisuals.addLine(v3 + dx, v1 + dx, Colors::Blue);
+            simulationVisuals.addLine(v3 + dx, v2 + dx, Colors::Blue);
+
+        }
     }
 
     return simulationVisuals;

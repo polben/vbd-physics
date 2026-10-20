@@ -417,3 +417,97 @@ TEST_F(DoubleMathTest, TestDmat3x4x4Align){
 
     }
 }
+
+TEST_F(DoubleMathTest, TestGrabConstraintAlign)
+{
+    const unsigned int numConstraints = 100;
+
+    std::vector<grabconstraint> original(numConstraints);
+
+    for (unsigned int i = 0; i < numConstraints; i++) {
+        original[i].targetPos = dvec3(
+            double(i) + 0.25,
+            double(i) + 0.5,
+            double(i) + 0.75
+        );
+
+        original[i].targetIndex = i;
+    }
+
+    const std::string INPUT = "testGrabConstraintAlignInput";
+    const std::string OUTPUT = "testGrabConstraintAlignOutput";
+
+    ComputeUtilities::ensureBuffer<grabconstraint>(
+        INPUT, numConstraints, bufferManager.get()
+    );
+
+    ComputeUtilities::ensureBuffer<grabconstraint>(
+        OUTPUT, numConstraints, bufferManager.get()
+    );
+
+    bufferManager->setData(INPUT, original);
+
+    DispatchConfig config(numConstraints);
+    config.Buffer(INPUT);
+    config.Buffer(OUTPUT);
+    config.Uniform("numConstraints", numConstraints);
+
+    computeDispatcher->Dispatch(
+        "test_grabconstraint_align.comp", config
+    );
+
+    std::vector<grabconstraint> modifiedInput;
+    std::vector<grabconstraint> output;
+
+    bufferManager->getData(INPUT, modifiedInput);
+    bufferManager->getData(OUTPUT, output);
+
+    ASSERT_EQ(modifiedInput.size(), numConstraints);
+    ASSERT_EQ(output.size(), numConstraints);
+
+    for (unsigned int i = 0; i < numConstraints; i++) {
+        const grabconstraint& src = original[i];
+        const grabconstraint& modified = modifiedInput[i];
+        const grabconstraint& result = output[i];
+
+        // Check modified input.
+        ASSERT_DOUBLE_EQ(
+            modified.targetPos.x, src.targetPos.x * 2.0
+        ) << "Input targetPos.x mismatch at " << i;
+
+        ASSERT_DOUBLE_EQ(
+            modified.targetPos.y, src.targetPos.y * 3.0
+        ) << "Input targetPos.y mismatch at " << i;
+
+        ASSERT_DOUBLE_EQ(
+            modified.targetPos.z, src.targetPos.z * 4.0
+        ) << "Input targetPos.z mismatch at " << i;
+
+        ASSERT_EQ(
+            modified.targetIndex, src.targetIndex * 5u
+        ) << "Input targetIndex mismatch at " << i;
+        
+
+        // Check output retains original values.
+        ASSERT_DOUBLE_EQ(
+            result.targetPos.x, src.targetPos.x
+        ) << "Output targetPos.x mismatch at " << i;
+
+        ASSERT_DOUBLE_EQ(
+            result.targetPos.y, src.targetPos.y
+        ) << "Output targetPos.y mismatch at " << i;
+
+        ASSERT_DOUBLE_EQ(
+            result.targetPos.z, src.targetPos.z
+        ) << "Output targetPos.z mismatch at " << i;
+
+        ASSERT_DOUBLE_EQ(
+            result.targetPos._padding, 0.0
+        ) << "Output padding mismatch at " << i;
+
+        ASSERT_EQ(
+            result.targetIndex, src.targetIndex
+        ) << "Output targetIndex mismatch at " << i;
+    }
+
+}

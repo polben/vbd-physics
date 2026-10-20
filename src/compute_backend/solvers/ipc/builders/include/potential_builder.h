@@ -29,6 +29,8 @@ public:
     double VolumeBarrierPotential(const std::string& X, const std::string& TETS, double deltatime, double volumebarrierepsilon, double volumebarrierstiffness);
     [[nodiscard]]
     double GroundFieldPotential(const std::string& X, double deltatime, double groundHeight, double groundStiffness);
+    [[nodiscard]]
+    double GrabPotential(const std::string& X, const std::string& GRAB_CONSTRAINTS, double deltatime, double grabstiffness);
 
 public:
     const std::string& GetTmpPotentials(){

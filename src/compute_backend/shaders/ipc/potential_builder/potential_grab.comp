@@ -1,0 +1,44 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numgrabs;
+uniform double deltatime;
+uniform double grabstiffness;
+
+layout(std430, binding = 0) readonly buffer CurrentPositions
+{
+    dvec3 x[];
+};
+
+layout(std430, binding = 1) readonly buffer GrabConstraints
+{
+    grabconstraint grabconstraints[];
+};
+
+layout(std430, binding = 2) writeonly buffer PotentialEnergy
+{
+    double potentialEnergy[];
+};
+
+
+
+void main()
+{
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= numgrabs){
+        return;
+    }
+
+    grabconstraint gc = grabconstraints[idx];
+    
+    dvec3 targetPos = gc.targetPos;
+    uint targetIndex = gc.targetIndex;
+    dvec3 currentPos = x[targetIndex];
+
+    double grabPotential = grab_potential(currentPos, targetPos, grabstiffness)
+        * deltatime * deltatime;
+
+    potentialEnergy[idx] = grabPotential;
+}

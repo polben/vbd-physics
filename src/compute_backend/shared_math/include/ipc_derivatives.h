@@ -130,5 +130,8 @@ namespace SharedMath{
         return Gvol;
     }
 
+    static dvec3 grab_potential_derivative(dvec3 currentPos, dvec3 targetPos, double grabstiffness){
+        return grabstiffness * (currentPos - targetPos);
+    }
 
 }

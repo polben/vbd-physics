@@ -32,7 +32,7 @@ public:
 
 public:
     const int kMaxSolverIterations = 400;
-    static constexpr double kProgressAccuracy = 1e-6;
+    static constexpr double kProgressAccuracy = 1e-4;
 
 
 public:

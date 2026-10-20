@@ -39,6 +39,11 @@ public:
     void GetInfos(std::vector<particleinfo>& outInfos);
     void GrabTetrahedron(std::vector<tetrahedron>& outTetras);
 
+    const std::string& GrabConstraintsBuffer() const{
+        return GRAB_CONSTRAINTS;
+    }
+
+
     void SetPositions(const std::vector<int>& positionIndices, const std::vector<dvec3>& positions);
     ComputeBufferManager* BufferManager() const { return bufferManager.get(); }
     ComputeDispatcher* Dispatcher(){ return dispatcher.get(); }
@@ -53,6 +58,9 @@ public:
 
     std::string TRIANGLES = "triangles";
     std::string EDGES = "edges";
+
+    std::string GRAB_CONSTRAINTS = "solverBaseGrabConstraints";
+
 
     std::unique_ptr<ComputeBufferManager> bufferManager;
     std::unique_ptr<ComputeDispatcher> dispatcher;

@@ -1,7 +1,6 @@
 #include "solver_base.h"
 #include "compute_buffer_manager.h"
 #include "compute_dispatcher.h"
-#include "dispatch_config.h"
 #include "double_math.h"
 #include "logging.h"
 #include "opengl_context.h"
@@ -23,6 +22,7 @@ SolverBase::SolverBase(OpenglContext* computeContext){
     bufferManager->addBuffer(TRIANGLES);
     bufferManager->addBuffer(EDGES);
     bufferManager->addBuffer(INFO);
+    bufferManager->addBuffer(GRAB_CONSTRAINTS);
 }
 
 

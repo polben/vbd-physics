@@ -11,6 +11,7 @@
 #include "line_search.h"
 #include "potential_builder.h"
 #include <algorithm>
+#include <chrono>
 #include <iomanip>
 #include <limits>
 #include <memory>
@@ -44,9 +45,12 @@ IpcSolver::IpcSolver(OpenglContext* ctx) : SolverBase(ctx){
 }
 
 double minVolume = 99999.0;
+double maxFrameDur = 0.0;
 
 void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
    
+    const auto start = std::chrono::steady_clock::now();
+
     if(currentStatus != SolverStatus::SUCCESS){
         return;
     }
@@ -245,7 +249,7 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
     }
     
     if(currentStatus == SolverStatus::SUCCESS){
-        LOG_INFO_THROTTLE(1000) << "[IpcSolver::/Integrate] current_nits=" << solverIteration
+        LOG_INFO_THROTTLE(5000) << "[IpcSolver::/Integrate] current_nits=" << solverIteration
             << ", max_nits=" << maxNits << ", max_cg=" << maxCGs;
     }
 
@@ -253,18 +257,30 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
         LOG_ERROR() << "[IpcSolver::Integrate] Halting solver, error occured, last nits=" << solverIteration;
     }
 
+    const auto end = std::chrono::steady_clock::now();
+
+    const auto duration =
+        std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
+
+    double frameDur = duration.count() / 1000.0;
+    if(frameDur > maxFrameDur){
+        maxFrameDur = frameDur;
+        LOG_DEBUG() << "maxFrameTime=" << maxFrameDur << "s";
+    }else{
+        LOG_DEBUG_THROTTLE(5000) << "maxFrameTime=" << maxFrameDur << "s";
+    }
+
 }
 
 double IpcSolver::feasibleRegion(std::string DIR, double safeStep){
 
+    
+    
     // time of inversions
     double minInversion = 1.0;
 
     if(SimulationSettings::doVolume || SimulationSettings::doVolumeBarrier){
-        double minInversion = timeOfInversion->EarliestTimeOfInversion(ipcUtils->GetX(), DIR, TETRAS);
-        if(minInversion < safeStep){
-            LOG_DEBUG() << "found a min inversion: timeOfInversion=" << minInversion;
-        }
+        minInversion = timeOfInversion->EarliestTimeOfInversion(ipcUtils->GetX(), DIR, TETRAS);
     }
 
     safeStep = std::min(minInversion, safeStep);

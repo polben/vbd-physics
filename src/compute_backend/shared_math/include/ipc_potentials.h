@@ -78,6 +78,11 @@ namespace SharedMath{
         return Vbarrier * volumeBarrierStiffness;
     }
 
+
+    static double grab_potential(dvec3 currentPos, dvec3 targetPos, double grabstiffness){
+        dvec3 targetDir = targetPos - currentPos;
+        return dot(targetDir, targetDir) * grabstiffness * 0.5;
+    }
 }
 
 

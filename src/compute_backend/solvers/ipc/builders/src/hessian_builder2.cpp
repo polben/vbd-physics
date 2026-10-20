@@ -48,6 +48,14 @@ void HessianBuilder2::BuildHessians(const SimulationSettings& stepSettings){
                 VolumeBarrierHessians(ipcSolver->GetIpcUtils()->GetX(), ipcSolver->TETRAS, stepSettings.deltaTime, stepSettings.volumebarrierepsilon, stepSettings.volumebarriersiffness));
         }
     }
+
+    const std::string& kGRAB_CONSTRAINTS = ipcSolver->GrabConstraintsBuffer();
+    int numGrabConstraints = BufferManager()->NumElements(kGRAB_CONSTRAINTS);
+
+    if(numGrabConstraints > 0){
+        CopyTempHessians(
+            BuildGrabHessians(ipcSolver->GetIpcUtils()->GetX(), kGRAB_CONSTRAINTS, stepSettings.deltaTime, stepSettings.grabstiffness));
+    }
 }
 
 int HessianBuilder2::NumHessians(){
@@ -165,4 +173,20 @@ int HessianBuilder2::VolumeBarrierHessians(const std::string& X, const std::stri
     Dispatcher()->Dispatch("hessian_volume_barrier.comp", volumeHessianConfig);
 
     return numtets * 16;
+}
+
+int HessianBuilder2::BuildGrabHessians(const std::string& X, const std::string& GRAB_CONSTRAINTS, double deltatime, double grabstiffness){
+    int numgrabs = BufferManager()->NumElements(GRAB_CONSTRAINTS);
+
+    ComputeUtilities::ensureBuffer<idmat3>(TEMP_H, numgrabs, BufferManager());
+
+    DispatchConfig grabHessianConfig(numgrabs);
+    grabHessianConfig.Buffer(GRAB_CONSTRAINTS);
+    grabHessianConfig.Buffer(TEMP_H);
+    grabHessianConfig.Uniform("numgrabs", (unsigned int)numgrabs);
+    grabHessianConfig.Uniform("deltatime", (double)deltatime);
+    grabHessianConfig.Uniform("grabstiffness", (double)grabstiffness);
+    Dispatcher()->Dispatch("hessian_grab.comp", grabHessianConfig);
+
+    return numgrabs;
 }
