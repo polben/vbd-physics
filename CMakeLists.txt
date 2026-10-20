@@ -115,13 +115,15 @@ add_library(corelibs
     src/compute_backend/solvers/ipc/builders/src/hessian_builder2.cpp
     src/compute_backend/solvers/ipc/builders/src/line_search.cpp
 
-    #algorithm
+    # algorithm
     src/compute_backend/solvers/ipc/algorithm/src/sparse_matrix_vector.cpp
     src/compute_backend/solvers/ipc/algorithm/src/base_algorithm.cpp
     src/compute_backend/solvers/ipc/algorithm/src/conjugate_minimizer.cpp
     src/compute_backend/solvers/ipc/algorithm/src/barzilai_borwein_minimizer.cpp
     src/compute_backend/solvers/ipc/algorithm/src/gradient_descent_minimizer.cpp
 
+    # feasible region
+    src/compute_backend/solvers/ipc/feasible_region/src/time_of_inversion.cpp
 
     # data and algorithms
     src/data/math/src/scalars.cpp
@@ -220,6 +222,7 @@ target_include_directories(corelibs PUBLIC
     src/compute_backend/solvers/ipc/algorithm/include
     src/compute_backend/solvers/ipc/builders/include
     src/compute_backend/solvers/ipc/core/include
+    src/compute_backend/solvers/ipc/feasible_region/include
     src/compute_backend/shared_math/include
     src/compute_backend/shared_math/test/shared_test/
 
@@ -329,10 +332,6 @@ add_executable(unit_tests
     src/compute_linker/test/test_glsl_static_analyzer.cpp
     src/compute_linker/test/test_glsl_lexer.cpp
 
-    # utils
-    src/compute_backend/compute_utilities/test/test_compute_utils.cpp
-
-
     # shared math
     src/compute_backend/shared_math/test/double_math_test.cpp
     src/compute_backend/shared_math/test/gpu_double_math_test.cpp
@@ -342,6 +341,9 @@ add_executable(unit_tests
 
     # io
     src/io/file_reader/test/test_file_reader.cpp
+
+    # utils
+    src/compute_backend/compute_utilities/test/test_compute_utils.cpp
 
     # ipc builders
     src/compute_backend/solvers/ipc/builders/test/test_ipc_utils.cpp

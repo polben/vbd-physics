@@ -16,6 +16,12 @@ enum class KeyWord {
     MAX,
     RANK,
     CROSS,
+    COS,
+    ACOS,
+    SQRT,
+    FLOOR,
+    LDEXP,
+
 
     // Control flow
     IF,
@@ -318,6 +324,11 @@ inline const std::unordered_map<std::string_view, KeyWord> keywordMap = {
     {"max",        KeyWord::MAX},
     {"rank",        KeyWord::RANK},
     {"cross",        KeyWord::CROSS},
+    {"cos",        KeyWord::COS},
+    {"acos",        KeyWord::ACOS},
+    {"sqrt",        KeyWord::SQRT},
+    {"floor",        KeyWord::FLOOR},
+    {"ldexp",        KeyWord::LDEXP},
 
     // Control flow
     {"if",          KeyWord::IF},

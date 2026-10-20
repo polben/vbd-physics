@@ -59,7 +59,7 @@ TEST_F(TestConjugateMinimizer, TestIdentityLineq){
         Mij.m = dmat3::identity;
 
         m[i] = Mij;
-        b[i] = -dvec3(i); // note: negative sign because i initialize with -g in the init_cg.comp
+        b[i] = dvec3(i);
     }
 
     ComputeUtilities::ensureBuffer<dvec3>(B, numElements, bm);
@@ -107,7 +107,7 @@ TEST_F(TestConjugateMinimizer, TestTridiagonalLineq){
             bx -= dvec3(i + 1);
         }
 
-        b[i] = -bx;
+        b[i] = bx;
 
         if(i > 0){
             idmat3 Mij;
@@ -244,7 +244,7 @@ TEST_F(TestConjugateMinimizer, TestNontrivialLinearEquationResidual){
     const double residualTolerance = 1e-8;
 
     for(int i = 0; i < numElements; i++){
-        dvec3 residual = Hx[i] + b[i];
+        dvec3 residual = Hx[i] - b[i];
 
         EXPECT_NEAR(residual.x, 0.0, residualTolerance)
             << "Residual x-component at row " << i;

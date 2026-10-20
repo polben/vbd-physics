@@ -254,6 +254,11 @@ static double SumDouble(
         return 0.0;
     }
 
+    if(numElements == 1){
+        const double result = ComputeUtilities::ReadValueAt<double>(0, DOUBLE_VEC, dispatcher->GetBufferManager());
+        return result;
+    }
+
     ComputeBufferManager* bufferManager = dispatcher->GetBufferManager();
 
     ensureBuffer<double>(
@@ -267,7 +272,7 @@ static double SumDouble(
         bufferManager);
 
     // Benchmark 4/8/16 on your target hardware.
-    constexpr int ELEMENTS_PER_THREAD = 4;
+    constexpr int ELEMENTS_PER_THREAD = 1;
 
     std::string ping = UTIL_DOUBLE1_BUFFER_1;
     std::string pong = UTIL_DOUBLE1_BUFFER_2;
@@ -313,90 +318,10 @@ static double SumDouble(
         ++passNumber;
     }
 
-    // important: fails the test if this is not here.
-    // this is a static methods, so if you just call it anywhere, you need the reference to the dispatcher
-    ActivateContext active(dispatcher->GetBufferManager()->GetOwningContext());
-
-
-    // If the original input was <= 1 element, there was no dispatch.
-    // In that case the result isn't in ping/pong yet.
-    //
-    // For the normal reduction path, ping contains the final result.
-    if (numElements == 1)
-    {
-        GLuint inputBufferId = 0;
-
-        if (!bufferManager->getBufferId(
-                DOUBLE_VEC,
-                inputBufferId))
-        {
-            std::cerr << DOUBLE_VEC
-                      << " does not exist."
-                      << std::endl;
-
-            return 0.0;
-        }
-
-        // We could either dispatch a special case or simply calculate
-        // the one-element dot product on the CPU.
-        //
-        // Since this case is normally irrelevant for a GPU reduction,
-        // do it here.
-        //
-        // This assumes your input buffer is laid out as your double3
-        // structure above.
-        double v1{};
-
-        glBindBuffer(
-            GL_SHADER_STORAGE_BUFFER,
-            inputBufferId);
-
-        glGetBufferSubData(
-            GL_SHADER_STORAGE_BUFFER,
-            0,
-            sizeof(double),
-            &v1);
-
-        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
-
-
-        return v1;
-    }
-
-    // ping was swapped after every pass, so it contains the final
-    // reduction result.
     const std::string& resultBuffer = ping;
 
-    GLuint resultBufferId = 0;
-
-    if (!bufferManager->getBufferId(
-            resultBuffer,
-            resultBufferId))
-    {
-        std::cerr << resultBuffer
-                  << " does not exist."
-                  << std::endl;
-
-        return 0.0;
-    }
-
-    double sumDouble = 0.0;
-
-    glBindBuffer(
-        GL_SHADER_STORAGE_BUFFER,
-        resultBufferId);
-
-    glGetBufferSubData(
-        GL_SHADER_STORAGE_BUFFER,
-        0,
-        sizeof(double),
-        &sumDouble);
-
-    glBindBuffer(
-        GL_SHADER_STORAGE_BUFFER,
-        0);
-
-    return sumDouble;
+    const double gpuSum = ComputeUtilities::ReadValueAt<double>(0, resultBuffer, dispatcher->GetBufferManager());
+    return gpuSum;
 }
 
 static void ZeroD3(

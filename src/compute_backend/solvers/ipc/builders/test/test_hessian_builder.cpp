@@ -250,3 +250,85 @@ TEST_F(TestHessianBuilder, TestSpringHessian){
     }
 
 }
+
+TEST_F(TestHessianBuilder, TestVolumeHessian){
+    int numTets = 10;
+
+    ComputeBufferManager* bm = solver->BufferManager();
+
+    std::vector<dvec3> position;
+    for(int i = 0; i < numTets; i++){
+        dvec3 v0 = dvec3(0,0,0) * (i + 1) * 0.1;
+        dvec3 v1 = dvec3(0,1,0) * (i + 1) * 0.1;
+        dvec3 v2 = dvec3(1,0,0) * (i + 1) * 0.1;
+        dvec3 v3 = dvec3(1) * (i + 1);
+
+        position.push_back(v0);
+        position.push_back(v1);
+        position.push_back(v2);
+        position.push_back(v3);
+    }
+
+    std::vector<tetrahedron> tetras;
+    for(int i = 0; i < numTets; i++){
+        tetrahedron t;
+        t.v0 = i * 4 + 0;
+        t.v1 = i * 4 + 1;
+        t.v2 = i * 4 + 2;
+        t.v3 = i * 4 + 3;
+
+        t.restVolume = SharedMath::signed_tetrahedron_volume(
+            position[t.v0], position[t.v1], position[t.v2], position[t.v3]);
+
+        t.restVolume /= 2; // tense volumes
+
+        tetras.push_back(t);
+    }
+
+    std::string TETS = "testTetrahedralVolumeTets";
+    std::string X = "testTetrahedralVolumeX";
+
+    ComputeUtilities::ensureBuffer<tetrahedron>(TETS, numTets, bm);
+    bm->setData(TETS, tetras);
+    ComputeUtilities::ensureBuffer<dvec3>(X, position.size(), bm);
+    bm->setData(X, position);
+    
+    double deltatime = 0.1;
+    double volumestiffness = 1000.0;
+
+        int numBuilt = hBuilder->VolumeHessians(X, TETS, deltatime, volumestiffness);
+
+    ASSERT_EQ(numBuilt, tetras.size() * 16);
+
+    std::vector<idmat3> actualHessians;
+    bm->getData(hBuilder->GetTempH(), actualHessians);
+
+    ASSERT_EQ(actualHessians.size(), tetras.size() * 16);
+
+    std::vector<idmat3> expectedHessians;
+
+    for (int i = 0; i < tetras.size(); ++i)
+    {
+        const auto& tet = tetras[i];
+
+        dvec3 v0 = position[tet.v0];
+        dvec3 v1 = position[tet.v1];
+        dvec3 v2 = position[tet.v2];
+        dvec3 v3 = position[tet.v3];
+
+        dmat3x4x4 volumeHessian =
+            SharedMath::volume_potential_second_derivative(
+                v0, v1, v2, v3,
+                double(tet.restVolume),
+                volumestiffness);
+
+        dmat3 H00expected =
+            volumeHessian.m00 * deltatime * deltatime;
+
+        SharedMath::ASSERT_DMAT3(
+            H00expected,
+            actualHessians[i * 16].m,
+            1e-5);
+    }
+
+}

@@ -48,5 +48,5 @@ void main()
 
     double inertaPotential = inerta_potential(xi, x0i, v0i, deltatime, m);
 
-    potentialEnergy[idx] += inertaPotential;
+    potentialEnergy[idx] = inertaPotential;
 }

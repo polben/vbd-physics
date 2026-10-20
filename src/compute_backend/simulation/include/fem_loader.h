@@ -24,4 +24,10 @@ private:
 private:
     SolverBase* solver;
     
+    static std::vector<tetrahedron> ReconstructTetrahedrons(
+        const std::vector<distanceconstraint>& distances,
+        const std::vector<float3>& initialPositions,
+        int particleStart
+    );
+
 };

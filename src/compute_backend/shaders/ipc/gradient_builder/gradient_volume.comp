@@ -2,9 +2,9 @@
 
 layout(local_size_x = 64) in;
 
-uniform uint numTets;
+uniform uint numtets;
 uniform double deltatime;
-uniform double volumeStiffness;
+uniform double volumestiffness;
 
 layout(std430, binding = 0) readonly buffer CurrentPositions
 {
@@ -26,11 +26,15 @@ layout(std430, binding = 3) writeonly buffer NodalIndices
     uint nodalIndices[];
 };
 
+const double kLARGE_DOUBLE = 1e300LF;
+const double kSMALL_DOUBLE = -1e300LF;
+const double LN2 = 0.69314718055994530942LF;
+
 void main()
 {
     uint idx = gl_GlobalInvocationID.x;
 
-    if (idx >= numTets){
+    if (idx >= numtets){
         return;
     }
 
@@ -40,9 +44,9 @@ void main()
     dvec3 v1 = x[t.v1];
     dvec3 v2 = x[t.v2];
     dvec3 v3 = x[t.v3];
-    double restVolume = double(t.restVolume);
+    double restVolume = t.restVolume;
 
-    dvec3x4 volumeGradient = volume_derivative(v0, v1, v2, v3, restVolume, volumeStiffness);
+    dvec3x4 volumeGradient = volume_potential_derivative(v0, v1, v2, v3, restVolume, volumestiffness);
 
     dvec3 Gv0 = volumeGradient.e0 * deltatime * deltatime;
     dvec3 Gv1 = volumeGradient.e1 * deltatime * deltatime;

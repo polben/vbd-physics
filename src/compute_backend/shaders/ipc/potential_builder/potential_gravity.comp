@@ -36,5 +36,5 @@ void main()
 
     double gravityPotential = gravity_potential(xi, gravity, m) * deltatime * deltatime;
 
-    potentialEnergy[idx] += gravityPotential;
+    potentialEnergy[idx] = gravityPotential;
 }

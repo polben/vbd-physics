@@ -114,3 +114,4 @@ TEST(CpuDoubleMathTest, DVec3LengthNormDot)
     EXPECT_DOUBLE_EQ(n.z, 0);
 
 }
+

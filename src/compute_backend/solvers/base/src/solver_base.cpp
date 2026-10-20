@@ -3,6 +3,7 @@
 #include "compute_dispatcher.h"
 #include "dispatch_config.h"
 #include "double_math.h"
+#include "logging.h"
 #include "opengl_context.h"
 #include "scalars_math.h"
 #include "simulation_container.h"
@@ -28,7 +29,7 @@ SolverBase::SolverBase(OpenglContext* computeContext){
 void SolverBase::AddBody(
     const bodyid& bodyId, const std::vector<float3> positions,
     const std::vector<float3> velocities, const std::vector<distanceconstraint>& distances, 
-    const std::vector<int>& tetras, const std::vector<triangle>& triangles, 
+    const std::vector<tetrahedron>& tetras, const std::vector<triangle>& triangles, 
     const std::vector<edge>& edges, const std::vector<particleinfo>& positionInfos)
 {
     if(positions.empty()){
@@ -55,6 +56,9 @@ void SolverBase::AddBody(
     bufferManager->AppendData(DISTANCE, distances);
     bufferManager->AppendData(TRIANGLES, triangles);
     bufferManager->AppendData(EDGES, edges);
+
+    LOG_INFO() << "FOUND: " << tetras.size() << " TETRAHEDRONS";
+    bufferManager->AppendData(TETRAS, tetras);
 
     bool error = false;
     for(const edge& e : edges){
@@ -85,6 +89,10 @@ void SolverBase::GetPositions(std::vector<float3>& outPositions){
     for(int i = 0; i < positionDouble.size(); i++){
         outPositions[i] = float3(positionDouble[i].x, positionDouble[i].y, positionDouble[i].z);
     }
+}
+
+void SolverBase::GrabTetrahedron(std::vector<tetrahedron>& outTetras){
+    bufferManager->getData(TETRAS, outTetras);
 }
 
 void SolverBase::GetPositions(std::vector<dvec3>& outPositions){

@@ -30,5 +30,5 @@ void main()
 
     double groundFieldPotential = ground_field(xi, groundHeight, groundStiffness);
 
-    potentialEnergy[idx] += groundFieldPotential * deltatime * deltatime;
+    potentialEnergy[idx] = groundFieldPotential * deltatime * deltatime;
 }

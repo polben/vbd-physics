@@ -16,7 +16,7 @@ layout(std430, binding = 1) writeonly buffer Direction
 
 layout(std430, binding = 2) readonly buffer Gradient
 {
-    dvec3 gradients[];
+    dvec3 rhs[];
 };
 
 layout(std430, binding = 3) writeonly buffer DX
@@ -32,9 +32,9 @@ void main()
         return;
     }
 
-    dvec3 gradient = gradients[idx];
+    dvec3 b = rhs[idx];
 
-    r[idx] = -gradient;
-    p[idx] = -gradient;
+    r[idx] = b;
+    p[idx] = b;
     dx[idx] = dvec3(0);
 }

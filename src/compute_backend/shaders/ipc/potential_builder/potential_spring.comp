@@ -18,13 +18,9 @@ layout(std430, binding = 1) readonly buffer CurrentPositions
 
 layout(std430, binding = 2) writeonly buffer PotentialEnergy
 {
-    double nodalPotentials[];
+    double springPotentials[];
 };
 
-layout(std430, binding = 3) writeonly buffer NodalIdx
-{
-    uint nodalIndices[];
-};
 
 
 void main()
@@ -44,9 +40,6 @@ void main()
     double springPotential = spring_potential(s0, s1, restLen, springStiffness)
         * deltatime * deltatime;
 
-    nodalPotentials[idx * 2 + 0] = springPotential * 0.5;
-    nodalPotentials[idx * 2 + 1] = springPotential * 0.5;
+    springPotentials[idx] = springPotential;
     
-    nodalIndices[idx * 2 + 0] = uint(s.a);
-    nodalIndices[idx * 2 + 1] = uint(s.b);
 }

@@ -2,6 +2,7 @@
 
 #include "compute_buffer_manager.h"
 #include "compute_dispatcher.h"
+#include "double_math.h"
 #include "graphics_data.h"
 #include "opengl_context.h"
 #include "scalars_math.h"
@@ -22,7 +23,7 @@ public:
 
     void AddBody(const bodyid& bodyId, 
         const std::vector<float3> positions, const std::vector<float3> velocities,
-        const std::vector<distanceconstraint>& springs, const std::vector<int>& tetras,
+        const std::vector<distanceconstraint>& springs, const std::vector<tetrahedron>& tetras,
         const std::vector<triangle>& triangleIndices, const std::vector<edge>& edges,
         const std::vector<particleinfo>& positionInfos);
 
@@ -36,6 +37,7 @@ public:
     void GetPositions(std::vector<float3>& outPositions);
     void GetPositions(std::vector<dvec3>& outPositions);
     void GetInfos(std::vector<particleinfo>& outInfos);
+    void GrabTetrahedron(std::vector<tetrahedron>& outTetras);
 
     void SetPositions(const std::vector<int>& positionIndices, const std::vector<dvec3>& positions);
     ComputeBufferManager* BufferManager() const { return bufferManager.get(); }

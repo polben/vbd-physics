@@ -41,5 +41,5 @@ void main()
     double volumePotential = volume_potential(v0, v1, v2, v3, restVol, volumeStiffness)
         * deltatime * deltatime;
 
-    potenitals[idx] += volumePotential;
+    potenitals[idx] = volumePotential;
 }

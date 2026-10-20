@@ -7,6 +7,7 @@
 #include "glsl_static_analyzer.h"
 #include <algorithm>
 #include <unordered_set>
+#include "logging.h"
 #include "source_file.h"
 
 #include <memory>
@@ -91,8 +92,9 @@ CodeDependency ComputeLinker::SearchDependencies(std::string& shaderCode)
 
         // This isn't a shared-math function.
         // For example, it might be a GLSL built-in.
-        if (cppFunction == nullptr)
+        if (cppFunction == nullptr){
             continue;
+        }
 
         const std::string functionKey = makeFunctionKey(*cppFunction);
 

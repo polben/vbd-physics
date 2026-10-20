@@ -53,6 +53,31 @@ namespace SharedMath{
         double Vdiff = restVolume - Vsigned;
         return 0.5 * volumeStiffness * Vdiff * Vdiff;
     }
+
+    static double volume_barrier(
+        double Vcurrent,
+        double volumeEpsilon)
+    {
+        if (Vcurrent >= volumeEpsilon) {
+            return 0.0;
+        }
+
+        if (Vcurrent <= 0.0) {
+            return 99999999.9;
+        }
+
+        double x = Vcurrent / volumeEpsilon;
+        double t = 1.0 - x;
+
+        return -logd(x) - t - 0.5 * t * t;
+    }
+
+    static double volume_barrier_potential(dvec3 v0, dvec3 v1, dvec3 v2, dvec3 v3, double volumeEpsilon, double volumeBarrierStiffness){
+        double Vcurrent = signed_tetrahedron_volume(v0, v1, v2, v3);
+        double Vbarrier = volume_barrier(Vcurrent, volumeEpsilon);
+        return Vbarrier * volumeBarrierStiffness;
+    }
+
 }
 
 

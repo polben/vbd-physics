@@ -51,12 +51,12 @@ namespace SharedMath{
         }
     }
 
-    static dvec3x4 volume_derivative(dvec3 v0, dvec3 v1, dvec3 v2, dvec3 v3, double restVolume, double volumeStiffness){
-        
-        double V = signed_tetrahedron_volume(v0, v1, v2, v3);
-
-        double dEvoldV = volumeStiffness * (V - restVolume);
-
+    static dvec3x4 signed_tetrahedron_volume_derivative(
+        dvec3 v0,
+        dvec3 v1,
+        dvec3 v2,
+        dvec3 v3)
+    {
         dvec3x4 Gvol;
 
         Gvol.e1 = (1.0 / 6.0) * cross(v2 - v0, v3 - v0);
@@ -65,11 +65,70 @@ namespace SharedMath{
 
         Gvol.e0 = -(Gvol.e1 + Gvol.e2 + Gvol.e3);
 
-        Gvol.e0 *= dEvoldV;
-        Gvol.e1 *= dEvoldV;
-        Gvol.e2 *= dEvoldV;
-        Gvol.e3 *= dEvoldV;
+        return Gvol;
+    }
+
+
+    static dvec3x4 volume_potential_derivative(dvec3 v0, dvec3 v1, dvec3 v2, dvec3 v3, double restVolume, double volumeStiffness){
+        
+        double V = signed_tetrahedron_volume(v0, v1, v2, v3);
+
+        double dEdV = volumeStiffness * (V - restVolume);
+
+        dvec3x4 Gvol = signed_tetrahedron_volume_derivative(
+            v0, v1, v2, v3
+        );
+
+        Gvol.e0 *= dEdV;
+        Gvol.e1 *= dEdV;
+        Gvol.e2 *= dEdV;
+        Gvol.e3 *= dEdV;
+
+        return Gvol;
+
+    }
+
+    static double volume_barrier_derivative(
+        double Vcurrent,
+        double volumeEpsilon)
+    {
+        if (Vcurrent >= volumeEpsilon) {
+            return 0.0;
+        }
+
+        if (Vcurrent <= 0.0) {
+            return -99999999.9;
+        }
+
+        double x = Vcurrent / volumeEpsilon;
+
+        return (-1.0 / x + 2.0 - x) / volumeEpsilon;
+    }
+
+    static dvec3x4 volume_barrier_potential_derivative(
+        dvec3 v0,
+        dvec3 v1,
+        dvec3 v2,
+        dvec3 v3,
+        double volumeEpsilon,
+        double volumeBarrierStiffness)
+    {
+        double V = signed_tetrahedron_volume(v0, v1, v2, v3);
+
+        double dEdV = volumeBarrierStiffness *
+            volume_barrier_derivative(V, volumeEpsilon);
+
+        dvec3x4 Gvol = signed_tetrahedron_volume_derivative(
+            v0, v1, v2, v3
+        );
+
+        Gvol.e0 *= dEdV;
+        Gvol.e1 *= dEdV;
+        Gvol.e2 *= dEdV;
+        Gvol.e3 *= dEdV;
 
         return Gvol;
     }
+
+
 }

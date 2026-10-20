@@ -2,6 +2,7 @@
 
 
 #include "app.h"
+#include "double_math.h"
 #include "graphics_data.h"
 #include "opengl_context.h"
 #include "simulation_interaction.h"
@@ -57,6 +58,7 @@ private:
     std::unique_ptr<SimulationInteration> simInteraction;
 
     std::vector<float3> outPositions;
+    std::vector<tetrahedron> outTetras;
 
 private:
     int frameNumber = 0;

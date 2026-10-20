@@ -128,6 +128,12 @@ public:
 dmat3 operator*(const dmat3& m, const double& scalar);
 dmat3 operator*(const double& scalar, const dmat3& m);
 
+static constexpr double kSMALL_DOUBLE =
+    -1e300;
+
+static constexpr double kLARGE_DOUBLE =
+    1e300;
+static constexpr double LN2 = 0.69314718055994530942;
 
 
 static inline double dot(const dvec3& lhs, const dvec3& rhs){
@@ -142,6 +148,139 @@ static inline dvec3 cross(const dvec3& lhs, const dvec3& rhs){
         lhs.z * rhs.x - lhs.x * rhs.z,
         lhs.x * rhs.y - lhs.y * rhs.x
     };
+}
+
+static inline double max(double v1, double v2){
+    return std::max(v1, v2);
+}
+
+static inline double min(double v1, double v2){
+    return std::min(v1, v2);
+}
+
+static inline double sign(double v1){
+    if(v1 < 0.0){
+        return -1.0;
+    }else if(v1 == 0.0){
+        return 0.0;
+    }else{
+        return 1.0;
+    }
+}
+
+
+static inline double absd(double x)
+{
+    return x < 0.0 ? -x : x;
+}
+
+static inline double expd(double x)
+{
+    // exp(x) = 2^k * exp(r)
+    // Reduce r to a small interval for faster convergence.
+
+    const double LN2 = 0.69314718055994530942;
+
+    int k = int(floor(x / LN2));
+    double r = x - double(k) * LN2;
+
+    double term = 1.0;
+    double sum = 1.0;
+
+    for (int i = 1; i <= 40; ++i) {
+        term *= r / double(i);
+        sum += term;
+    }
+
+    return ldexp(sum, k);
+}
+
+static inline double logd(double x)
+{
+    if (x <= 0.0) {
+        return kSMALL_DOUBLE;
+    }
+
+    // Write x = m * 2^k, where m is near 1.
+    int k = 0;
+
+    while (x >= 2.0) {
+        x *= 0.5;
+        ++k;
+    }
+
+    while (x < 1.0) {
+        x *= 2.0;
+        --k;
+    }
+
+    // ln(m) = 2 * (z + z^3/3 + z^5/5 + ...)
+    // where z = (m - 1) / (m + 1).
+
+    double z = (x - 1.0) / (x + 1.0);
+    double z2 = z * z;
+
+    double term = z;
+    double sum = z;
+
+    for (int i = 1; i <= 60; ++i) {
+        term *= z2;
+        sum += term / double(2 * i + 1);
+    }
+
+
+    return 2.0 * sum + double(k) * LN2;
+}
+
+static inline double powd(double x, double power)
+{
+    if (power == 0.0) {
+        return 1.0;
+    }
+
+    if (x == 0.0) {
+        return power > 0.0 ? 0.0 : kLARGE_DOUBLE;
+    }
+
+    if (x < 0.0) {
+        // General real powers of negative numbers are not
+        // necessarily real. Handle integer exponents only.
+        double ip = floor(power);
+
+        if (ip != power) {
+            return 0.0; // Invalid real result.
+        }
+
+        double val = power * logd(-x);
+        double result = expd(val);
+
+        // Determine whether the integer exponent is odd.
+        double val3 = power * 0.5;
+        double halfPower = floor(val3);
+
+        if (power - 2.0 * halfPower != 0.0) {
+            result = -result;
+        }
+
+        return result;
+    }
+
+    // todo: important: same argument problem
+    double val2 = power * logd(x);
+    return expd(val2);
+}
+
+
+static inline double clamp(double v1, double mi, double ma){
+    if(v1 < mi){
+        return mi;
+    }
+
+    if(v1 > ma){
+        return ma;
+    }
+
+    return v1;
 }
 
 static dmat3 outerProduct(dvec3 v1, dvec3 v2)
@@ -166,7 +305,7 @@ static dmat3 outerProduct(dvec3 v1, dvec3 v2)
 }
 
 
-static inline dvec3 normalize(dvec3& v){
+static inline dvec3 normalize(dvec3 v){
     return v / length(v);
 }
 
@@ -197,6 +336,13 @@ struct dvec3x4{
 struct dmat3x2x2{
     dmat3 m00, m01;
     dmat3 m10, m11;
+};
+
+struct dmat3x4x4{
+    dmat3 m00, m01, m02, m03;
+    dmat3 m10, m11, m12, m13;
+    dmat3 m20, m21, m22, m23;
+    dmat3 m30, m31, m32, m33;
 };
 
 struct spring{ // same as distanceconstraint

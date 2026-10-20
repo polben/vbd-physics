@@ -80,3 +80,34 @@ TEST_F(IpcPotentialTest, TestGroundField){
     double Eground_below_sideways = SharedMath::ground_field(dvec3(1, -1, -6), 0, 2.0);
     ASSERT_EQ(Eground_below_sideways, 1.0/6.0 * 2.0); // 1^3/6 * groundstiffness := 2
 }
+
+TEST_F(IpcPotentialTest, TestVolume){
+    dvec3 v0, v1, v2, v3;
+    v0 = dvec3(1,0,0);
+    v1 = dvec3(0,1,0);
+    v3 = dvec3(0,0,1);
+    v2 = dvec3(0,0,0);
+
+    double expectedVolume = 1.0 / 6.0;
+
+    double actualVolume = SharedMath::signed_tetrahedron_volume(v0, v1, v2, v3);
+    ASSERT_EQ(expectedVolume, actualVolume);
+
+}
+
+TEST_F(IpcPotentialTest, TestVolumePotential){
+    dvec3 v0, v1, v2, v3;
+    v0 = dvec3(1,0,0);
+    v1 = dvec3(0,1,0);
+    v3 = dvec3(0,0,1);
+    v2 = dvec3(0,0,0);
+
+    double volumestiffness = 2.0;
+    double volume = SharedMath::signed_tetrahedron_volume(v0, v1, v2, v3);
+    double restVolume = SharedMath::signed_tetrahedron_volume(v0, v1, v2, v3) / 2;
+    double Evol = SharedMath::volume_potential(v0, v1, v2, v3, restVolume, volumestiffness);
+
+    double Eexpected = 1.0 / 2.0 * volumestiffness * (restVolume - volume) * (restVolume - volume);
+    ASSERT_EQ(Evol, Eexpected);
+
+}

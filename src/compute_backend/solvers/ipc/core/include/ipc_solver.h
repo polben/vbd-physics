@@ -11,6 +11,7 @@
 #include "opengl_context.h"
 #include "potential_builder.h"
 #include "solver_base.h"
+#include "time_of_inversion.h"
 
 #include <memory>
 #include <vector>
@@ -31,7 +32,7 @@ public:
 
 public:
     const int kMaxSolverIterations = 400;
-    static constexpr double kProgressAccuracy = 1e-4;
+    static constexpr double kProgressAccuracy = 1e-6;
 
 
 public:
@@ -43,7 +44,14 @@ public:
 private:
     static constexpr bool kPerformLineSearch = true;
     bool isDescent(const std::string gradient, const std::string step, double* firstOrderGain = nullptr);
-
+    double feasibleRegion(std::string DIR, double safeStep);
+    std::vector<double> evalEnergy(
+        const std::string& X,
+        const std::string& DIR,
+        double stepSize,
+        int numSamples,
+        SimulationSettings& stepSettings);
+    void checkConfiguration(const std::string& SEARCH_DIR, SimulationSettings& stepSettings);
     int maxNits = 0;
     int maxCGs = 0;
 
@@ -56,7 +64,8 @@ private:
     std::unique_ptr<BarzilaiBorweinMinimizer> barzilaiBorweinMinimizer;
     std::unique_ptr<GradientDescentMinimizer> gradientMinimizer;
     std::unique_ptr<LineSearch> lineSearchModule;
-
+    std::unique_ptr<TimeOfInversion> timeOfInversion;
+    
     SolverStatus currentStatus = SolverStatus::SUCCESS;
 
 };

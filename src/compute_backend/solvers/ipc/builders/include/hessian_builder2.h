@@ -25,6 +25,11 @@ public:
     int BuildSpringHessians(double deltatime, double springStiffness);
     [[nodiscard]]
     int BuildBarrierHessians();
+    [[nodiscard]]
+    int VolumeHessians(const std::string& X, const std::string& TETS, double deltatime, double volumeStiffness);
+    [[nodiscard]]
+    int VolumeBarrierHessians(const std::string& X, const std::string& TETS, double deltatime, double volumebarrierepsilon, double volumebarrierstiffness);
+
 
     const std::string& GetH(){ return H; }
     const std::string& GetTempH(){ return TEMP_H; }

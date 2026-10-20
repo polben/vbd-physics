@@ -334,3 +334,86 @@ TEST_F(DoubleMathTest, TestTetrahedronAlign){
 
     }
 }
+
+TEST_F(DoubleMathTest, TestDmat3x4x4Align){
+    int numMats = 100;
+
+    std::vector<dmat3x4x4> originalInputMats(numMats);
+
+    for(int i = 0; i < numMats; i++){
+        dmat3x4x4 m;
+        m.m00 = dmat3::identity * 1 * i;
+        m.m01 = dmat3::identity * 2 * i;
+        m.m02 = dmat3::identity * 3 * i;
+        m.m03 = dmat3::identity * 4 * i;
+        
+        m.m10 = dmat3::identity * 5 * i;
+        m.m11 = dmat3::identity * 6 * i;
+        m.m12 = dmat3::identity * 7 * i;
+        m.m13 = dmat3::identity * 8 * i;
+
+        m.m20 = dmat3::identity * 9 * i;
+        m.m21 = dmat3::identity * 10 * i;
+        m.m22 = dmat3::identity * 11 * i;
+        m.m23 = dmat3::identity * 12 * i;
+
+        m.m30 = dmat3::identity * 13 * i;
+        m.m31 = dmat3::identity * 14 * i;
+        m.m32 = dmat3::identity * 15 * i;
+        m.m33 = dmat3::identity * 16 * i;
+
+        originalInputMats[i] = m;
+
+    }
+
+    std::string INPUT_MATS = "testDmat3x4x4AlignInput";
+    std::string OUTPUT_MATS = "testDmat3x4x4AlignOutput";
+
+    ComputeUtilities::ensureBuffer<dmat3x4x4>(INPUT_MATS, numMats, bufferManager.get());
+    ComputeUtilities::ensureBuffer<dmat3x4x4>(OUTPUT_MATS, numMats, bufferManager.get());
+
+    bufferManager->setData(INPUT_MATS, originalInputMats);
+
+    DispatchConfig testDmat3x4x4AlignComp(numMats);
+    testDmat3x4x4AlignComp.Buffer(INPUT_MATS);
+    testDmat3x4x4AlignComp.Buffer(OUTPUT_MATS);
+    testDmat3x4x4AlignComp.Uniform("numMats", (unsigned int)numMats);
+    computeDispatcher->Dispatch("test_dmat3x4x4_align.comp", testDmat3x4x4AlignComp);
+
+    std::vector<dmat3x4x4> outputMats;
+    std::vector<dmat3x4x4> modifiedInputMats;
+
+    bufferManager->getData(INPUT_MATS, modifiedInputMats);
+    bufferManager->getData(OUTPUT_MATS, outputMats);
+
+    for(int i = 0; i < numMats; i++){
+        dmat3x4x4 originalInput = originalInputMats[i];
+
+        // test modified input
+        dmat3x4x4 modifiedInput = modifiedInputMats[i];
+        SharedMath::ASSERT_DMAT3(modifiedInput.m00, originalInput.m00 * 2);
+        SharedMath::ASSERT_DMAT3(modifiedInput.m10, originalInput.m10 * 3);
+        SharedMath::ASSERT_DMAT3(modifiedInput.m22, originalInput.m22 * 4);
+        SharedMath::ASSERT_DMAT3(modifiedInput.m32, originalInput.m32 * 5);
+        SharedMath::ASSERT_DMAT3(modifiedInput.m33, originalInput.m33 * 6);
+
+
+        // test output
+        dmat3x4x4 output = outputMats[i];
+        SharedMath::ASSERT_DMAT3(output.m00, originalInput.m00 * 2);
+        SharedMath::ASSERT_DMAT3(output.m10, originalInput.m10 * 2);
+        SharedMath::ASSERT_DMAT3(output.m22, originalInput.m22 * 2);
+        SharedMath::ASSERT_DMAT3(output.m32, originalInput.m32 * 2);
+        SharedMath::ASSERT_DMAT3(output.m33, originalInput.m33 * 2);
+
+        SharedMath::ASSERT_DMAT3(output.m01, originalInput.m01);
+        SharedMath::ASSERT_DMAT3(output.m02, originalInput.m02);
+        SharedMath::ASSERT_DMAT3(output.m03, originalInput.m03);
+
+        SharedMath::ASSERT_DMAT3(output.m30, originalInput.m30);
+        SharedMath::ASSERT_DMAT3(output.m31, originalInput.m31);
+
+
+
+    }
+}

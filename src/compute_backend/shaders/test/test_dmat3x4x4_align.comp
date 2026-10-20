@@ -1,0 +1,50 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numMats;
+
+/*
+struct dmat3x4x4{
+    dmat3 m00, m01, m02, m03;
+    dmat3 m10, m11, m12, m13;
+    dmat3 m20, m21, m22, m23;
+    dmat3 m30, m31, m32, m33;
+};
+*/
+
+layout(std430, binding = 0) buffer InputMats
+{
+    dmat3x4x4 inputMats[];
+};
+
+layout(std430, binding = 1) buffer Outputmats
+{
+    dmat3x4x4 outputMats[];
+};
+
+
+void main()
+{
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= numMats){
+        return;
+    }
+
+    dmat3x4x4 mOut = inputMats[idx];
+
+    mOut.m00 *= 2;
+    mOut.m10 *= 2;
+    mOut.m22 *= 2;
+    mOut.m32 *= 2;
+    mOut.m33 *= 2;
+
+    outputMats[idx] = mOut;
+
+    inputMats[idx].m00 *= 2;    
+    inputMats[idx].m10 *= 3;    
+    inputMats[idx].m22 *= 4;    
+    inputMats[idx].m32 *= 5;    
+    inputMats[idx].m33 *= 6;    
+}

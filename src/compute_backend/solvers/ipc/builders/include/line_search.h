@@ -39,11 +39,11 @@ public:
     void PrintInfo() const {
         if(!success){
             LOG_DEBUG() << "[LineSearch] line search iterations=" << iterationsDone << ", alphaFalloff=" << alphaFalloff << ", finalAlpha=" << finalAlpha;
-            LOG_DEBUG() << "[LineSearch] energy (X)=" << GrabEinit() << std::endl;
+            LOG_DEBUG() << "[LineSearch] Einit=" << GrabEinit();
             for(int i = 0; i < searchedEnergies.size(); i++){
-                LOG_DEBUG() << "[LineSearch] trial position=" << i << ", E=" << searchedEnergies[i] << ", gain=" << (GrabEinit() - searchedEnergies[i]);
+                LOG_DEBUG() << "[LineSearch] trial position=" << i << ", E=" << searchedEnergies[i] << ", Einit-Ecurrent=" << (GrabEinit() - searchedEnergies[i]);
             }
-            LOG_DEBUG() << "[LineSearch] final step (inf-norm)=" << GrabFinalDisplacement();
+            LOG_DEBUG() << "[LineSearch] trial DX (inf-norm)=" << GrabFinalDisplacement();
 
             
             if(searchedEnergies.size() > 0){
@@ -62,7 +62,7 @@ public:
                 }
 
                 if(monotonDecrease){
-                    LOG_WARN() << "[LineSearch] Energy monotonically decreases towards X along DX";
+                    LOG_WARN() << "[LineSearch] DX is a monoton ascent direction";
                 }
             }
 

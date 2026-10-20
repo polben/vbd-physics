@@ -450,7 +450,111 @@ TEST_F(ComputeUltilityTest, ZeroDvec3Test){
 
 }
 
-TEST_F(ComputeUltilityTest, TestParallelSumDouble) {
+TEST_F(ComputeUltilityTest, TestParallelSumDoubleAccuracy) {
+
+    ComputeBufferManager* bm = computeDispatcher->GetBufferManager();
+
+    struct TestCase {
+        std::string name;
+        std::vector<double> values;
+        double expectedValue;
+        double tolerance;
+    };
+
+    std::vector<TestCase> testCases = {
+        {
+            "Small fractional values",
+            std::vector<double>(10000, 0.0001),
+            1.0,
+            1e-10
+        },
+        {
+            "Large values",
+            std::vector<double>(10000, 1e10),
+            1e14,
+            1e-5
+        },
+        {
+            "Mixed magnitudes",
+            []() {
+                std::vector<double> values;
+                values.reserve(10000);
+
+                for (int i = 0; i < 10000; i++) {
+                    values.push_back(i % 2 == 0 ? 1e10 : 1e-5);
+                }
+
+                return values;
+            }(),
+            5e13 + 0.05,
+            1e-2
+        },
+        {
+            "Cancellation",
+            {
+                1e16,
+                1.0,
+                -1e16,
+                2.0,
+                3.0,
+                -1.0
+            },
+            5.0,
+            1e-12
+        },
+        {
+            "Alternating signs",
+            []() {
+                std::vector<double> values;
+                values.reserve(10000);
+
+                for (int i = 0; i < 10000; i++) {
+                    values.push_back(i % 2 == 0 ? 1.0 : -1.0);
+                }
+
+                return values;
+            }(),
+            0.0,
+            1e-12
+        }
+    };
+
+    for (const auto& testCase : testCases) {
+
+        SCOPED_TRACE("Test case: " + testCase.name);
+
+        const size_t numElements = testCase.values.size();
+
+        const std::string bufferName =
+            "testSumDoubleAccuracy_" + testCase.name;
+
+        ComputeUtilities::ensureBuffer<double>(
+            bufferName,
+            static_cast<int>(numElements),
+            bm);
+
+        bm->setData(bufferName, testCase.values);
+
+        const double result = ComputeUtilities::SumDouble(
+            bufferName,
+            computeDispatcher.get());
+
+        ASSERT_TRUE(std::isfinite(result))
+            << "GPU sum returned a non-finite result.";
+
+        ASSERT_NEAR(
+            testCase.expectedValue,
+            result,
+            testCase.tolerance)
+            << "Expected: " << testCase.expectedValue
+            << ", actual: " << result
+            << ", error: "
+            << std::abs(testCase.expectedValue - result);
+    }
+}
+
+
+TEST_F(ComputeUltilityTest, TestParallelSumDoubleAlgorithm) {
 
     ComputeBufferManager* bm = computeDispatcher->GetBufferManager();
 
@@ -567,6 +671,21 @@ TEST_F(ComputeUltilityTest, TestDotDvec3){
             V1,
             V2
         );
+
+        std::vector<dvec3> out1;
+        bm->getData(V1, out1);
+
+        std::vector<dvec3> out2;
+        bm->getData(V2, out2);
+
+        for (int i = 0; i < numElements; ++i) {
+            SharedMath::ASSERT_DVEC3(out1[i], v1[i]);
+            SharedMath::ASSERT_DVEC3(out2[i], v2[i]);
+        }
+
+        ASSERT_DOUBLE_EQ(expectedValue, result)
+            << "num elements: " << count;
+
 
         ASSERT_DOUBLE_EQ(expectedValue, result) << "num elements: " << count;
     }

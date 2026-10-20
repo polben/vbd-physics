@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <iomanip>
 #include <iostream>
 #include <sstream>
 #include <mutex>
@@ -60,6 +61,8 @@ public:
     {
         if (enabled_)
         {
+            stream_ << std::fixed << std::setprecision(32);
+
             stream_ << level_to_color(level_)
                 << '[' << level_to_string(level_) << ']'
                 << COLOR_RESET << ' ';

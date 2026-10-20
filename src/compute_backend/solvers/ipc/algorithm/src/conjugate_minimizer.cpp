@@ -62,7 +62,7 @@ SolutionStatus ConjugateMinimizer::Solve(const std::string& Ma, const std::strin
         }
 
         if(pMaP <= 0.0){
-            LOG_WARN() << "[ConjugateMinimizer::Solve] Encountered a Non-SPD iteration=" << iteration;
+            LOG_WARN_THROTTLE(2000) << "[ConjugateMinimizer::Solve] Encountered a Non-SPD hessian";
             return SolutionStatus::PARTIAL;
         }
 

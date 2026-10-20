@@ -6,9 +6,11 @@
 #include "double_math.h"
 #include "ipc_utils.h"
 #include "logging.h"
+#include "simulation_settings.h"
 #include "solver_module.h"
 
 #include "ipc_solver.h"
+#include <vector>
 
 GradientBuilder::GradientBuilder(IpcSolver* baseSolver) : IpcModule(baseSolver){
 
@@ -20,14 +22,34 @@ void GradientBuilder::BuildGradients(const SimulationSettings& stepSettings){
 
     ResetGradient(numElements);
 
-    InertalGradient(stepSettings.deltaTime);
+    if(SimulationSettings::doInerta){
+        InertalGradient(stepSettings.deltaTime);
+    }
 
-    GravityGradient(stepSettings.deltaTime, stepSettings.gravity);
+    if(SimulationSettings::doGravity){
+        GravityGradient(stepSettings.deltaTime, stepSettings.gravity);
+    }
 
-    SpringGradient(stepSettings.deltaTime, stepSettings.springStiffness);
+    if(SimulationSettings::doGroundField){
+        GroundFieldGradient(stepSettings.deltaTime, stepSettings.groundHeight, stepSettings.groundStiffness);
+    }
 
-    GroundFieldGradient(stepSettings.deltaTime, stepSettings.groundHeight, stepSettings.groundStiffness);
+    if(SimulationSettings::doSprings){
+        SpringGradient(stepSettings.deltaTime, stepSettings.springStiffness);
+    }
     
+    if(SimulationSettings::doVolume){
+        if(BufferManager()->NumElements(ipcSolver->TETRAS) > 0){
+            VolumeGradient(Utils()->GetX(), ipcSolver->TETRAS, stepSettings.deltaTime, stepSettings.volumeStiffness);
+        }
+    }
+
+    if(SimulationSettings::doVolumeBarrier){
+        if(BufferManager()->NumElements(ipcSolver->TETRAS) > 0){
+            VolumeBarrierGradient(Utils()->GetX(), ipcSolver->TETRAS, stepSettings.deltaTime, stepSettings.volumebarrierepsilon, stepSettings.volumebarriersiffness);
+        }
+    }
+
     CombineGradients(numElements);
 }
 
@@ -144,8 +166,12 @@ void GradientBuilder::VolumeGradient(const std::string& X, const std::string& TE
     int numTets = BufferManager()->NumElements(TETS);
     int numNodes = BufferManager()->NumElements(X);
 
+    if(numTets <= 0){
+        LOG_WARN() << "No tetrahedron added, but volume gradient is dispatched";
+    }
+
     std::string NODE_GRADIENTS = "gradientBuilderVolumeGradients";
-    std::string NODE_INDICES = "gradientBuilderVolumeGradients";
+    std::string NODE_INDICES = "gradientBuilderVolumeIndices";
 
     ComputeUtilities::ensureBuffer<dvec3>(NODE_GRADIENTS, numTets * 4, BufferManager());
     ComputeUtilities::ensureBuffer<unsigned int>(NODE_INDICES, numTets * 4, BufferManager());
@@ -155,23 +181,60 @@ void GradientBuilder::VolumeGradient(const std::string& X, const std::string& TE
     volumeGradientConfig.Buffer(TETS);
     volumeGradientConfig.Buffer(NODE_GRADIENTS);
     volumeGradientConfig.Buffer(NODE_INDICES);
-    volumeGradientConfig.Uniform("numTets", (unsigned int)numTets);
+    volumeGradientConfig.Uniform("numtets", (unsigned int)numTets);
     volumeGradientConfig.Uniform("deltatime", (double)deltatime);
-    volumeGradientConfig.Uniform("volumeStiffness", (double)volumeStiffness);
+    volumeGradientConfig.Uniform("volumestiffness", (double)volumeStiffness);
     Dispatcher()->Dispatch("gradient_volume.comp", volumeGradientConfig);
 
-    std::string ordering;
+    std::string permutation;
     std::string ranges;
     int numRanges;
 
-    ComputeUtilities::RangeContraction(NODE_INDICES, &ranges, &numRanges, Dispatcher(), &ordering);
+    ComputeUtilities::RangeContraction(NODE_INDICES, &ranges, &numRanges, Dispatcher(), &permutation);
 
     ComputeUtilities::ensureBuffer<dvec3>(GetPotentialGradient(), numNodes, BufferManager());
 
-
-    ContractGradients(NODE_GRADIENTS, ordering, ranges, GetPotentialGradient());
+    ContractGradients(NODE_GRADIENTS, permutation, ranges, GetPotentialGradient());
 
 }
+
+void GradientBuilder::VolumeBarrierGradient(const std::string& X, const std::string& TETS, double deltatime, double volumebarrierepsilon, double volumebarrierstiffness){
+    int numTets = BufferManager()->NumElements(TETS);
+    int numNodes = BufferManager()->NumElements(X);
+
+    if(numTets <= 0){
+        LOG_WARN() << "No tetrahedron added, but volume gradient is dispatched";
+    }
+
+    std::string NODE_GRADIENTS = "gradientBuilderVolumeGradients";
+    std::string NODE_INDICES = "gradientBuilderVolumeIndices";
+
+    ComputeUtilities::ensureBuffer<dvec3>(NODE_GRADIENTS, numTets * 4, BufferManager());
+    ComputeUtilities::ensureBuffer<unsigned int>(NODE_INDICES, numTets * 4, BufferManager());
+
+    DispatchConfig volumeGradientConfig(numTets);
+    volumeGradientConfig.Buffer(X);
+    volumeGradientConfig.Buffer(TETS);
+    volumeGradientConfig.Buffer(NODE_GRADIENTS);
+    volumeGradientConfig.Buffer(NODE_INDICES);
+    volumeGradientConfig.Uniform("numtets", (unsigned int)numTets);
+    volumeGradientConfig.Uniform("deltatime", (double)deltatime);
+    volumeGradientConfig.Uniform("volumebarrierepsilon", (double)volumebarrierepsilon);
+    volumeGradientConfig.Uniform("volumebarrierstiffness", (double)volumebarrierstiffness);
+    Dispatcher()->Dispatch("gradient_volume_barrier.comp", volumeGradientConfig);
+
+    std::string permutation;
+    std::string ranges;
+    int numRanges;
+
+    ComputeUtilities::RangeContraction(NODE_INDICES, &ranges, &numRanges, Dispatcher(), &permutation);
+
+    ComputeUtilities::ensureBuffer<dvec3>(GetBarrierGradient(), numNodes, BufferManager());
+
+    ContractGradients(NODE_GRADIENTS, permutation, ranges, GetBarrierGradient());
+
+}
+
 
 // todo: important: bug: if some elements are deleted from the simulation, input buffers will report unchanged sizes, unless num elements explicitly track it in buffer manager
 
@@ -180,7 +243,7 @@ void GradientBuilder::ContractGradients(std::string& SRC_GRADIENTS, std::string&
     int numOrdering = BufferManager()->NumElements(ORDERING);
     int numRanges = BufferManager()->NumElements(RANGES);
     int numGradientsDst = BufferManager()->NumElements(DST_GRADIENTS);
-
+    
     if(numGradientsSrc != numOrdering){
         LOG_ERROR() << "Contract gradients: numOrdering=" << numOrdering << ", numGradientsSrc=" << numGradientsSrc;
         return;

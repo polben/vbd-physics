@@ -1,0 +1,60 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numtets;
+
+layout(std430, binding = 0) readonly buffer CurrentPositions
+{
+    dvec3 positions[];
+};
+
+layout(std430, binding = 1) readonly buffer CurrentDX
+{
+    dvec3 displacements[];
+};
+
+layout(std430, binding = 2) readonly buffer TetrahedronBuffer
+{
+    tetrahedron tets[];
+};
+
+layout(std430, binding = 3) writeonly buffer NodalGradients
+{
+    double timeOfInversions[];
+};
+
+const double kPI = 3.14159265358979323846LF;
+const double kTWO_PI = 6.28318530717958647692LF;
+const double kHALF_PI = 1.57079632679489661923LF;
+const double kTWO_PI_OVER_THREE = 2.09439510239319549231LF;
+const double kSMALL_DOUBLE = -1e300LF;
+const double kLARGE_DOUBLE = 1e300LF;
+const double LN2 = 0.69314718055994530942LF;
+
+
+
+void main()
+{
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= numtets){
+        return;
+    }
+
+    tetrahedron t = tets[idx];
+
+    dvec3 x0 = positions[t.v0];
+    dvec3 x1 = positions[t.v1];
+    dvec3 x2 = positions[t.v2];
+    dvec3 x3 = positions[t.v3];
+
+    dvec3 dx0 = displacements[t.v0];
+    dvec3 dx1 = displacements[t.v1];
+    dvec3 dx2 = displacements[t.v2];
+    dvec3 dx3 = displacements[t.v3];
+    
+    double timeOfInversion = time_of_inversion(x0, x1, x2, x3, dx0, dx1, dx2, dx3);
+
+    timeOfInversions[idx] = timeOfInversion;
+}

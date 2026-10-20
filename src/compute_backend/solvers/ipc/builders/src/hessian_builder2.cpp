@@ -15,19 +15,39 @@ HessianBuilder2::HessianBuilder2(IpcSolver* ipcSolver) : IpcModule(ipcSolver){
 void HessianBuilder2::BuildHessians(const SimulationSettings& stepSettings){
     builtHessians = 0;
 
-    
-    CopyTempHessians(
-        BuildInertaHessians());
+    if(SimulationSettings::doInerta){
+        CopyTempHessians(
+            BuildInertaHessians());
+    }
 
-    CopyTempHessians(
-        BuildGravityHessians());
+    if(SimulationSettings::doGravity){
+        CopyTempHessians(
+            BuildGravityHessians());
+    }
 
-    CopyTempHessians(
-        BuildGroundFieldHessians(stepSettings.deltaTime, stepSettings.groundHeight, stepSettings.groundStiffness));
-        
-    CopyTempHessians(
-        BuildSpringHessians(stepSettings.deltaTime, stepSettings.springStiffness));
+    if(SimulationSettings::doGroundField){
+        CopyTempHessians(
+            BuildGroundFieldHessians(stepSettings.deltaTime, stepSettings.groundHeight, stepSettings.groundStiffness));
+    }
 
+    if(SimulationSettings::doSprings){
+        CopyTempHessians(
+            BuildSpringHessians(stepSettings.deltaTime, stepSettings.springStiffness));
+    }
+
+    if(SimulationSettings::doVolume){
+        if(BufferManager()->NumElements(ipcSolver->TETRAS) > 0){
+            CopyTempHessians(
+                VolumeHessians(ipcSolver->GetIpcUtils()->GetX(), ipcSolver->TETRAS, stepSettings.deltaTime, stepSettings.volumeStiffness));
+        }
+    }
+
+    if(SimulationSettings::doVolumeBarrier){
+        if(BufferManager()->NumElements(ipcSolver->TETRAS) > 0){
+            CopyTempHessians(
+                VolumeBarrierHessians(ipcSolver->GetIpcUtils()->GetX(), ipcSolver->TETRAS, stepSettings.deltaTime, stepSettings.volumebarrierepsilon, stepSettings.volumebarriersiffness));
+        }
+    }
 }
 
 int HessianBuilder2::NumHessians(){
@@ -102,4 +122,47 @@ int HessianBuilder2::BuildSpringHessians(double deltatime, double springStiffnes
     Dispatcher()->Dispatch("hessian_spring.comp", springHessianConfig);
 
     return numSprings * 4;
+}
+
+int HessianBuilder2::VolumeHessians(const std::string& X, const std::string& TETS, double deltatime, double volumestiffness){
+    int numtets = BufferManager()->NumElements(TETS);
+
+    if(numtets <= 0){
+        LOG_WARN() << "No tetrahedron added, but volume hessian is dispatched";
+    }
+
+    ComputeUtilities::ensureBuffer<idmat3>(TEMP_H, numtets * 16, BufferManager());
+
+    DispatchConfig volumeHessianConfig(numtets);
+    volumeHessianConfig.Buffer(X);
+    volumeHessianConfig.Buffer(TETS);
+    volumeHessianConfig.Buffer(TEMP_H);
+    volumeHessianConfig.Uniform("numtets", (unsigned int)numtets);
+    volumeHessianConfig.Uniform("deltatime", (double)deltatime);
+    volumeHessianConfig.Uniform("volumestiffness", (double)volumestiffness);
+    Dispatcher()->Dispatch("hessian_volume.comp", volumeHessianConfig);
+
+    return numtets * 16;
+}
+
+int HessianBuilder2::VolumeBarrierHessians(const std::string& X, const std::string& TETS, double deltatime, double volumebarrierepsilon, double volumebarrierstiffness){
+    int numtets = BufferManager()->NumElements(TETS);
+
+    if(numtets <= 0){
+        LOG_WARN() << "No tetrahedron added, but volume hessian is dispatched";
+    }
+
+    ComputeUtilities::ensureBuffer<idmat3>(TEMP_H, numtets * 16, BufferManager());
+
+    DispatchConfig volumeHessianConfig(numtets);
+    volumeHessianConfig.Buffer(X);
+    volumeHessianConfig.Buffer(TETS);
+    volumeHessianConfig.Buffer(TEMP_H);
+    volumeHessianConfig.Uniform("numtets", (unsigned int)numtets);
+    volumeHessianConfig.Uniform("deltatime", (double)deltatime);
+    volumeHessianConfig.Uniform("volumebarrierepsilon", (double)volumebarrierepsilon);
+    volumeHessianConfig.Uniform("volumebarrierstiffness", (double)volumebarrierstiffness);
+    Dispatcher()->Dispatch("hessian_volume_barrier.comp", volumeHessianConfig);
+
+    return numtets * 16;
 }

@@ -1,8 +1,8 @@
 #include "line_search.h"
 #include "compute_utilities.h"
 #include "dispatch_config.h"
-#include "gradient_builder.h"
 #include "ipc_solver.h"
+#include "logging.h"
 #include "simulation_settings.h"
 #include "solver_module.h"
 #include "potential_builder.h"
@@ -30,6 +30,14 @@ LineSearchEvaluation LineSearch::Search(const std::string& X, const std::string&
     double trialDxInfNorm = std::numeric_limits<double>::max();
     std::vector<double> Elsit;
 
+    const double directionalDerivative =
+        ComputeUtilities::DotDvec3(
+            Dispatcher(),
+            numElements,
+            GRADIENT,
+            DX);
+
+
     while(true){
         DispatchConfig lineSearchTrialConfig(numElements);
         lineSearchTrialConfig.Buffer(X);
@@ -40,15 +48,27 @@ LineSearchEvaluation LineSearch::Search(const std::string& X, const std::string&
         lineSearchTrialConfig.Uniform("alpha", (double)alpha);
         Dispatcher()->Dispatch("line_search_trial.comp", lineSearchTrialConfig);
 
+        // note: this does not print, so no buffer modified
+        /*std::vector<dvec3> trialXs;
+        BufferManager()->getData(TRIAL_X, trialXs);*/
+
         Etrial = potentialBuilder->BuildPotentials(TRIAL_X, stepSettings);
+
+        /*std::vector<dvec3> trialXs2;
+        BufferManager()->getData(TRIAL_X, trialXs2);
+
+        for(int i = 0; i < trialXs.size(); i++){
+            if(trialXs[i].x != trialXs2[i].x || trialXs[i].y != trialXs2[i].y || trialXs[i].z != trialXs2[i].z){
+                LOG_ERROR() << "ERRRRRRRUuR";
+            }
+        }*/
 
         Elsit.push_back(Etrial);
 
         // Armojo line search decrease
 
         // note: do not sclae TRIAL_DX by alpha again in armojo condition
-        double armojoCondition = Einit + kC1 * alpha * ComputeUtilities::DotDvec3(Dispatcher(), numElements, 
-            GRADIENT, DX);
+        double armojoCondition = Einit + kC1 * alpha * directionalDerivative;
 
         if(Etrial <= armojoCondition){
             break;
