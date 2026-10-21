@@ -72,7 +72,7 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
     while(solverIteration < kMaxSolverIterations){
 
         // check for stationary point
-        const std::string GRADIENT = gradientBuilder->GetIpcGradient();
+        const std::string GRADIENT = gradientBuilder->GrabGradient();
         gradientBuilder->GpuGradients(stepSettings);
 
         double gradientInfNorm = ComputeUtilities::MaxLengthDvec3(
@@ -95,7 +95,7 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
         const std::string NEWTON_DIRECTION = minimizer->GetDX(); // just the buffer name
 
         const auto& solutionStatus = minimizer->Solve(hessianBuilder->GetH(), DESCENT_DIRECTION,
-            1e-8, 1000, &cgIterations);
+            1e-8, 2000, &cgIterations);
         if(cgIterations > maxCGs){
             maxCGs = cgIterations;
         }

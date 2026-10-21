@@ -1,0 +1,83 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numnodes;
+uniform double deltatime;
+uniform double groundheight;
+uniform double groundstiffness;
+uniform dvec3 gravity;
+uniform uint idxstart;
+
+// toggles
+uniform uint doinerta;
+uniform uint dogravity;
+uniform uint dogroundfield;
+
+layout(std430, binding = 0) readonly buffer StartPositions
+{
+    dvec3 X0[];
+};
+
+layout(std430, binding = 1) readonly buffer CurrentPositions
+{
+    dvec3 X[];
+};
+
+layout(std430, binding = 2) readonly buffer Mass
+{
+    double M[];
+};
+
+layout(std430, binding = 3) readonly buffer Velocity
+{
+    dvec3 V0[];
+};
+
+layout(std430, binding = 4) writeonly buffer TmpGradients
+{
+    dvec3 tmpGradients[];
+};
+
+layout(std430, binding = 5) writeonly buffer NodeIndexes
+{
+    uint nodeIndexes[];
+};
+
+
+
+void main()
+{
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= numnodes){
+        return;
+    }
+
+    dvec3 x = X[idx];
+    dvec3 x0 = X0[idx];
+    dvec3 v0 = V0[idx];
+    double m = M[idx];
+
+    dvec3 Ginerta = dvec3(0.0);
+    if(doinerta > 0){
+        Ginerta = inerta_derivative(x, x0, v0, deltatime, m);
+    }
+
+    dvec3 Ggravity = dvec3(0.0);
+    if(dogravity > 0){
+        Ggravity = gravity_derivative(x, gravity, m)
+            * deltatime * deltatime;
+    }
+
+    dvec3 Gground_field = dvec3(0.0);
+    if(dogroundfield > 0){
+        Gground_field = ground_field_derivative(x, groundheight, groundstiffness)
+            * deltatime * deltatime;
+    }
+
+    tmpGradients[idx + idxstart] = 
+        Ginerta + Ggravity + Gground_field;
+
+    nodeIndexes[idx + idxstart] = idx;
+}

@@ -5,6 +5,7 @@ layout(local_size_x = 64) in;
 uniform uint numgrabs;
 uniform double deltatime;
 uniform double grabstiffness;
+uniform uint idxstart;
 
 layout(std430, binding = 0) readonly buffer CurrentPositions
 {
@@ -16,9 +17,14 @@ layout(std430, binding = 1) readonly buffer GrabConstraints
     grabconstraint grabconstraints[];
 };
 
-layout(std430, binding = 2) buffer PotentialGradient
+layout(std430, binding = 2) writeonly buffer TmpGradients
 {
-    dvec3 g[];
+    dvec3 tmpGradients[];
+};
+
+layout(std430, binding = 3) writeonly buffer NodeIndexes
+{
+    uint nodeIndexes[];
 };
 
 
@@ -37,9 +43,9 @@ void main()
     uint targetIndex = gc.targetIndex;
     dvec3 currentPos = x[targetIndex];
 
-
     dvec3 grabGradient = grab_potential_derivative(currentPos, targetPos, grabstiffness)
         * deltatime * deltatime;
 
-    g[gc.targetIndex] += grabGradient;
+    tmpGradients[idxstart + idx] = grabGradient;
+    nodeIndexes[idxstart + idx] = targetIndex;
 }

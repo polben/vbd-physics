@@ -2,23 +2,25 @@
 
 layout(local_size_x = 64) in;
 
-uniform uint numSprings;
+uniform uint numsprings;
 uniform double deltatime;
-uniform double springStiffness;
+uniform double springstiffness;
+uniform uint idxstart;
 
-layout(std430, binding = 0) readonly buffer SpringBuffer
-{
-    spring springs[];
-};
-
-layout(std430, binding = 1) readonly buffer CurrentPositions
+layout(std430, binding = 0) readonly buffer CurrentPositions
 {
     dvec3 x[];
 };
 
+layout(std430, binding = 1) readonly buffer SpringBuffer
+{
+    spring springs[];
+};
+
+
 layout(std430, binding = 2) writeonly buffer NodalGradients
 {
-    dvec3 nodalGradients[];
+    dvec3 tmpGradients[];
 };
 
 layout(std430, binding = 3) writeonly buffer NodalIndices
@@ -30,7 +32,7 @@ void main()
 {
     uint idx = gl_GlobalInvocationID.x;
 
-    if (idx >= numSprings){
+    if (idx >= numsprings){
         return;
     }
 
@@ -40,14 +42,14 @@ void main()
     dvec3 s1 = x[s.b];
     double restLen = double(s.dist);
 
-    dvec3x2 springGradient = spring_derivative(s0, s1, restLen, springStiffness);
+    dvec3x2 springGradient = spring_derivative(s0, s1, restLen, springstiffness);
 
     dvec3 Gs0 = springGradient.e0 * deltatime * deltatime;
     dvec3 Gs1 = springGradient.e1 * deltatime * deltatime;
 
-    nodalGradients[idx * 2 + 0] = Gs0;
-    nodalGradients[idx * 2 + 1] = Gs1;
+    tmpGradients[idxstart + idx * 2 + 0] = Gs0;
+    tmpGradients[idxstart + idx * 2 + 1] = Gs1;
 
-    nodalIndices[idx * 2 + 0] = uint(s.a);
-    nodalIndices[idx * 2 + 1] = uint(s.b);
+    nodalIndices[idxstart + idx * 2 + 0] = uint(s.a);
+    nodalIndices[idxstart + idx * 2 + 1] = uint(s.b);
 }

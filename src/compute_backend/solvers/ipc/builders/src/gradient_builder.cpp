@@ -19,45 +19,109 @@ GradientBuilder::GradientBuilder(IpcSolver* baseSolver) : IpcModule(baseSolver){
 
 void GradientBuilder::GpuGradients(const SimulationSettings& stepSettings){
     
-    int numElements = BufferManager()->NumElements(Utils()->GetX());
+    unsigned int numnodes = BufferManager()->NumElements(Utils()->GetX());
+    unsigned int numsprings = BufferManager()->NumElements(ipcSolver->DISTANCE);
+    unsigned int numtets = BufferManager()->NumElements(ipcSolver->TETRAS);
+    unsigned int numgrabs = BufferManager()->NumElements(ipcSolver->GrabConstraintsBuffer());
 
-    ResetGradient(numElements);
+    struct gradienttype
+    {
+        unsigned int offset;
+        unsigned int count;
+    };
 
-    if(SimulationSettings::doInerta){
-        InertalGradient(stepSettings.deltaTime);
+    gradienttype gradientTypes[] = {
+        {0, numnodes * 1},        // 0: Nodal potentials (and grabs <= nodes)
+        {0, numgrabs * 1},        // 0: Grab gradients xd
+        {0, SimulationSettings::doSprings ? numsprings * 2 : 0},      // 1: Spring elements
+        {0, SimulationSettings::doVolume ? numtets * 4 : 0},         // 2: Volume elements
+    };
+
+    // Calculate exclusive prefix sums and total buffer size
+    unsigned int total = 0;
+
+    for (auto& p : gradientTypes)
+    {
+        p.offset = total;
+        total += p.count;
     }
 
-    if(SimulationSettings::doGravity){
-        GravityGradient(stepSettings.deltaTime, stepSettings.gravity);
+    std::string kNODE_IDX_BUFFER = "gradientBuilderNodeIndexBuffer";
+
+    ComputeUtilities::ensureBuffer<dvec3>(kTMP_GRADIENT, total, BufferManager());
+    ComputeUtilities::ensureBuffer<unsigned int>(kNODE_IDX_BUFFER, total, BufferManager());
+
+    if(numnodes > 0){
+        DispatchConfig nodalGradientConfig(numnodes);
+        nodalGradientConfig.Buffer(ipcSolver->POSITION);
+        nodalGradientConfig.Buffer(Utils()->GetX());
+        nodalGradientConfig.Buffer(ipcSolver->GetIpcUtils()->GetM());
+        nodalGradientConfig.Buffer(ipcSolver->VELOCITY);
+        nodalGradientConfig.Buffer(kTMP_GRADIENT);
+        nodalGradientConfig.Buffer(kNODE_IDX_BUFFER);
+        nodalGradientConfig.Uniform("numnodes", numnodes);
+        nodalGradientConfig.Uniform("deltatime", stepSettings.deltaTime);
+        nodalGradientConfig.Uniform("gravity", (dvec3)stepSettings.gravity);
+        nodalGradientConfig.Uniform("groundheight", stepSettings.groundHeight);
+        nodalGradientConfig.Uniform("groundstiffness", stepSettings.groundStiffness);
+        nodalGradientConfig.Uniform("idxstart", gradientTypes[0].offset);
+        nodalGradientConfig.Uniform("doinerta", (unsigned int)(SimulationSettings::doInerta ? 1 : 0));
+        nodalGradientConfig.Uniform("dogravity", (unsigned int)(SimulationSettings::doGravity ? 1 : 0));
+        nodalGradientConfig.Uniform("dogroundfield", (unsigned int)(SimulationSettings::doGroundField ? 1 : 0));
+        Dispatcher()->Dispatch("gradient_nodal.comp", nodalGradientConfig);
     }
 
-    if(SimulationSettings::doGroundField){
-        GroundFieldGradient(stepSettings.deltaTime, stepSettings.groundHeight, stepSettings.groundStiffness);
+    if(numgrabs > 0){
+        DispatchConfig grabGradientConfig(numgrabs);
+        grabGradientConfig.Buffer(Utils()->GetX());
+        grabGradientConfig.Buffer(ipcSolver->GrabConstraintsBuffer());
+        grabGradientConfig.Buffer(kTMP_GRADIENT);
+        grabGradientConfig.Buffer(kNODE_IDX_BUFFER);
+        grabGradientConfig.Uniform("numgrabs", numgrabs);
+        grabGradientConfig.Uniform("deltatime", stepSettings.deltaTime);
+        grabGradientConfig.Uniform("grabstiffness", stepSettings.grabstiffness);
+        grabGradientConfig.Uniform("idxstart", gradientTypes[1].offset);
+        Dispatcher()->Dispatch("gradient_grab.comp", grabGradientConfig);
     }
 
-    if(SimulationSettings::doSprings){
-        SpringGradient(stepSettings.deltaTime, stepSettings.springStiffness);
-    }
-    
-    if(SimulationSettings::doVolume){
-        if(BufferManager()->NumElements(ipcSolver->TETRAS) > 0){
-            VolumeGradient(Utils()->GetX(), ipcSolver->TETRAS, stepSettings.deltaTime, stepSettings.volumeStiffness);
-        }
-        if(BufferManager()->NumElements(ipcSolver->TETRAS) > 0){
-            VolumeBarrierGradient(Utils()->GetX(), ipcSolver->TETRAS, stepSettings.deltaTime, stepSettings.volumebarrierepsilon, stepSettings.volumebarriersiffness);
-        }
-    }
-
-    const std::string& kGRAB_CONSTRAINTS = ipcSolver->GrabConstraintsBuffer();
-    int numGrabConstraints = BufferManager()->NumElements(kGRAB_CONSTRAINTS);
-
-    if(numGrabConstraints > 0){
-        GrabGradient(Utils()->GetX(), kGRAB_CONSTRAINTS, stepSettings.deltaTime, stepSettings.grabstiffness);
+    if(SimulationSettings::doSprings && numsprings > 0){
+        DispatchConfig springGradientConfig(numsprings);
+        springGradientConfig.Buffer(Utils()->GetX()); //x
+        springGradientConfig.Buffer(ipcSolver->DISTANCE); // springs
+        springGradientConfig.Buffer(kTMP_GRADIENT);
+        springGradientConfig.Buffer(kNODE_IDX_BUFFER);
+        springGradientConfig.Uniform("numsprings", (unsigned int)numsprings);
+        springGradientConfig.Uniform("deltatime", (double)stepSettings.deltaTime);
+        springGradientConfig.Uniform("springstiffness", (double)stepSettings.springStiffness);
+        springGradientConfig.Uniform("idxstart", (unsigned int)gradientTypes[2].offset);
+        Dispatcher()->Dispatch("gradient_spring.comp", springGradientConfig);
     }
 
-    CombineGradients(numElements);
+    if(SimulationSettings::doVolume && numtets > 0){
+        DispatchConfig tetrahedralGradientConfig(numtets);
+        tetrahedralGradientConfig.Buffer(Utils()->GetX()); //x
+        tetrahedralGradientConfig.Buffer(ipcSolver->TETRAS); // tetrahedra
+        tetrahedralGradientConfig.Buffer(kTMP_GRADIENT);
+        tetrahedralGradientConfig.Buffer(kNODE_IDX_BUFFER);
+        tetrahedralGradientConfig.Uniform("numtets", (unsigned int)numtets);
+        tetrahedralGradientConfig.Uniform("deltatime", (double)stepSettings.deltaTime);
+        tetrahedralGradientConfig.Uniform("volumestiffness", (double)stepSettings.volumeStiffness);
+        tetrahedralGradientConfig.Uniform("volumebarrierepsilon", (double)stepSettings.volumebarrierepsilon);
+        tetrahedralGradientConfig.Uniform("volumebarrierstiffness", (double)stepSettings.volumebarriersiffness);
+        tetrahedralGradientConfig.Uniform("idxstart", (unsigned int)gradientTypes[3].offset);
+        Dispatcher()->Dispatch("gradient_tetrahedral.comp", tetrahedralGradientConfig);
+    }
 
-    LOG_DEBUG_THROTTLE(5000) << "[GradientBuilder::BuildGradients] numGradients=" << BufferManager()->NumElements(GetIpcGradient());
+    std::string RANGES;
+    std::string PERMUTATION;
+    int numRanges;
+    ComputeUtilities::RangeContraction(kNODE_IDX_BUFFER, &RANGES, &numRanges, Dispatcher(), &PERMUTATION);
+
+    ComputeUtilities::ensureBuffer<dvec3>(GrabGradient(), numnodes, BufferManager());
+    ContractGradients(GrabTempGradient(), PERMUTATION, RANGES, GrabGradient());
+
+
+    LOG_DEBUG_THROTTLE(5000) << "[GradientBuilder::BuildGradients] numGradients=" << BufferManager()->NumElements(GrabTempGradient());
 }
 
 void GradientBuilder::CpuGradients(const SimulationSettings& stepSettings){
@@ -169,197 +233,13 @@ void GradientBuilder::CpuGradients(const SimulationSettings& stepSettings){
         }
     }
 
-    ComputeUtilities::ensureBuffer<dvec3>(GetIpcGradient(), numElements, BufferManager());
-
-    BufferManager()->setData(GetIpcGradient(), gradients);
-}
-
-void GradientBuilder::CombineGradients(int numElements){
-    ComputeUtilities::ensureBuffer<dvec3>(GetIpcGradient(), numElements, BufferManager());
-
-    DispatchConfig combineGradientsConfig(numElements);
-    combineGradientsConfig.Buffer(GetPotentialGradient());
-    combineGradientsConfig.Buffer(GetBarrierGradient());
-    combineGradientsConfig.Buffer(GetIpcGradient());
-    combineGradientsConfig.Uniform("numElements", (unsigned int)numElements);
-    Dispatcher()->Dispatch("gradient_combine.comp", combineGradientsConfig);
-}
-
-void GradientBuilder::ResetGradient(int numElements){
-
-    ComputeUtilities::ensureBuffer<dvec3>(GetPotentialGradient(), numElements, BufferManager());
-    ComputeUtilities::ensureBuffer<dvec3>(GetBarrierGradient(), numElements, BufferManager());
-    
-    DispatchConfig resetGradientConfig(numElements);
-    resetGradientConfig.Buffer(GetPotentialGradient());
-    resetGradientConfig.Buffer(GetBarrierGradient());
-    resetGradientConfig.Uniform("numElements", (unsigned int)numElements);
-    Dispatcher()->Dispatch("gradient_reset.comp", resetGradientConfig);
-
-}
-
-void GradientBuilder::InertalGradient(double deltatime){
-
-    int numPositions = ipcSolver->BufferManager()->NumElements(Utils()->GetX());
-
-    ComputeUtilities::ensureBuffer<dvec3>(GetPotentialGradient(), numPositions, BufferManager());
-    
-    DispatchConfig inertalGradientConfig(numPositions);
-    inertalGradientConfig.Buffer(ipcSolver->POSITION); //x0
-    inertalGradientConfig.Buffer(Utils()->GetX()); //x
-    inertalGradientConfig.Buffer(Utils()->GetM()); //m
-    inertalGradientConfig.Buffer(ipcSolver->VELOCITY); //v0
-    inertalGradientConfig.Buffer(GetPotentialGradient()); //g
-    inertalGradientConfig.Uniform("numElements", (unsigned int)numPositions);
-    inertalGradientConfig.Uniform("deltatime", (double)deltatime);
-    Dispatcher()->Dispatch("gradient_inerta.comp", inertalGradientConfig);
-
-
-}
-
-void GradientBuilder::GravityGradient(double deltatime, dvec3 gravity){
-
-    int numPositions = ipcSolver->BufferManager()->NumElements(Utils()->GetX());
-
-    ComputeUtilities::ensureBuffer<dvec3>(GetPotentialGradient(), numPositions, BufferManager());
-    
-    DispatchConfig gravityGradientConfig(numPositions);
-    gravityGradientConfig.Buffer(Utils()->GetX()); //x
-    gravityGradientConfig.Buffer(Utils()->GetM()); //m
-    gravityGradientConfig.Buffer(GetPotentialGradient()); //g
-    gravityGradientConfig.Uniform("numElements", (unsigned int)numPositions);
-    gravityGradientConfig.Uniform("deltatime", (double)deltatime);
-    gravityGradientConfig.Uniform("gravity", (dvec3)gravity);
-    Dispatcher()->Dispatch("gradient_gravity.comp", gravityGradientConfig);
-}
-
-void GradientBuilder::SpringGradient(double deltatime, double springStiffness){
-    int numSprings = ipcSolver->BufferManager()->NumElements(ipcSolver->DISTANCE);
-    int numNodes = ipcSolver->BufferManager()->NumElements(Utils()->GetX());
-
-    std::string NODAL_SPRING_GRADIENTS = "gradientBuilderSpringNodeGradients";
-    std::string NODAL_INDICES = "gradientBuilderSpringGradientNodeIdx";
-    // for each spring potential (2nodes) emmit 1-1 potential and 1-1 idx of the given node
-
-    const int kNumSpringNodals = numSprings * 2;
-    ComputeUtilities::ensureBuffer<dvec3>(NODAL_SPRING_GRADIENTS, kNumSpringNodals, BufferManager());
-    ComputeUtilities::ensureBuffer<unsigned int>(NODAL_INDICES, kNumSpringNodals, BufferManager());
-
-    DispatchConfig springGradientConfig(numSprings);
-    springGradientConfig.Buffer(ipcSolver->DISTANCE); // springs
-    springGradientConfig.Buffer(Utils()->GetX()); //x
-    springGradientConfig.Buffer(NODAL_SPRING_GRADIENTS); //g
-    springGradientConfig.Buffer(NODAL_INDICES); // indices
-    springGradientConfig.Uniform("numSprings", (unsigned int)numSprings);
-    springGradientConfig.Uniform("deltatime", (double)deltatime);
-    springGradientConfig.Uniform("springStiffness", (double)springStiffness);
-    Dispatcher()->Dispatch("gradient_spring.comp", springGradientConfig);
-
-    std::string ordering;
-    std::string ranges;
-    int numRanges;
-
-    // note: hessian vector product also calls contraction. if the ensure buffer doesnt reset element size (previous commit) this will report an issue in ContractGradients
-    ComputeUtilities::RangeContraction(NODAL_INDICES, &ranges, &numRanges, Dispatcher(), &ordering);
-
-    ComputeUtilities::ensureBuffer<dvec3>(GetPotentialGradient(), numNodes, BufferManager());
-
-    ContractGradients(NODAL_SPRING_GRADIENTS, ordering, ranges, GetPotentialGradient());
-
-}
-
-void GradientBuilder::GroundFieldGradient(double deltatime, double groundHeight, double groundStiffness){
-    int numPositions = ipcSolver->BufferManager()->NumElements(Utils()->GetX());
-
-    ComputeUtilities::ensureBuffer<dvec3>(GetPotentialGradient(), numPositions, BufferManager());
-    
-    DispatchConfig groundFieldGradient(numPositions);
-    groundFieldGradient.Buffer(Utils()->GetX()); //x
-    groundFieldGradient.Buffer(GetPotentialGradient()); //g
-    groundFieldGradient.Uniform("numElements", (unsigned int)numPositions);
-    groundFieldGradient.Uniform("deltatime", (double)deltatime);
-    groundFieldGradient.Uniform("groundStiffness", (double)groundStiffness);
-    groundFieldGradient.Uniform("groundHeight", (double)groundHeight);
-    Dispatcher()->Dispatch("gradient_ground_field.comp", groundFieldGradient);
-}
-
-void GradientBuilder::VolumeGradient(const std::string& X, const std::string& TETS, double deltatime, double volumeStiffness){
-    int numTets = BufferManager()->NumElements(TETS);
-    int numNodes = BufferManager()->NumElements(X);
-
-    if(numTets <= 0){
-        LOG_WARN() << "No tetrahedron added, but volume gradient is dispatched";
-    }
-
-    std::string NODE_GRADIENTS = "gradientBuilderVolumeGradients";
-    std::string NODE_INDICES = "gradientBuilderVolumeIndices";
-
-    ComputeUtilities::ensureBuffer<dvec3>(NODE_GRADIENTS, numTets * 4, BufferManager());
-    ComputeUtilities::ensureBuffer<unsigned int>(NODE_INDICES, numTets * 4, BufferManager());
-
-    DispatchConfig volumeGradientConfig(numTets);
-    volumeGradientConfig.Buffer(X);
-    volumeGradientConfig.Buffer(TETS);
-    volumeGradientConfig.Buffer(NODE_GRADIENTS);
-    volumeGradientConfig.Buffer(NODE_INDICES);
-    volumeGradientConfig.Uniform("numtets", (unsigned int)numTets);
-    volumeGradientConfig.Uniform("deltatime", (double)deltatime);
-    volumeGradientConfig.Uniform("volumestiffness", (double)volumeStiffness);
-    Dispatcher()->Dispatch("gradient_volume.comp", volumeGradientConfig);
-
-    std::string permutation;
-    std::string ranges;
-    int numRanges;
-
-    ComputeUtilities::RangeContraction(NODE_INDICES, &ranges, &numRanges, Dispatcher(), &permutation);
-
-    ComputeUtilities::ensureBuffer<dvec3>(GetPotentialGradient(), numNodes, BufferManager());
-
-    ContractGradients(NODE_GRADIENTS, permutation, ranges, GetPotentialGradient());
-
-}
-
-void GradientBuilder::VolumeBarrierGradient(const std::string& X, const std::string& TETS, double deltatime, double volumebarrierepsilon, double volumebarrierstiffness){
-    int numTets = BufferManager()->NumElements(TETS);
-    int numNodes = BufferManager()->NumElements(X);
-
-    if(numTets <= 0){
-        LOG_WARN() << "No tetrahedron added, but volume gradient is dispatched";
-    }
-
-    std::string NODE_GRADIENTS = "gradientBuilderVolumeGradients";
-    std::string NODE_INDICES = "gradientBuilderVolumeIndices";
-
-    ComputeUtilities::ensureBuffer<dvec3>(NODE_GRADIENTS, numTets * 4, BufferManager());
-    ComputeUtilities::ensureBuffer<unsigned int>(NODE_INDICES, numTets * 4, BufferManager());
-
-    DispatchConfig volumeGradientConfig(numTets);
-    volumeGradientConfig.Buffer(X);
-    volumeGradientConfig.Buffer(TETS);
-    volumeGradientConfig.Buffer(NODE_GRADIENTS);
-    volumeGradientConfig.Buffer(NODE_INDICES);
-    volumeGradientConfig.Uniform("numtets", (unsigned int)numTets);
-    volumeGradientConfig.Uniform("deltatime", (double)deltatime);
-    volumeGradientConfig.Uniform("volumebarrierepsilon", (double)volumebarrierepsilon);
-    volumeGradientConfig.Uniform("volumebarrierstiffness", (double)volumebarrierstiffness);
-    Dispatcher()->Dispatch("gradient_volume_barrier.comp", volumeGradientConfig);
-
-    std::string permutation;
-    std::string ranges;
-    int numRanges;
-
-    ComputeUtilities::RangeContraction(NODE_INDICES, &ranges, &numRanges, Dispatcher(), &permutation);
-
-    ComputeUtilities::ensureBuffer<dvec3>(GetBarrierGradient(), numNodes, BufferManager());
-
-    ContractGradients(NODE_GRADIENTS, permutation, ranges, GetBarrierGradient());
-
+    ComputeUtilities::ensureBuffer<dvec3>(GrabGradient(), numElements, BufferManager());
+    BufferManager()->setData(GrabGradient(), gradients);
 }
 
 
 // todo: important: bug: if some elements are deleted from the simulation, input buffers will report unchanged sizes, unless num elements explicitly track it in buffer manager
-
-void GradientBuilder::ContractGradients(std::string& SRC_GRADIENTS, std::string& ORDERING, std::string& RANGES, const std::string& DST_GRADIENTS){
+void GradientBuilder::ContractGradients(const std::string& SRC_GRADIENTS, std::string& ORDERING, std::string& RANGES, const std::string& DST_GRADIENTS){
     int numGradientsSrc = BufferManager()->NumElements(SRC_GRADIENTS);
     int numOrdering = BufferManager()->NumElements(ORDERING);
     int numRanges = BufferManager()->NumElements(RANGES);
@@ -384,29 +264,6 @@ void GradientBuilder::ContractGradients(std::string& SRC_GRADIENTS, std::string&
     gradientContractionConfig.Uniform("numRanges", (unsigned int)numRanges);
     gradientContractionConfig.Uniform("maxSrcGradients", (unsigned int)numGradientsSrc);
     Dispatcher()->Dispatch("gradient_contract.comp", gradientContractionConfig);
-
-}
-
-void GradientBuilder::GrabGradient(const std::string& X, const std::string& GRAB_CONSTRAINTS, double deltatime, double grabstiffness){
-
-    int numgrabs = BufferManager()->NumElements(GRAB_CONSTRAINTS);
-    int numPositions = BufferManager()->NumElements(X);
-
-    if(numgrabs <= 0){
-        LOG_ERROR() << "[GradientBuilder::GrabGradient] No grab constraints in grab buffer";
-        return;
-    }
-
-    
-    DispatchConfig grabGradientConfig(numgrabs);
-    grabGradientConfig.Buffer(X); //x
-    grabGradientConfig.Buffer(GRAB_CONSTRAINTS); // constraints
-    grabGradientConfig.Buffer(GetPotentialGradient()); //g
-    grabGradientConfig.Uniform("numgrabs", (unsigned int)numgrabs);
-    grabGradientConfig.Uniform("deltatime", (double)deltatime);
-    grabGradientConfig.Uniform("grabstiffness", (double)grabstiffness);
-    Dispatcher()->Dispatch("gradient_grab.comp", grabGradientConfig);
-
 
 }
 
