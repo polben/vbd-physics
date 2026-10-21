@@ -40,14 +40,12 @@ void HessianBuilder2::BuildHessians(const SimulationSettings& stepSettings){
             CopyTempHessians(
                 VolumeHessians(ipcSolver->GetIpcUtils()->GetX(), ipcSolver->TETRAS, stepSettings.deltaTime, stepSettings.volumeStiffness));
         }
-    }
-
-    if(SimulationSettings::doVolumeBarrier){
         if(BufferManager()->NumElements(ipcSolver->TETRAS) > 0){
             CopyTempHessians(
                 VolumeBarrierHessians(ipcSolver->GetIpcUtils()->GetX(), ipcSolver->TETRAS, stepSettings.deltaTime, stepSettings.volumebarrierepsilon, stepSettings.volumebarriersiffness));
         }
     }
+
 
     const std::string& kGRAB_CONSTRAINTS = ipcSolver->GrabConstraintsBuffer();
     int numGrabConstraints = BufferManager()->NumElements(kGRAB_CONSTRAINTS);

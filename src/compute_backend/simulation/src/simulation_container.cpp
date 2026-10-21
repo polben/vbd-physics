@@ -86,7 +86,7 @@ GraphicsData SimulationContainer::GetGraphicsData(){
         meshBinder->Deform(bodyid, outPositions, &simulationVisuals);
     }
 
-    bool showTetras = false;
+    bool showTetras = true;
 
     if(showTetras){
         solver->GrabTetrahedron(outTetras);

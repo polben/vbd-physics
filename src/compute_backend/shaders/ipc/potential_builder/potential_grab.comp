@@ -5,6 +5,7 @@ layout(local_size_x = 64) in;
 uniform uint numgrabs;
 uniform double deltatime;
 uniform double grabstiffness;
+uniform uint idxstart;
 
 layout(std430, binding = 0) readonly buffer CurrentPositions
 {
@@ -40,5 +41,5 @@ void main()
     double grabPotential = grab_potential(currentPos, targetPos, grabstiffness)
         * deltatime * deltatime;
 
-    potentialEnergy[idx] = grabPotential;
+    potentialEnergy[idx + idxstart] = grabPotential;
 }

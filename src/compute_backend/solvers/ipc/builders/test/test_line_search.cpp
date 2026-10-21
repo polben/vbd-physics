@@ -19,7 +19,7 @@ public:
 
     MOCK_METHOD(
         double,
-        BuildPotentials,
+        FastGpuPotentials,
         (const std::string& X, const SimulationSettings& stepSettings),
         (override)
     );
@@ -63,10 +63,10 @@ TEST_F(LineSearchTest, AcceptsImmediately) {
     {
         ::testing::InSequence seq;
 
-        EXPECT_CALL(mockPotentialBuilder, BuildPotentials(::testing::_, ::testing::_))
+        EXPECT_CALL(mockPotentialBuilder, FastGpuPotentials(::testing::_, ::testing::_))
             .WillOnce(::testing::Return(100.0));  // Initial energy
 
-        EXPECT_CALL(mockPotentialBuilder, BuildPotentials(::testing::_, ::testing::_))
+        EXPECT_CALL(mockPotentialBuilder, FastGpuPotentials(::testing::_, ::testing::_))
             .WillOnce(::testing::Return(90.0));   // Immediate decrese
 
         
@@ -114,13 +114,13 @@ TEST_F(LineSearchTest, AcceptsTrialWhenEnergyDecreases) {
     {
         ::testing::InSequence seq;
 
-        EXPECT_CALL(mockPotentialBuilder, BuildPotentials(::testing::_, ::testing::_))
+        EXPECT_CALL(mockPotentialBuilder, FastGpuPotentials(::testing::_, ::testing::_))
             .WillOnce(::testing::Return(100.0));  // Initial energy
 
-        EXPECT_CALL(mockPotentialBuilder, BuildPotentials(::testing::_, ::testing::_))
+        EXPECT_CALL(mockPotentialBuilder, FastGpuPotentials(::testing::_, ::testing::_))
             .WillOnce(::testing::Return(110.0));   // Increase
 
-        EXPECT_CALL(mockPotentialBuilder, BuildPotentials(::testing::_, ::testing::_))
+        EXPECT_CALL(mockPotentialBuilder, FastGpuPotentials(::testing::_, ::testing::_))
             .WillOnce(::testing::Return(90.0));   // Decrease
 
     }
@@ -180,7 +180,7 @@ TEST_F(LineSearchTest, FailsWhenDxVanishes) {
 
     // Initial energy and every trial energy remain equal.
     // No trial will be accepted.
-    EXPECT_CALL(mockPotentialBuilder, BuildPotentials(::testing::_, ::testing::_))
+    EXPECT_CALL(mockPotentialBuilder, FastGpuPotentials(::testing::_, ::testing::_))
         .WillOnce(::testing::Return(100.0))
         .WillRepeatedly(::testing::Return(100.0));
 

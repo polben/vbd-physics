@@ -5,6 +5,8 @@ layout(local_size_x = 64) in;
 uniform uint numSprings;
 uniform double deltatime;
 uniform double springStiffness;
+uniform uint idxstart;
+uniform uint dosprings;
 
 layout(std430, binding = 0) readonly buffer SpringBuffer
 {
@@ -37,9 +39,12 @@ void main()
     dvec3 s1 = x[s.b];
     double restLen = double(s.dist);
 
-    double springPotential = spring_potential(s0, s1, restLen, springStiffness)
-        * deltatime * deltatime;
+    double springPotential = 0.0;
 
-    springPotentials[idx] = springPotential;
+    if(dosprings > 0){
+        springPotential = spring_potential(s0, s1, restLen, springStiffness)
+            * deltatime * deltatime;
+    }
     
+    springPotentials[idx + idxstart] = springPotential;
 }

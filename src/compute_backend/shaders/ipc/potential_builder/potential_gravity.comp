@@ -5,6 +5,7 @@ layout(local_size_x = 64) in;
 uniform uint numElements;
 uniform double deltatime;
 uniform dvec3 gravity;
+uniform uint idxstart;
 
 layout(std430, binding = 0) readonly buffer CurrentPositions
 {
@@ -34,7 +35,8 @@ void main()
     dvec3 xi = x[idx];
     double m = mass[idx];
 
-    double gravityPotential = gravity_potential(xi, gravity, m) * deltatime * deltatime;
+    double gravityPotential = gravity_potential(xi, gravity, m) 
+        * deltatime * deltatime;
 
-    potentialEnergy[idx] = gravityPotential;
+    potentialEnergy[idx + idxstart] = gravityPotential;
 }

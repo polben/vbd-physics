@@ -42,9 +42,6 @@ void GradientBuilder::BuildGradients(const SimulationSettings& stepSettings){
         if(BufferManager()->NumElements(ipcSolver->TETRAS) > 0){
             VolumeGradient(Utils()->GetX(), ipcSolver->TETRAS, stepSettings.deltaTime, stepSettings.volumeStiffness);
         }
-    }
-
-    if(SimulationSettings::doVolumeBarrier){
         if(BufferManager()->NumElements(ipcSolver->TETRAS) > 0){
             VolumeBarrierGradient(Utils()->GetX(), ipcSolver->TETRAS, stepSettings.deltaTime, stepSettings.volumebarrierepsilon, stepSettings.volumebarriersiffness);
         }
@@ -294,4 +291,17 @@ void GradientBuilder::GrabGradient(const std::string& X, const std::string& GRAB
     Dispatcher()->Dispatch("gradient_grab.comp", grabGradientConfig);
 
 
+}
+
+void GradientBuilder::Negate(const std::string& GRADIENT, const std::string& DESCENT_BUFFER){
+    int numElements = BufferManager()->NumElements(GRADIENT);
+
+    ComputeUtilities::ensureBuffer<dvec3>(DESCENT_BUFFER, numElements, BufferManager());
+
+
+    DispatchConfig negateConfig(numElements);
+    negateConfig.Buffer(GRADIENT);
+    negateConfig.Buffer(DESCENT_BUFFER);
+    negateConfig.Uniform("numelements", (unsigned int)numElements);
+    Dispatcher()->Dispatch("gradient_negate.comp", negateConfig);
 }

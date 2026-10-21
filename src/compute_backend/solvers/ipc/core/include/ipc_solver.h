@@ -33,6 +33,7 @@ public:
 public:
     const int kMaxSolverIterations = 400;
     static constexpr double kProgressAccuracy = 1e-4;
+    static constexpr bool kPerformLineSearch = true;
 
 
 public:
@@ -42,7 +43,6 @@ public:
     HessianBuilder2* GetHessianBuilder(){ return hessianBuilder.get(); }
 
 private:
-    static constexpr bool kPerformLineSearch = true;
     bool isDescent(const std::string gradient, const std::string step, double* firstOrderGain = nullptr);
     double feasibleRegion(std::string DIR, double safeStep);
     std::vector<double> evalEnergy(
@@ -52,6 +52,8 @@ private:
         int numSamples,
         SimulationSettings& stepSettings);
     void checkConfiguration(const std::string& SEARCH_DIR, SimulationSettings& stepSettings);
+    void printDispatchInformation();
+    
     int maxNits = 0;
     int maxCGs = 0;
 

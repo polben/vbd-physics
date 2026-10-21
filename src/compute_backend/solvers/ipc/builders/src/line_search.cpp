@@ -2,7 +2,6 @@
 #include "compute_utilities.h"
 #include "dispatch_config.h"
 #include "ipc_solver.h"
-#include "logging.h"
 #include "simulation_settings.h"
 #include "solver_module.h"
 #include "potential_builder.h"
@@ -16,7 +15,7 @@ LineSearch::LineSearch(IpcSolver* solver) : IpcModule(solver){
 LineSearchEvaluation LineSearch::Search(const std::string& X, const std::string& DX, const std::string& GRADIENT, double alphaFalloff,
                         const SimulationSettings& stepSettings, PotentialBuilder* potentialBuilder, bool doLineSearch)
 {
-    double Einit = potentialBuilder->BuildPotentials(X, stepSettings);
+    double Einit = potentialBuilder->FastGpuPotentials(X, stepSettings);
 
     int numElements = BufferManager()->NumElements(X);
 
@@ -52,7 +51,7 @@ LineSearchEvaluation LineSearch::Search(const std::string& X, const std::string&
         /*std::vector<dvec3> trialXs;
         BufferManager()->getData(TRIAL_X, trialXs);*/
 
-        Etrial = potentialBuilder->BuildPotentials(TRIAL_X, stepSettings);
+        Etrial = potentialBuilder->FastGpuPotentials(TRIAL_X, stepSettings);
 
         /*std::vector<dvec3> trialXs2;
         BufferManager()->getData(TRIAL_X, trialXs2);

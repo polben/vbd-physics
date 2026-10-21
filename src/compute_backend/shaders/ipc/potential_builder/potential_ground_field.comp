@@ -6,6 +6,7 @@ uniform uint numElements;
 uniform double deltatime;
 uniform double groundHeight;
 uniform double groundStiffness;
+uniform uint idxstart;
 
 layout(std430, binding = 0) readonly buffer CurrentPosition
 {
@@ -28,7 +29,8 @@ void main()
 
     dvec3 xi = x[idx];
 
-    double groundFieldPotential = ground_field(xi, groundHeight, groundStiffness);
+    double groundFieldPotential = ground_field(xi, groundHeight, groundStiffness)
+        * deltatime * deltatime;
 
-    potentialEnergy[idx] = groundFieldPotential * deltatime * deltatime;
+    potentialEnergy[idx + idxstart] = groundFieldPotential;
 }

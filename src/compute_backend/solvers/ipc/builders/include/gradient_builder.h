@@ -32,6 +32,8 @@ public:
     
     void ContractGradients(std::string& SRC_GRADIENTS, std::string& ORDERING, std::string& RANGES, const std::string& DST_GRADIENTS);
 
+    void Negate(const std::string& GRADIENT, const std::string& DESCENT_BUFFER);
+
     std::string GetPotentialGradient() { return POTENTIAL_GRADIENT; }
     std::string GetBarrierGradient() { return BARRIER_GRADIENT; }
     std::string GetIpcGradient() { return COMBINED_GRADIENT; }

@@ -6,6 +6,7 @@ uniform uint numTets;
 uniform double deltatime;
 uniform double volumebarrierepsilon;
 uniform double volumebarrierstiffness;
+uniform uint idxstart;
 
 layout(std430, binding = 0) readonly buffer TetrahedronBuffer
 {
@@ -49,5 +50,5 @@ void main()
     double volumeBarrierPotential = volume_barrier_potential(v0, v1, v2, v3, volumebarrierepsilon, volumebarrierstiffness)
         * deltatime * deltatime;
 
-    potenitals[idx] = volumeBarrierPotential;
+    potenitals[idx + idxstart] = volumeBarrierPotential;
 }

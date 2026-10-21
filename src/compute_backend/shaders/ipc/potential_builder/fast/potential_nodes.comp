@@ -1,0 +1,101 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numnodes;
+uniform uint numgrabs;
+uniform double deltatime;
+uniform double groundheight;
+uniform double groundstiffness;
+uniform double grabstiffness;
+uniform dvec3 gravity;
+uniform uint idxstart;
+
+// toggles
+uniform uint doinerta;
+uniform uint dogravity;
+uniform uint dogroundfield;
+uniform uint dograbs;
+
+layout(std430, binding = 0) readonly buffer StartPositions
+{
+    dvec3 X0[];
+};
+
+layout(std430, binding = 1) readonly buffer CurrentPositions
+{
+    dvec3 X[];
+};
+
+layout(std430, binding = 2) readonly buffer Mass
+{
+    double M[];
+};
+
+layout(std430, binding = 3) readonly buffer Velocity
+{
+    dvec3 V0[];
+};
+
+layout(std430, binding = 4) readonly buffer GrabConstraints
+{
+    grabconstraint grabconstraints[];
+};
+
+layout(std430, binding = 5) writeonly buffer PotentialEnergy
+{
+    double potentialEnergy[];
+};
+
+
+
+void main()
+{
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= numnodes){
+        return;
+    }
+
+    dvec3 x = X[idx];
+    dvec3 x0 = X0[idx];
+    dvec3 v0 = V0[idx];
+    double m = M[idx];
+
+    double Einerta = 0.0;
+    if(doinerta > 0){
+        Einerta = inerta_potential(x, x0, v0, deltatime, m);
+    }
+
+    double Egravity = 0.0;
+    if(dogravity > 0){
+        Egravity = gravity_potential(x, gravity, m)
+            * deltatime * deltatime;
+    }
+
+    double Eground_field = 0.0;
+    if(dogroundfield > 0){
+        Eground_field = ground_field(x, groundheight, groundstiffness)
+            * deltatime * deltatime;
+    }
+
+    double Egrab = 0.0;
+
+    if(dograbs > 0){
+        if(idx < numgrabs){
+            grabconstraint gc = grabconstraints[idx];
+
+            dvec3 targetPos = gc.targetPos;
+
+            // here we accuumulate into node idx, because targetIdx usually != nodeIdx
+            uint targetIndex = gc.targetIndex;
+            dvec3 currentPos = X[targetIndex];
+
+            Egrab = grab_potential(currentPos, targetPos, grabstiffness)
+                * deltatime * deltatime;
+        }
+    }
+
+    potentialEnergy[idx + idxstart] = 
+        Einerta + Egravity + Eground_field + Egrab;
+}

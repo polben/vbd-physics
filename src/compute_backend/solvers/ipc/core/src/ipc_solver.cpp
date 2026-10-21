@@ -66,17 +66,11 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
 
     int solverIteration = 0;
 
-    std::vector<double> iterationEnergyies;
     std::vector<double> gradientInfNorms;
     std::vector<double> proposedStepInfNorms;
 
     while(solverIteration < kMaxSolverIterations){
 
-        // measure current energy
-        double Ecurrent = potentialBuilder->BuildPotentials(ipcUtils->GetX(), stepSettings);
-        iterationEnergyies.push_back(Ecurrent);
-        
-        
         // check for stationary point
         const std::string GRADIENT = gradientBuilder->GetIpcGradient();
         gradientBuilder->BuildGradients(stepSettings);
@@ -92,21 +86,8 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
         }
 
         const std::string DESCENT_DIRECTION = "ipcSolverNegativeIpcGradient";
-        ComputeUtilities::ensureBuffer<dvec3>(DESCENT_DIRECTION, numElements, BufferManager());
-        ComputeUtilities::CopyDvec3(GRADIENT, DESCENT_DIRECTION, Dispatcher());
-        ComputeUtilities::MultiplyDvec3(DESCENT_DIRECTION, -1.0, Dispatcher());
+        gradientBuilder->Negate(GRADIENT, DESCENT_DIRECTION);
 
-        double firstOrderEnergyGain = std::numeric_limits<double>::min();
-        bool descentExists = isDescent(DESCENT_DIRECTION, GRADIENT, 
-            &firstOrderEnergyGain);
-
-        if(!descentExists){
-            LOG_ERROR() << "[IpcSolver::Integrate] gradient is not descent direction";
-            LOG_ERROR() << "[IpcSolver::Integrate] firstOrderEnergyGain=" << firstOrderEnergyGain;
-            currentStatus = SolverStatus::ERROR;
-            break;
-        }
-      
         hessianBuilder->BuildHessians(stepSettings);
 
         // Hdx = -g, conjugate gradients
@@ -181,8 +162,6 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
 
                 LOG_ERROR() << "[IpcSolver::LineSearch] Neither the newton nor the gradient direction can decrease energy";
 
-                LOG_ERROR() << "[IpcSolver::LineSearch] Energy at Xcurrent=" << Ecurrent;
-
                 LOG_ERROR() << "[IpcSolver::Integrate] Newton line search failed to decrease energy";
                 lineSearchResultNewton.PrintInfo();
 
@@ -227,10 +206,6 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
                 LOG_ERROR() << "[IpcSolver::Integrate] Solver energies:";
 
 
-                for(int i = 0; i < iterationEnergyies.size(); i++){
-                    LOG_ERROR() << "[IpcSolver::Integrate] nit=" << i << ", E=" << iterationEnergyies[i];
-                }
-
                 for(int i = 0; i < gradientInfNorms.size(); i++){
                     LOG_ERROR() << "[IpcSolver::Integrate] nit=" << i << ", G(inf-norm)=" << gradientInfNorms[i];
                 }
@@ -270,7 +245,9 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
         LOG_DEBUG_THROTTLE(5000) << "maxFrameTime=" << maxFrameDur << "s";
     }
 
+    // printDispatchInformation();
 }
+
 
 double IpcSolver::feasibleRegion(std::string DIR, double safeStep){
 
@@ -279,7 +256,7 @@ double IpcSolver::feasibleRegion(std::string DIR, double safeStep){
     // time of inversions
     double minInversion = 1.0;
 
-    if(SimulationSettings::doVolume || SimulationSettings::doVolumeBarrier){
+    if(SimulationSettings::doVolume){
         minInversion = timeOfInversion->EarliestTimeOfInversion(ipcUtils->GetX(), DIR, TETRAS);
     }
 
@@ -389,7 +366,7 @@ std::vector<double> IpcSolver::evalEnergy(
             Dispatcher(), TRIAL_DX_IPC, TRIAL_X_IPC);
 
         const double Ecurrent =
-            potentialBuilder->BuildPotentials(
+            potentialBuilder->FastGpuPotentials(
                 TRIAL_X_IPC, stepSettings);
 
         samples.push_back(Ecurrent);
@@ -438,4 +415,31 @@ void IpcSolver::checkConfiguration(const std::string& SEARCH_DIR, SimulationSett
     for (size_t i = 0; i < Eeval.size(); ++i) {
         std::cout << Eeval[i] << "," << std::endl;
     }
+}
+
+void IpcSolver::printDispatchInformation(){
+    const auto& dispatchInfoMap = dispatcher->GetDispatchInfoMap();
+
+    std::vector<std::pair<std::string, const DispatchInfo*>> sorted;
+    sorted.reserve(dispatchInfoMap.size());
+
+    for (const auto& [name, dispatchInfo] : dispatchInfoMap) {
+        sorted.emplace_back(name, &dispatchInfo);
+    }
+
+    std::sort(sorted.begin(), sorted.end(),
+        [](const auto& a, const auto& b) {
+            return a.second->totalExecutionTime > b.second->totalExecutionTime;
+        });
+
+    for (const auto& [name, dispatchInfo] : sorted) {
+        std::cout
+            << "name=" << name
+            << ", dispatched=" << dispatchInfo->numInvocations
+            << ", avgTime=" << dispatchInfo->avgExecutionTime
+            << ", total=" << dispatchInfo->totalExecutionTime
+            << std::endl;
+    }
+
+    std::cout << std::endl;
 }

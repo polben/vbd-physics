@@ -242,11 +242,9 @@ static void CopyDouble(
 [[nodiscard]]
 static double SumDouble(
     const std::string& DOUBLE_VEC,
+    int numElements,
     ComputeDispatcher* dispatcher)
 {
-
-    int numElements = dispatcher->GetBufferManager()->NumElements(DOUBLE_VEC);
-
 
     if (numElements <= 0)
     {
