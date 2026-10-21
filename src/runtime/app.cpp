@@ -14,6 +14,7 @@
 #include "compute_dispatcher.h"
 #include "editor_window.h"
 #include "empty_3d_window.h"
+#include "logging.h"
 #include "opengl_context.h"
 #include "experimental_sim_window.h"
 #include "simulation_window.h"
@@ -146,11 +147,9 @@ void Application::run()
         {
             const double fps = static_cast<double>(frameCount) / debugElapsed;
 
-            std::cout
-                << "Running"
-                << " | GL Contexts: " << contexts.size()
-                << " | FPS: " << static_cast<int>(fps)
-                << std::endl;
+            LOG_DEBUG_THROTTLE(10000)
+                << "[App::run] Active GL Contexts=" << contexts.size()
+                << " | FPS: " << static_cast<int>(fps);
 
             frameCount = 0;
             debugTimer = now;

@@ -5,6 +5,7 @@
 #include "dispatch_config.h"
 #include "ipc_solver.h"
 #include "ipc_utils.h"
+#include "logging.h"
 #include "simulation_settings.h"
 #include "solver_module.h"
 
@@ -54,6 +55,8 @@ void HessianBuilder2::BuildHessians(const SimulationSettings& stepSettings){
         CopyTempHessians(
             BuildGrabHessians(ipcSolver->GetIpcUtils()->GetX(), kGRAB_CONSTRAINTS, stepSettings.deltaTime, stepSettings.grabstiffness));
     }
+
+    LOG_DEBUG_THROTTLE(5000) << "[HessianBuilder::BuildHessians] hessianEntries=" << NumHessians();
 }
 
 int HessianBuilder2::NumHessians(){

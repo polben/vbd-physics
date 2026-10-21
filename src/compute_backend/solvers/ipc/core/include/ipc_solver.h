@@ -31,8 +31,8 @@ public:
     std::vector<dvec3> GrabNodes() const override;
 
 public:
-    const int kMaxSolverIterations = 400;
-    static constexpr double kProgressAccuracy = 1e-4;
+    const int kMaxSolverIterations = 1000;
+    static constexpr double kProgressAccuracy = 1e-5;
     static constexpr bool kPerformLineSearch = true;
 
 

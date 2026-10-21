@@ -73,7 +73,7 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
 
         // check for stationary point
         const std::string GRADIENT = gradientBuilder->GetIpcGradient();
-        gradientBuilder->BuildGradients(stepSettings);
+        gradientBuilder->GpuGradients(stepSettings);
 
         double gradientInfNorm = ComputeUtilities::MaxLengthDvec3(
             Dispatcher(), numElements, GRADIENT);
@@ -240,10 +240,15 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
     double frameDur = duration.count() / 1000.0;
     if(frameDur > maxFrameDur){
         maxFrameDur = frameDur;
-        LOG_DEBUG() << "maxFrameTime=" << maxFrameDur << "s";
+        LOG_DEBUG() << "[IpcSolver::Inetgrate] maxFrameTime=" << maxFrameDur << "s";
     }else{
-        LOG_DEBUG_THROTTLE(5000) << "maxFrameTime=" << maxFrameDur << "s";
+        LOG_DEBUG_THROTTLE(5000) << "[IpcSolver::Inetgrate] maxFrameTime=" << maxFrameDur << "s";
     }
+
+    LOG_DEBUG_THROTTLE(5000) << "[IpcSolver::Inetgrate] System composition";
+    LOG_DEBUG_THROTTLE(5000) << "[IpcSolver::Inetgrate] positions=" << numElements;
+    LOG_DEBUG_THROTTLE(5000) << "[IpcSolver::Inetgrate] springs=" << bufferManager->NumElements(DISTANCE);
+    LOG_DEBUG_THROTTLE(5000) << "[IpcSolver::Inetgrate] tetras=" << bufferManager->NumElements(TETRAS);
 
     // printDispatchInformation();
 }

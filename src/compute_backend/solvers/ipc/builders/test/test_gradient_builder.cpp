@@ -300,3 +300,124 @@ TEST_F(GradientBuilderTest, TestIpcGradient)
    
 }
 
+TEST_F(GradientBuilderTest, MatchCpuGpuGradient)
+{
+    constexpr double kAccuracy = 1e-8;
+
+    auto data = SharedMath::CreateUniformGrid(3, 1.0);
+
+    const auto& bm = solver->BufferManager();
+
+    SharedMath::SetSystemData(solver.get(), data);
+
+    std::vector<dvec3> cpuGradients;
+    std::vector<dvec3> gpuGradients;
+
+    // all terms
+    SimulationSettings settings;
+
+    gradientBuilder->CpuGradients(settings);
+    bm->getData(gradientBuilder->GetIpcGradient(), cpuGradients);
+    gradientBuilder->GpuGradients(settings);
+    bm->getData(gradientBuilder->GetIpcGradient(), gpuGradients);
+
+    for(int i = 0; i < gpuGradients.size(); i++){
+        dvec3 Gcpu = cpuGradients[i];
+        dvec3 Ggpu = gpuGradients[i];
+
+        SharedMath::ASSERT_DVEC3(Gcpu, Ggpu, kAccuracy);
+    }
+
+
+    settings.doVolume = false;
+
+    gradientBuilder->CpuGradients(settings);
+    bm->getData(gradientBuilder->GetIpcGradient(), cpuGradients);
+    gradientBuilder->GpuGradients(settings);
+    bm->getData(gradientBuilder->GetIpcGradient(), gpuGradients);
+
+    for(int i = 0; i < gpuGradients.size(); i++){
+        dvec3 Gcpu = cpuGradients[i];
+        dvec3 Ggpu = gpuGradients[i];
+
+        SharedMath::ASSERT_DVEC3(Gcpu, Ggpu, kAccuracy);
+    }
+
+
+    settings.doVolume = true;
+    settings.doSprings = false;
+
+    gradientBuilder->CpuGradients(settings);
+    bm->getData(gradientBuilder->GetIpcGradient(), cpuGradients);
+    gradientBuilder->GpuGradients(settings);
+    bm->getData(gradientBuilder->GetIpcGradient(), gpuGradients);
+
+    for(int i = 0; i < gpuGradients.size(); i++){
+        dvec3 Gcpu = cpuGradients[i];
+        dvec3 Ggpu = gpuGradients[i];
+
+        SharedMath::ASSERT_DVEC3(Gcpu, Ggpu, kAccuracy);
+    }
+
+    settings.doSprings = true;
+    settings.doGroundField = false;
+
+    gradientBuilder->CpuGradients(settings);
+    bm->getData(gradientBuilder->GetIpcGradient(), cpuGradients);
+    gradientBuilder->GpuGradients(settings);
+    bm->getData(gradientBuilder->GetIpcGradient(), gpuGradients);
+
+    for(int i = 0; i < gpuGradients.size(); i++){
+        dvec3 Gcpu = cpuGradients[i];
+        dvec3 Ggpu = gpuGradients[i];
+
+        SharedMath::ASSERT_DVEC3(Gcpu, Ggpu, kAccuracy);
+    }
+
+    settings.doGroundField = true;
+    settings.doGravity = false;
+
+    gradientBuilder->CpuGradients(settings);
+    bm->getData(gradientBuilder->GetIpcGradient(), cpuGradients);
+    gradientBuilder->GpuGradients(settings);
+    bm->getData(gradientBuilder->GetIpcGradient(), gpuGradients);
+
+    for(int i = 0; i < gpuGradients.size(); i++){
+        dvec3 Gcpu = cpuGradients[i];
+        dvec3 Ggpu = gpuGradients[i];
+
+        SharedMath::ASSERT_DVEC3(Gcpu, Ggpu, kAccuracy);
+    }
+
+    settings.doGravity = true;
+    settings.doInerta = false;
+
+    gradientBuilder->CpuGradients(settings);
+    bm->getData(gradientBuilder->GetIpcGradient(), cpuGradients);
+    gradientBuilder->GpuGradients(settings);
+    bm->getData(gradientBuilder->GetIpcGradient(), gpuGradients);
+
+    for(int i = 0; i < gpuGradients.size(); i++){
+        dvec3 Gcpu = cpuGradients[i];
+        dvec3 Ggpu = gpuGradients[i];
+
+        SharedMath::ASSERT_DVEC3(Gcpu, Ggpu, kAccuracy);
+    }
+
+    settings.doInerta = true;
+
+    gradientBuilder->CpuGradients(settings);
+    bm->getData(gradientBuilder->GetIpcGradient(), cpuGradients);
+    gradientBuilder->GpuGradients(settings);
+    bm->getData(gradientBuilder->GetIpcGradient(), gpuGradients);
+
+    for(int i = 0; i < gpuGradients.size(); i++){
+        dvec3 Gcpu = cpuGradients[i];
+        dvec3 Ggpu = gpuGradients[i];
+
+        SharedMath::ASSERT_DVEC3(Gcpu, Ggpu, kAccuracy);
+    }
+}
+
+
+

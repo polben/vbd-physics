@@ -17,7 +17,8 @@ class GradientBuilder : public IpcModule{
 public:
     GradientBuilder(IpcSolver* baseSolver);
 
-    void BuildGradients(const SimulationSettings& stepSettings);
+    void GpuGradients(const SimulationSettings& stepSettings);
+    void CpuGradients(const SimulationSettings& stepSettings);
 
     void ResetGradient(int numElements);
     void CombineGradients(int numElements);

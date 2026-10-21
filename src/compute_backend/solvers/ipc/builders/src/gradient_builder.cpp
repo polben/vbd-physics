@@ -4,6 +4,7 @@
 #include "compute_utilities.h"
 #include "dispatch_config.h"
 #include "double_math.h"
+#include "ipc_derivatives.h"
 #include "ipc_utils.h"
 #include "logging.h"
 #include "simulation_settings.h"
@@ -16,7 +17,7 @@ GradientBuilder::GradientBuilder(IpcSolver* baseSolver) : IpcModule(baseSolver){
 
 }
 
-void GradientBuilder::BuildGradients(const SimulationSettings& stepSettings){
+void GradientBuilder::GpuGradients(const SimulationSettings& stepSettings){
     
     int numElements = BufferManager()->NumElements(Utils()->GetX());
 
@@ -55,6 +56,122 @@ void GradientBuilder::BuildGradients(const SimulationSettings& stepSettings){
     }
 
     CombineGradients(numElements);
+
+    LOG_DEBUG_THROTTLE(5000) << "[GradientBuilder::BuildGradients] numGradients=" << BufferManager()->NumElements(GetIpcGradient());
+}
+
+void GradientBuilder::CpuGradients(const SimulationSettings& stepSettings){
+    
+    int numElements = BufferManager()->NumElements(Utils()->GetX());
+
+    std::vector<dvec3> currentPositions;
+    std::vector<dvec3> initialPositions;
+    std::vector<dvec3> currentVelocities;
+    std::vector<double> masses;
+    std::vector<spring> springs;
+    std::vector<tetrahedron> tetras;
+    std::vector<grabconstraint> grabs;
+
+    BufferManager()->getData(ipcSolver->GetIpcUtils()->GetX(), currentPositions);
+    BufferManager()->getData(ipcSolver->GetIpcUtils()->GetM(), masses);
+    BufferManager()->getData(ipcSolver->POSITION, initialPositions);
+    BufferManager()->getData(ipcSolver->VELOCITY, currentVelocities);
+    BufferManager()->getData(ipcSolver->DISTANCE, springs);
+    BufferManager()->getData(ipcSolver->TETRAS, tetras);
+    BufferManager()->getData(ipcSolver->GRAB_CONSTRAINTS, grabs);
+
+    // note: sets it to zero
+    std::vector<dvec3> gradients(numElements, dvec3(0));
+
+
+
+    if(SimulationSettings::doInerta){
+        for(int i = 0; i < numElements; i++){
+            dvec3 x = currentPositions[i];
+            dvec3 x0 = initialPositions[i];
+            dvec3 v0 = currentVelocities[i];
+            double mass = masses[i];
+
+            dvec3 inertaGradient = SharedMath::inerta_derivative(x, x0, v0, stepSettings.deltaTime, mass)
+                * 1.0;
+
+            gradients[i] += inertaGradient;
+        }
+    }
+
+    if(SimulationSettings::doGravity){
+        for(int i = 0; i < numElements; i++){
+            dvec3 x = currentPositions[i];
+            dvec3 x0 = initialPositions[i];
+            dvec3 v0 = currentVelocities[i];
+            double mass = masses[i];
+
+            dvec3 gravityGradient = SharedMath::gravity_derivative(x, stepSettings.gravity, mass)
+                * stepSettings.deltaTime * stepSettings.deltaTime;
+
+            gradients[i] += gravityGradient;
+        }
+    }
+
+    if(SimulationSettings::doGroundField){
+        for(int i = 0; i < numElements; i++){
+            dvec3 x = currentPositions[i];
+            dvec3 x0 = initialPositions[i];
+            dvec3 v0 = currentVelocities[i];
+            double mass = masses[i];
+
+            dvec3 groundDerivative = SharedMath::ground_field_derivative(x, stepSettings.groundHeight, stepSettings.groundStiffness)
+                * stepSettings.deltaTime * stepSettings.deltaTime;
+
+            gradients[i] += groundDerivative;
+        }
+    }
+
+    if(SimulationSettings::doSprings){
+        for(const auto& spring : springs){
+            dvec3 s0 = currentPositions[spring.a];
+            dvec3 s1 = currentPositions[spring.b];
+
+            dvec3x2 springDerivative = SharedMath::spring_derivative(s0, s1, spring.dist, stepSettings.springStiffness);
+
+            gradients[spring.a] += springDerivative.e0 * stepSettings.deltaTime * stepSettings.deltaTime;
+            gradients[spring.b] += springDerivative.e1 * stepSettings.deltaTime * stepSettings.deltaTime;
+        }
+    }
+    
+    if(SimulationSettings::doVolume){
+        for(const auto& tet : tetras){
+            dvec3 v0 = currentPositions[tet.v0];
+            dvec3 v1 = currentPositions[tet.v1];
+            dvec3 v2 = currentPositions[tet.v2];
+            dvec3 v3 = currentPositions[tet.v3];
+
+            dvec3x4 volumeDerivative = SharedMath::volume_potential_derivative(v0, v1, v2, v3, tet.restVolume, stepSettings.volumeStiffness);
+            dvec3x4 volumeBarrierDerivative = SharedMath::volume_barrier_potential_derivative(v0, v1, v2, v3, stepSettings.volumebarrierepsilon, stepSettings.volumebarriersiffness);
+
+            gradients[tet.v0] += (volumeDerivative.e0 + volumeBarrierDerivative.e0) * stepSettings.deltaTime * stepSettings.deltaTime;
+            gradients[tet.v1] += (volumeDerivative.e1 + volumeBarrierDerivative.e1) * stepSettings.deltaTime * stepSettings.deltaTime;
+            gradients[tet.v2] += (volumeDerivative.e2 + volumeBarrierDerivative.e2) * stepSettings.deltaTime * stepSettings.deltaTime;
+            gradients[tet.v3] += (volumeDerivative.e3 + volumeBarrierDerivative.e3) * stepSettings.deltaTime * stepSettings.deltaTime;
+        }
+        
+    }
+
+    if(grabs.size() > 0){
+        for(const auto& grab : grabs){
+            dvec3 currentPos = currentPositions[grab.targetIndex];
+
+            dvec3 grabGradient = SharedMath::grab_potential_derivative(currentPos, grab.targetPos, stepSettings.grabstiffness)
+                * stepSettings.deltaTime * stepSettings.deltaTime;
+
+            gradients[grab.targetIndex] += grabGradient;
+
+        }
+    }
+
+    ComputeUtilities::ensureBuffer<dvec3>(GetIpcGradient(), numElements, BufferManager());
+
+    BufferManager()->setData(GetIpcGradient(), gradients);
 }
 
 void GradientBuilder::CombineGradients(int numElements){
