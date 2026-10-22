@@ -5,7 +5,7 @@
 #include "conjugate_minimizer.h"
 #include "gradient_builder.h"
 #include "gradient_descent_minimizer.h"
-#include "hessian_builder2.h"
+#include "hessian_module.h"
 #include "ipc_utils.h"
 #include "line_search.h"
 #include "opengl_context.h"
@@ -40,7 +40,7 @@ public:
     IpcUtils* GetIpcUtils(){ return ipcUtils.get(); }
     PotentialBuilder* GetPotentialBuilder(){ return potentialBuilder.get(); }
     GradientBuilder* GetGradientBuilder(){ return gradientBuilder.get(); }
-    HessianBuilder2* GetHessianBuilder(){ return hessianBuilder.get(); }
+    HessianModule* GrabHessianModule(){ return hessianModule.get(); }
 
 private:
     bool isDescent(const std::string gradient, const std::string step, double* firstOrderGain = nullptr);
@@ -61,7 +61,7 @@ private:
     std::unique_ptr<IpcUtils> ipcUtils;
     std::unique_ptr<PotentialBuilder> potentialBuilder;
     std::unique_ptr<GradientBuilder> gradientBuilder;
-    std::unique_ptr<HessianBuilder2> hessianBuilder;
+    std::unique_ptr<HessianModule> hessianModule;
     std::unique_ptr<ConjugateMinimizer> minimizer;
     std::unique_ptr<BarzilaiBorweinMinimizer> barzilaiBorweinMinimizer;
     std::unique_ptr<GradientDescentMinimizer> gradientMinimizer;

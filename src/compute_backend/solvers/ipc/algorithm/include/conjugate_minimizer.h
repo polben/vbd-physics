@@ -3,8 +3,6 @@
 
 #include "base_algorithm.h"
 #include "compute_dispatcher.h"
-#include "gradient_builder.h"
-#include "hessian_builder.h"
 #include "sparse_matrix_vector.h"
 #include <memory>
 

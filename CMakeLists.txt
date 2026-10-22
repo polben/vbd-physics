@@ -106,13 +106,11 @@ add_library(corelibs
     src/compute_backend/solvers/base/src/solver_module.cpp
     
     # solvers
-    src/compute_backend/solvers/ipc/core/src/gipc.cpp
     src/compute_backend/solvers/ipc/core/src/ipc_solver.cpp
     src/compute_backend/solvers/ipc/builders/src/ipc_utils.cpp
     src/compute_backend/solvers/ipc/builders/src/potential_builder.cpp
     src/compute_backend/solvers/ipc/builders/src/gradient_builder.cpp
-    src/compute_backend/solvers/ipc/builders/src/hessian_builder.cpp
-    src/compute_backend/solvers/ipc/builders/src/hessian_builder2.cpp
+    src/compute_backend/solvers/ipc/builders/src/hessian_module.cpp
     src/compute_backend/solvers/ipc/builders/src/line_search.cpp
 
     # algorithm
@@ -349,7 +347,7 @@ add_executable(unit_tests
     src/compute_backend/solvers/ipc/builders/test/test_ipc_utils.cpp
     src/compute_backend/solvers/ipc/builders/test/test_potential_builder.cpp
     src/compute_backend/solvers/ipc/builders/test/test_gradient_builder.cpp
-    src/compute_backend/solvers/ipc/builders/test/test_hessian_builder.cpp
+    src/compute_backend/solvers/ipc/builders/test/test_hessian_module.cpp
     src/compute_backend/solvers/ipc/builders/test/test_line_search.cpp
 
     # ipc

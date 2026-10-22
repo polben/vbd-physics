@@ -99,6 +99,7 @@ public:
     dvec3 operator*(const dvec3& v);
     dmat3 operator*(double scalar);
     dmat3 operator*=(double scalar);
+    dmat3 operator+=(dmat3 other);
     dmat3 operator-() const;
     // row, column
     double& operator()(std::size_t row, std::size_t col) {

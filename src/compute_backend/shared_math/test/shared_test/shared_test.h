@@ -1,5 +1,6 @@
 #pragma once
 
+#include "compute_utilities.h"
 #include "double_math.h"
 #include "ipc_solver.h"
 #include <gtest/gtest.h>

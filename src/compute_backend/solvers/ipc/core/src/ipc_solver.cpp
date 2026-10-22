@@ -7,6 +7,7 @@
 #include "double_math.h"
 #include "gradient_builder.h"
 #include "gradient_descent_minimizer.h"
+#include "hessian_module.h"
 #include "ipc_potentials.h"
 #include "line_search.h"
 #include "potential_builder.h"
@@ -29,7 +30,7 @@ IpcSolver::IpcSolver(OpenglContext* ctx) : SolverBase(ctx){
     this->ipcUtils = std::make_unique<IpcUtils>(this);
     this->potentialBuilder = std::make_unique<PotentialBuilder>(this);
     this->gradientBuilder = std::make_unique<GradientBuilder>(this);
-    this->hessianBuilder = std::make_unique<HessianBuilder2>(this);
+    this->hessianModule = std::make_unique<HessianModule>(this);
     
     this->minimizer = std::make_unique<ConjugateMinimizer>(Dispatcher());
     this->barzilaiBorweinMinimizer = std::make_unique<BarzilaiBorweinMinimizer>(Dispatcher());
@@ -88,13 +89,13 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
         const std::string DESCENT_DIRECTION = "ipcSolverNegativeIpcGradient";
         gradientBuilder->Negate(GRADIENT, DESCENT_DIRECTION);
 
-        hessianBuilder->BuildHessians(stepSettings);
+        hessianModule->GpuHessians(stepSettings);
 
         // Hdx = -g, conjugate gradients
         unsigned int cgIterations = 0;
         const std::string NEWTON_DIRECTION = minimizer->GetDX(); // just the buffer name
 
-        const auto& solutionStatus = minimizer->Solve(hessianBuilder->GetH(), DESCENT_DIRECTION,
+        const auto& solutionStatus = minimizer->Solve(hessianModule->GrabTmpHessian(), DESCENT_DIRECTION,
             1e-8, 2000, &cgIterations);
         if(cgIterations > maxCGs){
             maxCGs = cgIterations;
@@ -111,7 +112,7 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
         }
 
         
-        constexpr double kStepScale = 0.99;
+        constexpr double kStepScale = 0.9;
 
         // feasible region newton
         feasibleRegion(NEWTON_DIRECTION, kStepScale);
@@ -254,29 +255,32 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
 }
 
 
-double IpcSolver::feasibleRegion(std::string DIR, double safeStep){
+double IpcSolver::feasibleRegion(std::string DIR, double alpha){
 
     
     
     // time of inversions
-    double minInversion = 1.0;
+    double feasibleStep = 1.0;
 
     if(SimulationSettings::doVolume){
-        minInversion = timeOfInversion->EarliestTimeOfInversion(ipcUtils->GetX(), DIR, TETRAS);
+        feasibleStep = 
+            std::min(feasibleStep, timeOfInversion->EarliestTimeOfInversion(ipcUtils->GetX(), DIR, TETRAS));
     }
 
-    safeStep = std::min(minInversion, safeStep);
 
     // collisions
     // todo: collisions
 
-    if(safeStep < 1e-12){
-        LOG_WARN() << "maximum feasible step is extremally small, safeStep=" << safeStep;
+
+    feasibleStep *= alpha;
+
+    if(feasibleStep < 1e-12){
+        LOG_WARN() << "maximum feasible step is extremally small, safeStep=" << feasibleStep;
     }
     
-    ComputeUtilities::MultiplyDvec3(DIR, safeStep, Dispatcher());
+    ComputeUtilities::MultiplyDvec3(DIR, feasibleStep, Dispatcher());
 
-    return safeStep;
+    return feasibleStep;
 }
 
 std::vector<dvec3> IpcSolver::GrabNodes() const {

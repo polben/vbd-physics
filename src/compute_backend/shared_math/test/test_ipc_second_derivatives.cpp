@@ -16,14 +16,12 @@ TEST_F(IpcSecondDerivativeTest, TestUnscaledInertaHessians){
     double mass = 13;
     int idx = 13;
 
-    idmat3 inertaHessian = SharedMath::inerta_hessian(idx, mass);
+    dmat3 inertaHessian = SharedMath::inerta_hessian(mass);
 
-    ASSERT_EQ(inertaHessian.r, idx);
-    ASSERT_EQ(inertaHessian.c, idx);
-    SharedMath::ASSERT_DMAT3(inertaHessian.m, dmat3::identity * mass);
+    SharedMath::ASSERT_DMAT3(inertaHessian, dmat3::identity * mass);
 
-    idmat3 inertaHessianZero = SharedMath::inerta_hessian(idx, 0.0);
-    SharedMath::ASSERT_DMAT3(inertaHessianZero.m, dmat3::zero);
+    dmat3 inertaHessianZero = SharedMath::inerta_hessian(0.0);
+    SharedMath::ASSERT_DMAT3(inertaHessianZero, dmat3::zero);
 }
 
 TEST_F(IpcSecondDerivativeTest, TestFiniteInertaHessian) {
@@ -36,7 +34,7 @@ TEST_F(IpcSecondDerivativeTest, TestFiniteInertaHessian) {
     dvec3 x0 = dvec3(7);
 
     // Analytic Hessian
-    idmat3 analyticHessian = SharedMath::inerta_hessian(idx, mass);
+    dmat3 analyticHessian = SharedMath::inerta_hessian(mass);
 
     // Finite-difference parameters
     const double h = 1e-3;
@@ -83,7 +81,7 @@ TEST_F(IpcSecondDerivativeTest, TestFiniteInertaHessian) {
         }
     }
 
-    SharedMath::ASSERT_DMAT3(analyticHessian.m, finiteHessian, 1e-6);
+    SharedMath::ASSERT_DMAT3(analyticHessian, finiteHessian, 1e-6);
 }
 
 TEST_F(IpcSecondDerivativeTest, TestFiniteGroundFieldHessian)

@@ -152,8 +152,8 @@ TEST_F(ComputeLinkerTest, FindsMultipleDependencies)
             dvec3x2 derivative =
                 spring_derivative(s0, s1, restLength, springStiffness);
 
-            idmat3 hessian =
-                inerta_hessian(0, mass);
+            dmat3 hessian =
+                inerta_hessian(mass);
 
             double springEnergy =
                 spring_potential(s0, s1, restLength, springStiffness);
@@ -195,10 +195,9 @@ TEST_F(ComputeLinkerTest, FindsMultipleDependencies)
     // Only custom types should become struct dependencies.
     //
     // dvec3 and double are GLSL key types and must be ignored.
-    EXPECT_EQ(deps.structDependencies.size(), 2);
+    EXPECT_EQ(deps.structDependencies.size(), 1);
 
     EXPECT_TRUE(hasStruct("dvec3x2"));
-    EXPECT_TRUE(hasStruct("idmat3"));
 }
 
 TEST_F(ComputeLinkerTest, LinksCustomDependency)

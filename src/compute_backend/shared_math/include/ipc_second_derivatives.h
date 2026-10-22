@@ -7,19 +7,17 @@
 
 namespace SharedMath{
 
-    static idmat3 inerta_hessian(uint idx, double mass){
-        idmat3 Mij;
-        Mij.r = idx;
-        Mij.c = idx;
+    static dmat3 inerta_hessian(double mass){
         
         // derivative: (x - x0 - v0 * dt) * mass
         // hessian wrt. x is mass * I
-        Mij.m = dmat3(
+        dmat3 Hinerta = dmat3(
             dvec3(1,0,0), 
             dvec3(0,1,0), 
             dvec3(0,0,1)) * mass;
 
-        return Mij;
+
+        return Hinerta;
     }
 
     static dmat3 ground_field_hessian(dvec3 x, double groundHeight, double groundStiffness){

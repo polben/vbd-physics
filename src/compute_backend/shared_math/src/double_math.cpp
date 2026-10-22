@@ -146,6 +146,15 @@ dmat3 dmat3::operator*=(double scalar){
     return ret;
 }
 
+dmat3 dmat3::operator+=(dmat3 other){
+    dmat3 ret;
+    ret.c0 = c0 + other.c0;
+    ret.c1 = c1 + other.c1;
+    ret.c2 = c2 + other.c2;
+    
+    return ret;
+}
+
 dmat3 dmat3::operator-() const{
     dmat3 ret;
 
