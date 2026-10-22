@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cmath>
+#include <limits>
 
 struct dvec3{
     double x;
@@ -314,6 +315,18 @@ struct alignas(32) idmat3 {
     dmat3 m;
     unsigned int r;
     unsigned int c;
+
+    unsigned int hash(unsigned int row, unsigned int column) {
+        const unsigned int maxval = 65534; // note: max number of nodes is 65k...
+        const unsigned int N = maxval + 1;
+
+        if (row > maxval || column > maxval) {
+            return 0;
+        }
+
+        return row * N + column;
+    }
+
 };
 
 static_assert(alignof(idmat3) == 32);

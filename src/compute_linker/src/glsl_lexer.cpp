@@ -57,7 +57,7 @@ std::vector<Token> GlslLexer::Analyze(const SourceFile& srcFile){
 
             while (cIdx < sourceText.size() &&
                    (std::isalnum(static_cast<unsigned char>(sourceText[cIdx])) ||
-                    sourceText[cIdx] == '_'))
+                    sourceText[cIdx] == '_' || sourceText[cIdx] == '.'))
             {
                 ++cIdx;
             }

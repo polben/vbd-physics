@@ -1,8 +1,11 @@
 #include "compute_dispatcher.h"
 #include "compute_linker.h"
 #include "dispatch_config.h"
+#include "logging.h"
 #include "opengl_context.h"
+#include <iostream>
 #include <memory>
+#include <stdexcept>
 #include <vector>
 
 
@@ -24,9 +27,11 @@ bool ComputeDispatcher::Dispatch(const std::string& shaderFileName, const Dispat
 
     auto it = loadedShaders.find(shaderFileName);
 
+    std::string generatedCode;
     if(it == loadedShaders.end()){
-        if(!loadShaderByName(shaderFileName, shaderProgram)){
+        if(!loadShaderByName(shaderFileName, shaderProgram, &generatedCode)){
             std::cerr << "could not load shader file: " << shaderFileName << std::endl;
+            throw std::runtime_error("shader does not exist");
             return false;
         }
 
@@ -50,6 +55,8 @@ bool ComputeDispatcher::Dispatch(const std::string& shaderFileName, const Dispat
         {
             std::cerr << bindingBufferName
                         << " does not exist." << std::endl;
+            std::cerr << generatedCode << std::endl;
+            throw std::runtime_error("binding buffer does not exist");
             return false;
         }
 
@@ -72,7 +79,9 @@ bool ComputeDispatcher::Dispatch(const std::string& shaderFileName, const Dispat
 
         if(location == -1){
             std::cerr << "uniform: " << uniform.name << " was not found in shader code: " << shaderFileName << std::endl;
+            std::cerr << generatedCode << std::endl;
             glUseProgram(0);
+            throw std::runtime_error("uniform does not exist");
             return false;
         }
 
@@ -179,7 +188,7 @@ bool ComputeDispatcher::Dispatch(const std::string& shaderFileName, const Dispat
 }
 
 
-bool ComputeDispatcher::loadShaderByName(const std::string& shaderFileName, GLuint& outProgramId){
+bool ComputeDispatcher::loadShaderByName(const std::string& shaderFileName, GLuint& outProgramId, std::string* generatedCode){
     std::string operatorShaderName = shaderFileName;
 
     std::string shaderCode;
@@ -234,7 +243,9 @@ bool ComputeDispatcher::loadShaderByName(const std::string& shaderFileName, GLui
     }
 
     outProgramId = program;
-
+    if(generatedCode != nullptr){
+        *generatedCode = shaderCode;
+    }
     return true;
 }
 

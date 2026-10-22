@@ -2,9 +2,10 @@
 
 layout(local_size_x = 64) in;
 
-uniform uint numSprings;
+uniform uint numsprings;
 uniform double deltatime;
-uniform double springStiffness;
+uniform double springstiffness;
+uniform uint idxstart;
 
 layout(std430, binding = 0) readonly buffer CurrentPositions
 {
@@ -22,11 +23,16 @@ layout(std430, binding = 2) writeonly buffer TempHessianEntries
     idmat3 tmpH[];
 };
 
+layout(std430, binding = 3) writeonly buffer HessianHashes
+{
+    uint hessianHashes[];
+};
+
 void main()
 {
     uint idx = gl_GlobalInvocationID.x;
 
-    if (idx >= numSprings){
+    if (idx >= numsprings){
         return;
     }
 
@@ -35,7 +41,7 @@ void main()
     dvec3 s1 = x[s.b];
     double restLen = double(s.dist);
 
-    dmat3x2x2 springHessian = spring_hessian(s0, s1, restLen, springStiffness);
+    dmat3x2x2 springHessian = spring_hessian(s0, s1, restLen, springstiffness);
 
     idmat3 Hs00;
     Hs00.m = springHessian.m00 * deltatime * deltatime;
@@ -58,8 +64,14 @@ void main()
     Hs11.c = s.b;
 
 
-    tmpH[idx * 4 + 0] = Hs00;
-    tmpH[idx * 4 + 1] = Hs01;
-    tmpH[idx * 4 + 2] = Hs10;
-    tmpH[idx * 4 + 3] = Hs11;
+    tmpH[idxstart + idx * 4 + 0] = Hs00;
+    tmpH[idxstart + idx * 4 + 1] = Hs01;
+    tmpH[idxstart + idx * 4 + 2] = Hs10;
+    tmpH[idxstart + idx * 4 + 3] = Hs11;
+
+    hessianHashes[idxstart + idx * 4 + 0] = hash(Hs00.r, Hs00.c);
+    hessianHashes[idxstart + idx * 4 + 1] = hash(Hs01.r, Hs01.c);
+    hessianHashes[idxstart + idx * 4 + 2] = hash(Hs10.r, Hs10.c);
+    hessianHashes[idxstart + idx * 4 + 3] = hash(Hs11.r, Hs11.c);
+
 }

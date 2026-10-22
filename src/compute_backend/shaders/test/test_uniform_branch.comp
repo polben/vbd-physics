@@ -1,0 +1,32 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint elementCount;
+uniform uint branchEnabled;
+uniform double inputValue;
+
+layout(std430, binding = 0) buffer OutputBuffer
+{
+    double outputValues[];
+};
+
+void main()
+{
+    uint index = gl_GlobalInvocationID.x;
+
+    if (index >= elementCount) {
+        return;
+    }
+
+    double baseValue = 1.0;
+    double conditionalValue = 0.0;
+
+    if (branchEnabled > 0) {
+        conditionalValue = inputValue;
+    }
+
+    double result = baseValue + conditionalValue;
+
+    outputValues[index] = result;
+}

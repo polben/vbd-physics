@@ -1,4 +1,5 @@
 #include "compute_linker.h"
+#include "dispatch_config.h"
 #include <gtest/gtest.h>
 #include <memory>
 #include <string>
@@ -37,6 +38,7 @@ TEST_F(ComputeLinkerTest, LoadsSharedMathDependencies){
         {"inerta_hessian", false},
         {"ground_field_hessian", false},
         {"spring_hessian", false},
+        {"hash", false},
     };
 
 
@@ -346,3 +348,4 @@ TEST_F(ComputeLinkerTest, LinksIndependentType){
     ASSERT_EQ(deps.functionDependencies.size(), 1);
     ASSERT_EQ(deps.structDependencies.size(), 1);
 }
+

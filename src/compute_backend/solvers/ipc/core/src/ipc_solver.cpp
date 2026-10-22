@@ -95,7 +95,7 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
         unsigned int cgIterations = 0;
         const std::string NEWTON_DIRECTION = minimizer->GetDX(); // just the buffer name
 
-        const auto& solutionStatus = minimizer->Solve(hessianModule->GrabTmpHessian(), DESCENT_DIRECTION,
+        const auto& solutionStatus = minimizer->Solve(hessianModule->GrabCompactHessian(), DESCENT_DIRECTION,
             1e-8, 2000, &cgIterations);
         if(cgIterations > maxCGs){
             maxCGs = cgIterations;

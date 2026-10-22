@@ -4,6 +4,10 @@
 #include "compute_dispatcher.h"
 #include "compute_utilities.h"
 #include "dispatch_config.h"
+#include "double_math.h"
+#include "logging.h"
+#include <limits>
+#include <vector>
 
 
 SparseMatrixVector::SparseMatrixVector(ComputeDispatcher*  dispatcher) : BaseAlgorithm(dispatcher){
@@ -45,6 +49,27 @@ void SparseMatrixVector::Multiply(const std::string& VECTOR)
 
     int numVec = bm->NumElements(VECTOR);
     int numRows = bm->NumElements(GetRowRanges());
+
+
+    bool printMatStats = true;
+    if(printMatStats){
+        std::vector<range> ranges;
+        bm->getData(GetRowRanges(), ranges);
+
+        unsigned int maxRangeLen = std::numeric_limits<unsigned int>::min();
+        unsigned int minRangeLen = std::numeric_limits<unsigned int>::max();
+
+        for(const auto& range : ranges){
+            unsigned int rangeLen = range.end - range.start;
+
+            minRangeLen = std::min(rangeLen, minRangeLen);
+            maxRangeLen = std::max(rangeLen, maxRangeLen);
+        }
+
+        LOG_DEBUG_THROTTLE(1000) << "[SparseMatrixVector::Multiply] numRows=" << numRows;
+        LOG_DEBUG_THROTTLE(1000) << "[SparseMatrixVector::Multiply] minRowElementCount=" << minRangeLen;
+        LOG_DEBUG_THROTTLE(1000) << "[SparseMatrixVector::Multiply] maxRowElementCount=" << maxRangeLen;
+    }
 
     ComputeUtilities::ensureBuffer<dvec3>(GetHVP(), numVec, bm);
     ComputeUtilities::ZeroDvec3(Dispatcher(), GetHVP());

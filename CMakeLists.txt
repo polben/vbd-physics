@@ -330,6 +330,9 @@ add_executable(unit_tests
     src/compute_linker/test/test_glsl_static_analyzer.cpp
     src/compute_linker/test/test_glsl_lexer.cpp
 
+    # dispatch_utilities
+    src/compute_backend/dispatch_utilities/test/test_compute_dispatcher.cpp
+
     # shared math
     src/compute_backend/shared_math/test/double_math_test.cpp
     src/compute_backend/shared_math/test/gpu_double_math_test.cpp

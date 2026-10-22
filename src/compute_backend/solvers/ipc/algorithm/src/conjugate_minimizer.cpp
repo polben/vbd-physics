@@ -20,6 +20,8 @@ SolutionStatus ConjugateMinimizer::Solve(const std::string& Ma, const std::strin
 
     int numElements = bm->NumElements(B);
 
+    // LOG_DEBUG_THROTTLE(1000) << "solving with " << bm->NumElements(Ma) << " hessians";
+
     ComputeUtilities::ensureBuffer<dvec3>(P, numElements, bm);
     ComputeUtilities::ensureBuffer<dvec3>(R, numElements, bm);
     ComputeUtilities::ensureBuffer<dvec3>(DX, numElements, bm);

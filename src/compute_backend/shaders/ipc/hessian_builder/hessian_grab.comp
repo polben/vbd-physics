@@ -5,15 +5,26 @@ layout(local_size_x = 64) in;
 uniform uint numgrabs;
 uniform double deltatime;
 uniform double grabstiffness;
+uniform uint idxstart;
 
-layout(std430, binding = 0) readonly buffer GrabConstraints
+layout(std430, binding = 0) readonly buffer CurrentPositions
+{
+    dvec3 currentPositions[];
+};
+
+layout(std430, binding = 1) readonly buffer GrabConstraints
 {
     grabconstraint grabconstraints[];
 };
 
-layout(std430, binding = 1) writeonly buffer TempHessianEntries
+layout(std430, binding = 2) writeonly buffer TempHessianEntries
 {
-    idmat3 tmpH[];
+    idmat3 tmpHessians[];
+};
+
+layout(std430, binding = 3) writeonly buffer HessianHashes
+{
+    uint hessianHashes[];
 };
 
 
@@ -26,16 +37,19 @@ void main()
         return;
     }
 
-    grabconstraint gc = grabconstraints[idx];
+    grabconstraint grab = grabconstraints[idx];
 
-    dmat3 Hgrab = grab_potential_second_derivative(grabstiffness)
+    dvec3 currentPos = currentPositions[grab.targetIndex];
+
+    dmat3 grabHessian = grab_potential_second_derivative(grabstiffness)
         * deltatime * deltatime;
 
-    idmat3 iHgrab;
-    iHgrab.m = Hgrab;
-    iHgrab.r = gc.targetIndex;
-    iHgrab.c = gc.targetIndex;
 
+    idmat3 Hgrab;
+    Hgrab.m = grabHessian;
+    Hgrab.r = grab.targetIndex;
+    Hgrab.c = grab.targetIndex;
+    tmpHessians[idxstart + idx * 1 + 0] = Hgrab;
 
-    tmpH[idx] = iHgrab;
+    hessianHashes[idxstart + idx * 1 + 0] = hash(Hgrab.r, Hgrab.c);
 }

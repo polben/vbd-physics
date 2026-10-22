@@ -1,6 +1,7 @@
 #include "hessian_module.h"
 #include "compute_buffer_manager.h"
 #include "compute_utilities.h"
+#include "dispatch_config.h"
 #include "double_math.h"
 #include "ipc_second_derivatives.h"
 #include "ipc_solver.h"
@@ -15,12 +16,145 @@ HessianModule::HessianModule(IpcSolver* ipcSolver) : IpcModule(ipcSolver){
 
 int HessianModule::GpuHessians(const SimulationSettings& stepSettings){
 
-    int num = CpuHessians(stepSettings);
-    LOG_DEBUG_THROTTLE(5000) << "[HessianBuilder::BuildHessians] hessianEntries=" << BufferManager()->NumElements(GrabTmpHessian());
+    unsigned int numnodes = BufferManager()->NumElements(Utils()->GetX());
+    unsigned int numsprings = BufferManager()->NumElements(ipcSolver->DISTANCE);
+    unsigned int numtets = BufferManager()->NumElements(ipcSolver->TETRAS);
+    unsigned int numgrabs = BufferManager()->NumElements(ipcSolver->GRAB_CONSTRAINTS);
 
-    return num;
+    struct hessiantype
+    {
+        unsigned int offset;
+        unsigned int count;
+    };
+
+    hessiantype hessianTypes[] = {
+        {0, numnodes * 1},        // 0: Nodal hessians (dmat3x1x1)
+        {0, numgrabs * 1},        // 0: Grab hessians (dmat3x1x1)
+        {0, SimulationSettings::doSprings ? numsprings * 4 : 0},      // 1: Spring elements (dmat3x2x2)
+        {0, SimulationSettings::doVolume ? numtets * 16 : 0},         // 2: Volume elements  (dmat3x4x4)
+    };
+
+    // Calculate exclusive prefix sums and total buffer size
+    unsigned int total = 0;
+
+    for (auto& p : hessianTypes)
+    {
+        p.offset = total;
+        total += p.count;
+    }
+
+    ComputeUtilities::ensureBuffer<idmat3>(GrabTmpHessian(), total, BufferManager());
+
+    std::string kHESSIAN_HASHES = "hessianIndexHash";
+    ComputeUtilities::ensureBuffer<unsigned int>(kHESSIAN_HASHES, total, BufferManager());
+
+
+    // nodal hessians, constraints influencing 1 vertex
+    if(numnodes > 0){
+        DispatchConfig nodalHessianConfig(numnodes);
+        nodalHessianConfig.Buffer(ipcSolver->POSITION);
+        nodalHessianConfig.Buffer(Utils()->GetX());
+        nodalHessianConfig.Buffer(ipcSolver->GetIpcUtils()->GetM());
+        nodalHessianConfig.Buffer(ipcSolver->VELOCITY);
+        nodalHessianConfig.Buffer(GrabTmpHessian());
+        nodalHessianConfig.Buffer(kHESSIAN_HASHES);
+        nodalHessianConfig.Uniform("numnodes", numnodes);
+        nodalHessianConfig.Uniform("deltatime", (double)stepSettings.deltaTime);
+        nodalHessianConfig.Uniform("groundheight", (double)stepSettings.groundHeight);
+        nodalHessianConfig.Uniform("groundstf", (double)stepSettings.groundStiffness);
+        nodalHessianConfig.Uniform("idxstart", (unsigned int)hessianTypes[0].offset);
+        nodalHessianConfig.Uniform("doinerta", (unsigned int)(SimulationSettings::doInerta ? 1 : 0));
+        nodalHessianConfig.Uniform("dogroundfield", (unsigned int)(SimulationSettings::doGroundField ? 1 : 0));
+        Dispatcher()->Dispatch("hessian_nodal.comp", nodalHessianConfig);
+    }
+
+    
+    if(numgrabs > 0){
+        DispatchConfig grabHessianConfig(numgrabs);
+        grabHessianConfig.Buffer(Utils()->GetX());
+        grabHessianConfig.Buffer(ipcSolver->GrabConstraintsBuffer());
+        grabHessianConfig.Buffer(GrabTmpHessian());
+        grabHessianConfig.Buffer(kHESSIAN_HASHES);
+        grabHessianConfig.Uniform("numgrabs", numgrabs);
+        grabHessianConfig.Uniform("deltatime", stepSettings.deltaTime);
+        grabHessianConfig.Uniform("grabstiffness", stepSettings.grabstiffness);
+        grabHessianConfig.Uniform("idxstart", hessianTypes[1].offset);
+        Dispatcher()->Dispatch("hessian_grab.comp", grabHessianConfig);
+    }
+
+    if(SimulationSettings::doSprings && numsprings > 0){
+        DispatchConfig springHessianConfig(numsprings);
+        springHessianConfig.Buffer(Utils()->GetX()); //x
+        springHessianConfig.Buffer(ipcSolver->DISTANCE); // springs
+        springHessianConfig.Buffer(GrabTmpHessian());
+        springHessianConfig.Buffer(kHESSIAN_HASHES);
+        springHessianConfig.Uniform("numsprings", (unsigned int)numsprings);
+        springHessianConfig.Uniform("deltatime", (double)stepSettings.deltaTime);
+        springHessianConfig.Uniform("springstiffness", (double)stepSettings.springStiffness);
+        springHessianConfig.Uniform("idxstart", (unsigned int)hessianTypes[2].offset);
+        Dispatcher()->Dispatch("hessian_spring.comp", springHessianConfig);
+    }
+    
+    if(SimulationSettings::doVolume && numtets > 0){
+        DispatchConfig tetrahedralGradientConfig(numtets);
+        tetrahedralGradientConfig.Buffer(Utils()->GetX()); //x
+        tetrahedralGradientConfig.Buffer(ipcSolver->TETRAS); // tetrahedra
+        tetrahedralGradientConfig.Buffer(GrabTmpHessian());
+        tetrahedralGradientConfig.Buffer(kHESSIAN_HASHES);
+        tetrahedralGradientConfig.Uniform("numtets", (unsigned int)numtets);
+        tetrahedralGradientConfig.Uniform("deltatime", (double)stepSettings.deltaTime);
+        tetrahedralGradientConfig.Uniform("volumestiffness", (double)stepSettings.volumeStiffness);
+        tetrahedralGradientConfig.Uniform("volumebarrierepsilon", (double)stepSettings.volumebarrierepsilon);
+        tetrahedralGradientConfig.Uniform("volumebarrierstiffness", (double)stepSettings.volumebarriersiffness);
+        tetrahedralGradientConfig.Uniform("idxstart", (unsigned int)hessianTypes[3].offset);
+        Dispatcher()->Dispatch("hessian_tetrahedral.comp", tetrahedralGradientConfig);
+    }
+
+    std::string RANGES;
+    std::string PERMUTATION;
+    int numRanges;
+    ComputeUtilities::RangeContraction(kHESSIAN_HASHES, &RANGES, &numRanges, Dispatcher(), &PERMUTATION);
+
+    ComputeUtilities::ensureBuffer<idmat3>(kCOMPACT_HESSIANS, numRanges, BufferManager());
+    
+    ContractHessians(kTMP_HESSIAN, PERMUTATION, RANGES, kCOMPACT_HESSIANS);
+
+
+    LOG_DEBUG_THROTTLE(5000) << "[HessianBuilder::BuildHessians] constructionHessians=" << total;
+    LOG_DEBUG_THROTTLE(5000) << "[HessianBuilder::BuildHessians] compactHessians=" << BufferManager()->NumElements(kCOMPACT_HESSIANS);
+
+    return total;
 
 }
+
+void HessianModule::ContractHessians(const std::string& SRC_HESSIANS, std::string& ORDERING, std::string& RANGES, const std::string& DST_HESSIANS){
+    int numHessiansSrc = BufferManager()->NumElements(SRC_HESSIANS);
+    int numOrdering = BufferManager()->NumElements(ORDERING);
+    int numRanges = BufferManager()->NumElements(RANGES);
+    int numHessiansDst = BufferManager()->NumElements(DST_HESSIANS);
+    
+    if(numHessiansSrc != numOrdering){
+        LOG_ERROR() << "Contract hessians: numOrdering=" << numOrdering << ", numHessiansSrc=" << numHessiansSrc;
+        return;
+    }
+
+    if(numRanges > numHessiansSrc){
+        LOG_ERROR() << "Contract hessians invalid parameters: Ranges";
+        return;
+    }
+
+
+    DispatchConfig hessianContractionConfig(numRanges);
+    hessianContractionConfig.Buffer(SRC_HESSIANS);
+    hessianContractionConfig.Buffer(ORDERING);
+    hessianContractionConfig.Buffer(RANGES);
+    hessianContractionConfig.Buffer(DST_HESSIANS);
+    hessianContractionConfig.Uniform("numRanges", (unsigned int)numRanges);
+    hessianContractionConfig.Uniform("maxSrcHessians", (unsigned int)numHessiansSrc);
+    Dispatcher()->Dispatch("hessian_contract.comp", hessianContractionConfig);
+}
+
+
 
 int HessianModule::CpuHessians(const SimulationSettings& stepSettings){
     int numElements = BufferManager()->NumElements(Utils()->GetX());

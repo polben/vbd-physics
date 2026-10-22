@@ -1,0 +1,180 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numtets;
+uniform double deltatime;
+uniform double volumestiffness;
+uniform double volumebarrierepsilon;
+uniform double volumebarrierstiffness;
+uniform uint idxstart;
+
+layout(std430, binding = 0) readonly buffer CurrentPositions
+{
+    dvec3 x[];
+};
+
+layout(std430, binding = 1) readonly buffer SpringBuffer
+{
+    tetrahedron tets[];
+};
+
+layout(std430, binding = 2) writeonly buffer TempHessianEntries
+{
+    idmat3 tmpH[];
+};
+
+layout(std430, binding = 3) writeonly buffer HessianHashes
+{
+    uint hessianHashes[];
+};
+
+const double kPI = 3.14159265358979323846LF;
+const double kTWO_PI = 6.28318530717958647692LF;
+const double kHALF_PI = 1.57079632679489661923LF;
+const double kTWO_PI_OVER_THREE = 2.09439510239319549231LF;
+const double kSMALL_DOUBLE = -1e300LF;
+const double kLARGE_DOUBLE = 1e300LF;
+const double LN2 = 0.69314718055994530942LF;
+
+void main()
+{
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= numtets){
+        return;
+    }
+
+    tetrahedron tet = tets[idx];
+
+    dvec3 v0 = x[tet.v0];
+    dvec3 v1 = x[tet.v1];
+    dvec3 v2 = x[tet.v2];
+    dvec3 v3 = x[tet.v3];
+    double Vrest = tet.restVolume;
+
+    dmat3x4x4 volumeHessian = volume_potential_second_derivative(v0, v1, v2, v3, Vrest, volumestiffness);
+    dmat3x4x4 volumeBarrierHessian = volume_barrier_potential_second_derivative(v0, v1, v2, v3, volumebarrierepsilon, volumebarrierstiffness);
+
+    // row 1
+    idmat3 iHvol00, iHvol01, iHvol02, iHvol03;
+
+    iHvol00.m = (volumeBarrierHessian.m00 + volumeHessian.m00) * deltatime * deltatime;
+    iHvol00.r = tet.v0;
+    iHvol00.c = tet.v0;
+
+    iHvol01.m = (volumeBarrierHessian.m01 + volumeHessian.m01) * deltatime * deltatime;
+    iHvol01.r = tet.v0;
+    iHvol01.c = tet.v1;
+
+    iHvol02.m = (volumeBarrierHessian.m02 + volumeHessian.m02) * deltatime * deltatime;
+    iHvol02.r = tet.v0;
+    iHvol02.c = tet.v2;
+
+    iHvol03.m = (volumeBarrierHessian.m03 + volumeHessian.m03) * deltatime * deltatime;
+    iHvol03.r = tet.v0;
+    iHvol03.c = tet.v3;
+
+    // row 2
+
+    idmat3 iHvol10, iHvol11, iHvol12, iHvol13;
+
+    iHvol10.m = (volumeBarrierHessian.m10 + volumeHessian.m10) * deltatime * deltatime;
+    iHvol10.r = tet.v1;
+    iHvol10.c = tet.v0;
+
+    iHvol11.m = (volumeBarrierHessian.m11 + volumeHessian.m11) * deltatime * deltatime;
+    iHvol11.r = tet.v1;
+    iHvol11.c = tet.v1;
+
+    iHvol12.m = (volumeBarrierHessian.m12 + volumeHessian.m12) * deltatime * deltatime;
+    iHvol12.r = tet.v1;
+    iHvol12.c = tet.v2;
+
+    iHvol13.m = (volumeBarrierHessian.m13 + volumeHessian.m13) * deltatime * deltatime;
+    iHvol13.r = tet.v1;
+    iHvol13.c = tet.v3;
+
+    // row 3
+
+    idmat3 iHvol20, iHvol21, iHvol22, iHvol23;
+
+    iHvol20.m = (volumeBarrierHessian.m20 + volumeHessian.m20) * deltatime * deltatime;
+    iHvol20.r = tet.v2;
+    iHvol20.c = tet.v0;
+
+    iHvol21.m = (volumeBarrierHessian.m21 + volumeHessian.m21) * deltatime * deltatime;
+    iHvol21.r = tet.v2;
+    iHvol21.c = tet.v1;
+
+    iHvol22.m = (volumeBarrierHessian.m22 + volumeHessian.m22) * deltatime * deltatime;
+    iHvol22.r = tet.v2;
+    iHvol22.c = tet.v2;
+
+    iHvol23.m = (volumeBarrierHessian.m23 + volumeHessian.m23) * deltatime * deltatime;
+    iHvol23.r = tet.v2;
+    iHvol23.c = tet.v3;
+
+    // row 4
+    
+    idmat3 iHvol30, iHvol31, iHvol32, iHvol33;
+
+    iHvol30.m = (volumeBarrierHessian.m30 + volumeHessian.m30) * deltatime * deltatime;
+    iHvol30.r = tet.v3;
+    iHvol30.c = tet.v0;
+
+    iHvol31.m = (volumeBarrierHessian.m31 + volumeHessian.m31) * deltatime * deltatime;
+    iHvol31.r = tet.v3;
+    iHvol31.c = tet.v1;
+
+    iHvol32.m = (volumeBarrierHessian.m32 + volumeHessian.m32) * deltatime * deltatime;
+    iHvol32.r = tet.v3;
+    iHvol32.c = tet.v2;
+
+    iHvol33.m = (volumeBarrierHessian.m33 + volumeHessian.m33) * deltatime * deltatime;
+    iHvol33.r = tet.v3;
+    iHvol33.c = tet.v3;
+
+
+
+    tmpH[idxstart + idx * 16 + 0] = iHvol00;
+    tmpH[idxstart + idx * 16 + 1] = iHvol01;
+    tmpH[idxstart + idx * 16 + 2] = iHvol02;
+    tmpH[idxstart + idx * 16 + 3] = iHvol03;
+
+    tmpH[idxstart + idx * 16 + 4] = iHvol10;
+    tmpH[idxstart + idx * 16 + 5] = iHvol11;
+    tmpH[idxstart + idx * 16 + 6] = iHvol12;
+    tmpH[idxstart + idx * 16 + 7] = iHvol13;
+
+    tmpH[idxstart + idx * 16 + 8] =  iHvol20;
+    tmpH[idxstart + idx * 16 + 9] =  iHvol21;
+    tmpH[idxstart + idx * 16 + 10] = iHvol22;
+    tmpH[idxstart + idx * 16 + 11] = iHvol23;
+
+    tmpH[idxstart + idx * 16 + 12] = iHvol30;
+    tmpH[idxstart + idx * 16 + 13] = iHvol31;
+    tmpH[idxstart + idx * 16 + 14] = iHvol32;
+    tmpH[idxstart + idx * 16 + 15] = iHvol33;
+
+    hessianHashes[idxstart + idx * 16 + 0] = hash(iHvol00.r, iHvol00.c);
+    hessianHashes[idxstart + idx * 16 + 1] = hash(iHvol01.r, iHvol01.c);
+    hessianHashes[idxstart + idx * 16 + 2] = hash(iHvol02.r, iHvol02.c);
+    hessianHashes[idxstart + idx * 16 + 3] = hash(iHvol03.r, iHvol03.c);
+
+    hessianHashes[idxstart + idx * 16 + 4] = hash(iHvol10.r, iHvol10.c);
+    hessianHashes[idxstart + idx * 16 + 5] = hash(iHvol11.r, iHvol11.c);
+    hessianHashes[idxstart + idx * 16 + 6] = hash(iHvol12.r, iHvol12.c);
+    hessianHashes[idxstart + idx * 16 + 7] = hash(iHvol13.r, iHvol13.c);
+
+    hessianHashes[idxstart + idx * 16 + 8] = hash(iHvol20.r, iHvol20.c);
+    hessianHashes[idxstart + idx * 16 + 9] = hash(iHvol21.r, iHvol21.c);
+    hessianHashes[idxstart + idx * 16 + 10] = hash(iHvol22.r, iHvol22.c);
+    hessianHashes[idxstart + idx * 16 + 11] = hash(iHvol23.r, iHvol23.c);
+
+    hessianHashes[idxstart + idx * 16 + 12] = hash(iHvol30.r, iHvol30.c);
+    hessianHashes[idxstart + idx * 16 + 13] = hash(iHvol31.r, iHvol31.c);
+    hessianHashes[idxstart + idx * 16 + 14] = hash(iHvol32.r, iHvol32.c);
+    hessianHashes[idxstart + idx * 16 + 15] = hash(iHvol33.r, iHvol33.c);
+
+}
