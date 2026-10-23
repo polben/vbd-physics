@@ -2,7 +2,6 @@
 
 
 #include "base_algorithm.h"
-#include "compute_dispatcher.h"
 
 struct rowrange{
     unsigned int row;
@@ -12,7 +11,7 @@ struct rowrange{
 
 class SparseMatrixVector : public BaseAlgorithm {
 public:
-    SparseMatrixVector(ComputeDispatcher* dispatcher);
+    SparseMatrixVector(IpcSolver* solver);
 
     
     // Matrix is array of idmat3

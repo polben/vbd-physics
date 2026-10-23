@@ -15,7 +15,6 @@ public:
     virtual ~PotentialBuilder() = default;
 
     virtual double GpuPotentials(const std::string& X, const SimulationSettings& stepSettings);
-    virtual double FastGpuPotentials(const std::string& X, const SimulationSettings& stepSettings);
     double CpuPotentials(const std::string& X, const SimulationSettings& stepSettings);
 
     [[nodiscard]]

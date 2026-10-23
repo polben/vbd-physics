@@ -1,12 +1,14 @@
 #include "app.h"
 #include "compute_buffer_manager.h"
-#include "compute_dispatcher.h"
 #include "compute_utilities.h"
 #include "conjugate_minimizer.h"
 #include "double_math.h"
+#include "ipc_solver.h"
+#include "opengl_context.h"
 #include "shared_test.h"
 #include "test_context.h"
 #include <gtest/gtest.h>
+#include <memory>
 #include <vector>
 
 class TestConjugateMinimizer : public ::testing::Test{
@@ -14,20 +16,17 @@ public:
 
     std::unique_ptr<Application> app;
     std::unique_ptr<TestContext> ctx;
-    std::unique_ptr<ComputeBufferManager> bufferManager;
-    std::unique_ptr<ComputeDispatcher> computeDispatcher;
 
     std::unique_ptr<ConjugateMinimizer> minimizer;
+    std::unique_ptr<IpcSolver> solver;
     
 protected:
     void SetUp() override{
         app = std::make_unique<Application>();
         ctx = std::make_unique<TestContext>(app.get());
+        solver = std::make_unique<IpcSolver>(ctx.get());
 
-        bufferManager = std::make_unique<ComputeBufferManager>(ctx.get());
-        computeDispatcher = std::make_unique<ComputeDispatcher>(ctx.get(), bufferManager.get());
-
-        minimizer = std::make_unique<ConjugateMinimizer>(computeDispatcher.get());
+        minimizer = std::make_unique<ConjugateMinimizer>(solver.get());
     }
 
     void TearDown() override{
@@ -41,7 +40,7 @@ protected:
 
 TEST_F(TestConjugateMinimizer, TestIdentityLineq){
 
-    ComputeBufferManager* bm = computeDispatcher->GetBufferManager();
+    ComputeBufferManager* bm = solver->BufferManager();
 
     int numElements = 10;
 
@@ -83,7 +82,7 @@ TEST_F(TestConjugateMinimizer, TestIdentityLineq){
 
 TEST_F(TestConjugateMinimizer, TestTridiagonalLineq){
 
-    ComputeBufferManager* bm = computeDispatcher->GetBufferManager();
+    ComputeBufferManager* bm = solver->BufferManager();
 
     int numElements = 10;
 
@@ -162,7 +161,7 @@ TEST_F(TestConjugateMinimizer, TestTridiagonalLineq){
 
 TEST_F(TestConjugateMinimizer, TestNontrivialLinearEquationResidual){
 
-    ComputeBufferManager* bm = computeDispatcher->GetBufferManager();
+    ComputeBufferManager* bm = solver->BufferManager();
 
     const int numElements = 4;
 

@@ -8,13 +8,16 @@
 #include "logging.h"
 #include "sparse_matrix_vector.h"
 #include <memory>
+#include "ipc_solver.h"
 
-ConjugateMinimizer::ConjugateMinimizer(ComputeDispatcher* dispatcher) : BaseAlgorithm(dispatcher){
-    this->sparseMatrixVectorOperator = std::make_unique<SparseMatrixVector>(dispatcher);
+ConjugateMinimizer::ConjugateMinimizer(IpcSolver* solver) : BaseAlgorithm(solver){
+    this->sparseMatrixVectorOperator = std::make_unique<SparseMatrixVector>(solver);
 
 }
 
 SolutionStatus ConjugateMinimizer::Solve(const std::string& Ma, const std::string& B, double tolerance, unsigned int maxIterations, unsigned int* totalIterations){
+
+    startComputeDuration();
 
     ComputeBufferManager* bm = Dispatcher()->GetBufferManager();
 
@@ -104,6 +107,8 @@ SolutionStatus ConjugateMinimizer::Solve(const std::string& Ma, const std::strin
         }
     }
 
+    endComputeDuration();
+
     if(iteration == maxIterations){
         LOG_WARN() << "[ConjugateMinimizer::Solve] max_iterations reached=" << iteration;
         return SolutionStatus::PARTIAL;
@@ -111,4 +116,5 @@ SolutionStatus ConjugateMinimizer::Solve(const std::string& Ma, const std::strin
 
     return SolutionStatus::VALID;
 
+    
 }

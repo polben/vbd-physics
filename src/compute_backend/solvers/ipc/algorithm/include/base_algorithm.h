@@ -2,11 +2,11 @@
 
 
 #include "compute_dispatcher.h"
-#include <memory>
+#include "solver_module.h"
 
-class BaseAlgorithm{
+class BaseAlgorithm : public IpcModule{
 public:
-    BaseAlgorithm(ComputeDispatcher*  dispatcher);
+    BaseAlgorithm(IpcSolver* solver);
 
 protected:
     ComputeDispatcher* Dispatcher(){ return dispatcher; }

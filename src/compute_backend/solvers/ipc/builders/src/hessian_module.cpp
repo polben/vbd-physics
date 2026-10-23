@@ -16,6 +16,8 @@ HessianModule::HessianModule(IpcSolver* ipcSolver) : IpcModule(ipcSolver){
 
 int HessianModule::GpuHessians(const SimulationSettings& stepSettings){
 
+    startComputeDuration();
+
     unsigned int numnodes = BufferManager()->NumElements(Utils()->GetX());
     unsigned int numsprings = BufferManager()->NumElements(ipcSolver->DISTANCE);
     unsigned int numtets = BufferManager()->NumElements(ipcSolver->TETRAS);
@@ -123,6 +125,8 @@ int HessianModule::GpuHessians(const SimulationSettings& stepSettings){
     LOG_DEBUG_THROTTLE(5000) << "[HessianBuilder::BuildHessians] constructionHessians=" << total;
     LOG_DEBUG_THROTTLE(5000) << "[HessianBuilder::BuildHessians] compactHessians=" << BufferManager()->NumElements(kCOMPACT_HESSIANS);
 
+    endComputeDuration();
+
     return total;
 
 }
@@ -157,6 +161,9 @@ void HessianModule::ContractHessians(const std::string& SRC_HESSIANS, std::strin
 
 
 int HessianModule::CpuHessians(const SimulationSettings& stepSettings){
+    
+    startComputeDuration();
+    
     int numElements = BufferManager()->NumElements(Utils()->GetX());
 
     std::vector<dvec3> currentPositions;
@@ -408,6 +415,10 @@ int HessianModule::CpuHessians(const SimulationSettings& stepSettings){
 
     ComputeUtilities::ensureBuffer<idmat3>(GrabTmpHessian(), total, BufferManager());
     BufferManager()->setData(GrabTmpHessian(), hessians);
+    ComputeUtilities::ensureBuffer<idmat3>(GrabCompactHessian(), total, BufferManager());
+    BufferManager()->setData(GrabCompactHessian(), hessians);
     
+    endComputeDuration();
+
     return total;
 }

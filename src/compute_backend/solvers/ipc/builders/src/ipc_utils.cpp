@@ -15,6 +15,9 @@ void IpcUtils::InitTimestep(
     const std::string& X0,
     const std::string& INFOS
 ){
+
+    startComputeDuration();
+
     ComputeBufferManager* bm = ipcSolver->BufferManager();
     int numPositions = bm->NumElements(X0);
 
@@ -41,10 +44,15 @@ void IpcUtils::InitTimestep(
     initIpcConfig.Uniform("numElements", (unsigned int)numPositions);
     initIpcConfig.Uniform("kMaxMass", (double)SharedMath::kMaxMass);
     ipcSolver->Dispatcher()->Dispatch("init_ipc.comp", initIpcConfig);
+
+    endComputeDuration();
+
 }
 
 void IpcUtils::FinishTimestep(const std::string& X0, const std::string& X, const std::string& V0, const std::string& INFOS, const SimulationSettings& stepSettings){
     
+    startComputeDuration();
+
     ComputeBufferManager* bm = ipcSolver->BufferManager();
     int numPositions = bm->NumElements(X0);
     
@@ -56,4 +64,6 @@ void IpcUtils::FinishTimestep(const std::string& X0, const std::string& X, const
     finishIcpConfig.Uniform("numElements", (unsigned int)numPositions);
     finishIcpConfig.Uniform("deltatime", (double)stepSettings.deltaTime);
     ipcSolver->Dispatcher()->Dispatch("finish_ipc.comp", finishIcpConfig);
+
+    endComputeDuration();
 }

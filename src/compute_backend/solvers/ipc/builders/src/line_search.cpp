@@ -15,7 +15,9 @@ LineSearch::LineSearch(IpcSolver* solver) : IpcModule(solver){
 LineSearchEvaluation LineSearch::Search(const std::string& X, const std::string& DX, const std::string& GRADIENT, double alphaFalloff,
                         const SimulationSettings& stepSettings, PotentialBuilder* potentialBuilder, bool doLineSearch)
 {
-    double Einit = potentialBuilder->FastGpuPotentials(X, stepSettings);
+    startComputeDuration();
+
+    double Einit = potentialBuilder->GpuPotentials(X, stepSettings);
 
     int numElements = BufferManager()->NumElements(X);
 
@@ -51,7 +53,7 @@ LineSearchEvaluation LineSearch::Search(const std::string& X, const std::string&
         /*std::vector<dvec3> trialXs;
         BufferManager()->getData(TRIAL_X, trialXs);*/
 
-        Etrial = potentialBuilder->FastGpuPotentials(TRIAL_X, stepSettings);
+        Etrial = potentialBuilder->GpuPotentials(TRIAL_X, stepSettings);
 
         /*std::vector<dvec3> trialXs2;
         BufferManager()->getData(TRIAL_X, trialXs2);
@@ -78,8 +80,10 @@ LineSearchEvaluation LineSearch::Search(const std::string& X, const std::string&
         
         if(trialDxInfNorm <= kMinimumDxLength || !doLineSearch){
             if(doLineSearch){
+                endComputeDuration();
                 return LineSearchEvaluation(iteration, false, alphaFalloff, alpha, trialDxInfNorm, Einit, Etrial, Elsit);
             }else{
+                endComputeDuration();
                 return LineSearchEvaluation(iteration, true, alphaFalloff, alpha, trialDxInfNorm, Einit, Etrial, Elsit);
             }
         }
@@ -89,6 +93,7 @@ LineSearchEvaluation LineSearch::Search(const std::string& X, const std::string&
         iteration++;
     }
 
+    endComputeDuration();
 
     return LineSearchEvaluation(iteration, true, alphaFalloff, alpha, trialDxInfNorm, Einit, Etrial, Elsit);
 }

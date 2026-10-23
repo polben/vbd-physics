@@ -10,10 +10,13 @@
 #include <vector>
 
 
-SparseMatrixVector::SparseMatrixVector(ComputeDispatcher*  dispatcher) : BaseAlgorithm(dispatcher){
+SparseMatrixVector::SparseMatrixVector(IpcSolver* solver) : BaseAlgorithm(solver){
 }
 
 void SparseMatrixVector::SortMatrix(const std::string& MATRIX){
+    startComputeDuration();
+
+
     ComputeBufferManager* bm = Dispatcher()->GetBufferManager();
     
     int numHessianEntries = bm->NumElements(MATRIX);
@@ -41,17 +44,21 @@ void SparseMatrixVector::SortMatrix(const std::string& MATRIX){
     reorderHessianConfig.Uniform("numHessianEntries", (unsigned int)numHessianEntries);
     Dispatcher()->Dispatch("reorder_hessian.comp", reorderHessianConfig);
 
+    endComputeDuration();
 }
 
 void SparseMatrixVector::Multiply(const std::string& VECTOR)
 {
+    startComputeDuration();
+
+
     ComputeBufferManager* bm = Dispatcher()->GetBufferManager();
 
     int numVec = bm->NumElements(VECTOR);
     int numRows = bm->NumElements(GetRowRanges());
 
 
-    bool printMatStats = true;
+    bool printMatStats = false;
     if(printMatStats){
         std::vector<range> ranges;
         bm->getData(GetRowRanges(), ranges);
@@ -93,4 +100,6 @@ void SparseMatrixVector::Multiply(const std::string& VECTOR)
     hvpConfig.Uniform("threadsPerRow", static_cast<unsigned int>(threadsPerRow));
 
     Dispatcher()->Dispatch("sparse_hvp.comp", hvpConfig);
+
+    endComputeDuration();
 }

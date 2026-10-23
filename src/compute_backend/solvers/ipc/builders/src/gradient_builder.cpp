@@ -11,6 +11,7 @@
 #include "solver_module.h"
 
 #include "ipc_solver.h"
+#include <chrono>
 #include <vector>
 
 GradientBuilder::GradientBuilder(IpcSolver* baseSolver) : IpcModule(baseSolver){
@@ -18,7 +19,9 @@ GradientBuilder::GradientBuilder(IpcSolver* baseSolver) : IpcModule(baseSolver){
 }
 
 void GradientBuilder::GpuGradients(const SimulationSettings& stepSettings){
-    
+
+    startComputeDuration();
+
     unsigned int numnodes = BufferManager()->NumElements(Utils()->GetX());
     unsigned int numsprings = BufferManager()->NumElements(ipcSolver->DISTANCE);
     unsigned int numtets = BufferManager()->NumElements(ipcSolver->TETRAS);
@@ -122,9 +125,14 @@ void GradientBuilder::GpuGradients(const SimulationSettings& stepSettings){
 
 
     LOG_DEBUG_THROTTLE(5000) << "[GradientBuilder::BuildGradients] numGradients=" << BufferManager()->NumElements(GrabTempGradient());
+
+    endComputeDuration();
+
 }
 
 void GradientBuilder::CpuGradients(const SimulationSettings& stepSettings){
+    
+    startComputeDuration();
     
     int numElements = BufferManager()->NumElements(Utils()->GetX());
 
@@ -235,6 +243,9 @@ void GradientBuilder::CpuGradients(const SimulationSettings& stepSettings){
 
     ComputeUtilities::ensureBuffer<dvec3>(GrabGradient(), numElements, BufferManager());
     BufferManager()->setData(GrabGradient(), gradients);
+
+    endComputeDuration();
+
 }
 
 

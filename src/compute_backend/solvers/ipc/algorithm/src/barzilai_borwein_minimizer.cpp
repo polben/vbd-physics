@@ -3,13 +3,16 @@
 #include "base_algorithm.h"
 #include "compute_dispatcher.h"
 #include "compute_utilities.h"
+#include "ipc_solver.h"
 #include <algorithm>
 
-BarzilaiBorweinMinimizer::BarzilaiBorweinMinimizer(ComputeDispatcher* dispatcher) : BaseAlgorithm(dispatcher){
+BarzilaiBorweinMinimizer::BarzilaiBorweinMinimizer(IpcSolver* solver) : BaseAlgorithm(solver){
 
 }
 
 void BarzilaiBorweinMinimizer::Minimize(const std::string& X, const std::string& G, int solverIteration){
+
+    startComputeDuration();
 
     ComputeBufferManager* bm = Dispatcher()->GetBufferManager();
 
@@ -81,4 +84,6 @@ void BarzilaiBorweinMinimizer::Minimize(const std::string& X, const std::string&
         
     }
 
+
+    endComputeDuration();
 }

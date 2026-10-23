@@ -164,10 +164,11 @@ bool ComputeDispatcher::Dispatch(const std::string& shaderFileName, const Dispat
     glUseProgram(0);
 
     auto end = std::chrono::high_resolution_clock::now();
-    std::chrono::duration<double> elapsed = end - start;
+    const auto duration =
+            std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
 
     if(outElapsed){
-        *outElapsed = elapsed.count();
+        *outElapsed = duration.count();
     }
 
     if(outDispatchedGroupCount){
@@ -177,10 +178,10 @@ bool ComputeDispatcher::Dispatch(const std::string& shaderFileName, const Dispat
     DispatchInfo& dispatchInfo = dispatchInfoMap[shaderFileName];
 
     dispatchInfo.numInvocations++;
-    dispatchInfo.totalExecutionTime += elapsed.count();
+    dispatchInfo.totalExecutionTimeMs += duration.count();
 
-    dispatchInfo.avgExecutionTime =
-        dispatchInfo.totalExecutionTime /
+    dispatchInfo.avgExecutionTimeMs =
+        dispatchInfo.totalExecutionTimeMs /
     static_cast<double>(dispatchInfo.numInvocations);
     
     return true;

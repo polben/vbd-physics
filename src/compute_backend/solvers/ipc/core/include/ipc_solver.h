@@ -11,9 +11,11 @@
 #include "opengl_context.h"
 #include "potential_builder.h"
 #include "solver_base.h"
+#include "solver_module.h"
 #include "time_of_inversion.h"
 
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
 enum SolverStatus{
@@ -43,6 +45,10 @@ public:
     HessianModule* GrabHessianModule(){ return hessianModule.get(); }
 
 private:
+    const bool kPrintDispatchInfo = true;
+    const bool kPrintModuleInfo = true;
+    const double kPrintInfoIntervalSec = 5.0;
+
     bool isDescent(const std::string gradient, const std::string step, double* firstOrderGain = nullptr);
     double feasibleRegion(std::string DIR, double safeStep);
     std::vector<double> evalEnergy(
@@ -53,6 +59,7 @@ private:
         SimulationSettings& stepSettings);
     void checkConfiguration(const std::string& SEARCH_DIR, SimulationSettings& stepSettings);
     void printDispatchInformation();
+    void printModuleInformation();
     
     int maxNits = 0;
     int maxCGs = 0;
@@ -70,4 +77,5 @@ private:
     
     SolverStatus currentStatus = SolverStatus::SUCCESS;
 
+    std::unordered_map<std::string, IpcModule*> moduleMap;
 };

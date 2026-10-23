@@ -1,6 +1,5 @@
 #include "app.h"
 #include "compute_buffer_manager.h"
-#include "compute_dispatcher.h"
 #include "compute_utilities.h"
 #include "double_math.h"
 #include "shared_test.h"
@@ -16,20 +15,18 @@ public:
 
     std::unique_ptr<Application> app;
     std::unique_ptr<TestContext> ctx;
-    std::unique_ptr<ComputeBufferManager> bufferManager;
-    std::unique_ptr<ComputeDispatcher> computeDispatcher;
+
 
     std::unique_ptr<SparseMatrixVector> sparseMatrixVectorOperator;
+    std::unique_ptr<IpcSolver> solver;
     
 protected:
     void SetUp() override{
         app = std::make_unique<Application>();
         ctx = std::make_unique<TestContext>(app.get());
+        solver = std::make_unique<IpcSolver>(ctx.get());
 
-        bufferManager = std::make_unique<ComputeBufferManager>(ctx.get());
-        computeDispatcher = std::make_unique<ComputeDispatcher>(ctx.get(), bufferManager.get());
-
-        sparseMatrixVectorOperator = std::make_unique<SparseMatrixVector>(computeDispatcher.get());
+        sparseMatrixVectorOperator = std::make_unique<SparseMatrixVector>(solver.get());
     }
 
     void TearDown() override{
@@ -71,19 +68,19 @@ TEST_F(TestSparseMatrixVector, MultiplyLargeDense)
     const std::string V = "denseVector";
 
     ComputeUtilities::ensureBuffer<dvec3>(
-        V, numVec, bufferManager.get());
+        V, numVec, solver->BufferManager());
 
     ComputeUtilities::ensureBuffer<idmat3>(
-        M, static_cast<int>(matrix.size()), bufferManager.get());
+        M, static_cast<int>(matrix.size()), solver->BufferManager());
 
-    bufferManager->setData(V, v);
-    bufferManager->setData(M, matrix);
+    solver->BufferManager()->setData(V, v);
+    solver->BufferManager()->setData(M, matrix);
 
     sparseMatrixVectorOperator->SortMatrix(M);
     sparseMatrixVectorOperator->Multiply(V);
 
     std::vector<dvec3> result;
-    bufferManager->getData(
+    solver->BufferManager()->getData(
         sparseMatrixVectorOperator->GetHVP(), result);
 
     ASSERT_EQ(result.size(), numVec);
@@ -136,18 +133,18 @@ TEST_F(TestSparseMatrixVector, MultiplyBoundaryEntries)
     const std::string M = "boundaryMatrix";
     const std::string V = "boundaryVector";
 
-    ComputeUtilities::ensureBuffer<dvec3>(V, numVec, bufferManager.get());
+    ComputeUtilities::ensureBuffer<dvec3>(V, numVec, solver->BufferManager());
     ComputeUtilities::ensureBuffer<idmat3>(
-        M, static_cast<int>(matrix.size()), bufferManager.get());
+        M, static_cast<int>(matrix.size()), solver->BufferManager());
 
-    bufferManager->setData(V, v);
-    bufferManager->setData(M, matrix);
+    solver->BufferManager()->setData(V, v);
+    solver->BufferManager()->setData(M, matrix);
 
     sparseMatrixVectorOperator->SortMatrix(M);
     sparseMatrixVectorOperator->Multiply(V);
 
     std::vector<dvec3> result;
-    bufferManager->getData(sparseMatrixVectorOperator->GetHVP(), result);
+    solver->BufferManager()->getData(sparseMatrixVectorOperator->GetHVP(), result);
 
     ASSERT_EQ(result.size(), numVec);
 
@@ -201,18 +198,18 @@ TEST_F(TestSparseMatrixVector, MultiplyDuplicateEntries)
     const std::string M = "duplicateMatrix";
     const std::string V = "duplicateVector";
 
-    ComputeUtilities::ensureBuffer<dvec3>(V, numVec, bufferManager.get());
+    ComputeUtilities::ensureBuffer<dvec3>(V, numVec, solver->BufferManager());
     ComputeUtilities::ensureBuffer<idmat3>(
-        M, static_cast<int>(matrix.size()), bufferManager.get());
+        M, static_cast<int>(matrix.size()), solver->BufferManager());
 
-    bufferManager->setData(V, v);
-    bufferManager->setData(M, matrix);
+    solver->BufferManager()->setData(V, v);
+    solver->BufferManager()->setData(M, matrix);
 
     sparseMatrixVectorOperator->SortMatrix(M);
     sparseMatrixVectorOperator->Multiply(V);
 
     std::vector<dvec3> result;
-    bufferManager->getData(sparseMatrixVectorOperator->GetHVP(), result);
+    solver->BufferManager()->getData(sparseMatrixVectorOperator->GetHVP(), result);
 
     ASSERT_EQ(result.size(), numVec);
 
@@ -246,14 +243,14 @@ TEST_F(TestSparseMatrixVector, CompactRanges)
     const std::string MATRIX = "testMatrix";
 
     ComputeUtilities::ensureBuffer<idmat3>(
-        MATRIX, static_cast<int>(matrix.size()), bufferManager.get()
+        MATRIX, static_cast<int>(matrix.size()), solver->BufferManager()
     );
-    bufferManager->setData(MATRIX, matrix);
+    solver->BufferManager()->setData(MATRIX, matrix);
 
     sparseMatrixVectorOperator->SortMatrix(MATRIX);
 
     std::vector<rowrange> ranges;
-    bufferManager->getData(
+    solver->BufferManager()->getData(
         sparseMatrixVectorOperator->GetRowRanges(), ranges
     );
 
@@ -292,14 +289,14 @@ TEST_F(TestSparseMatrixVector, SortMatrix)
     const std::string MATRIX = "testMatrix";
 
     ComputeUtilities::ensureBuffer<idmat3>(
-        MATRIX, matrix.size(), bufferManager.get()
+        MATRIX, matrix.size(), solver->BufferManager()
     );
-    bufferManager->setData(MATRIX, matrix);
+    solver->BufferManager()->setData(MATRIX, matrix);
 
     sparseMatrixVectorOperator->SortMatrix(MATRIX);
 
     std::vector<unsigned int> sortedRows;
-    bufferManager->getData(
+    solver->BufferManager()->getData(
         sparseMatrixVectorOperator->GetSortedRowIndices(), sortedRows
     );
 
@@ -309,7 +306,7 @@ TEST_F(TestSparseMatrixVector, SortMatrix)
     EXPECT_EQ(sortedRows, expectedRows);
 
     std::vector<idmat3> sortedMatrix;
-    bufferManager->getData(
+    solver->BufferManager()->getData(
         sparseMatrixVectorOperator->GetReorderedHessian(), sortedMatrix
     );
 
@@ -344,17 +341,17 @@ TEST_F(TestSparseMatrixVector, MultiplySmall){
     std::string M = "testMatrix";
     std::string V = "testVector";
 
-    ComputeUtilities::ensureBuffer<dvec3>(V, 1, bufferManager.get());
-    ComputeUtilities::ensureBuffer<idmat3>(M, 1, bufferManager.get());
+    ComputeUtilities::ensureBuffer<dvec3>(V, 1, solver->BufferManager());
+    ComputeUtilities::ensureBuffer<idmat3>(M, 1, solver->BufferManager());
     
-    bufferManager->setData(V, v);
-    bufferManager->setData(M, m);
+    solver->BufferManager()->setData(V, v);
+    solver->BufferManager()->setData(M, m);
 
     sparseMatrixVectorOperator->SortMatrix(M);
     sparseMatrixVectorOperator->Multiply(V);
 
     std::vector<dvec3> result;
-    bufferManager->getData(sparseMatrixVectorOperator->GetHVP(), result);
+    solver->BufferManager()->getData(sparseMatrixVectorOperator->GetHVP(), result);
 
     SharedMath::ASSERT_DVEC3(result[0], v[0] * 2);
 }
@@ -383,17 +380,17 @@ TEST_F(TestSparseMatrixVector, Multiply1x2){
     std::string V = "testVector";
     std::string M = "testMatrix";
 
-    ComputeUtilities::ensureBuffer<dvec3>(V, 2, bufferManager.get());
-    ComputeUtilities::ensureBuffer<idmat3>(M, 2, bufferManager.get());
+    ComputeUtilities::ensureBuffer<dvec3>(V, 2, solver->BufferManager());
+    ComputeUtilities::ensureBuffer<idmat3>(M, 2, solver->BufferManager());
     
-    bufferManager->setData(V, v);
-    bufferManager->setData(M, m);
+    solver->BufferManager()->setData(V, v);
+    solver->BufferManager()->setData(M, m);
 
     sparseMatrixVectorOperator->SortMatrix(M);
     sparseMatrixVectorOperator->Multiply(V);
 
     std::vector<dvec3> output;
-    bufferManager->getData(sparseMatrixVectorOperator->GetHVP(), output);
+    solver->BufferManager()->getData(sparseMatrixVectorOperator->GetHVP(), output);
 
     SharedMath::ASSERT_DVEC3(output[1], dvec3(0));
 
@@ -435,17 +432,17 @@ TEST_F(TestSparseMatrixVector, MultiplyLargeIdentity){
     std::string M = "testMatrix";
     std::string V = "testVector";
 
-    ComputeUtilities::ensureBuffer<dvec3>(V, matrixSize, bufferManager.get());
-    ComputeUtilities::ensureBuffer<idmat3>(M, matrixSize * matrixSize, bufferManager.get());
+    ComputeUtilities::ensureBuffer<dvec3>(V, matrixSize, solver->BufferManager());
+    ComputeUtilities::ensureBuffer<idmat3>(M, matrixSize * matrixSize, solver->BufferManager());
     
-    bufferManager->setData(V, v);
-    bufferManager->setData(M, m);
+    solver->BufferManager()->setData(V, v);
+    solver->BufferManager()->setData(M, m);
 
     sparseMatrixVectorOperator->SortMatrix(M);
     sparseMatrixVectorOperator->Multiply(V);
 
     std::vector<dvec3> result;
-    bufferManager->getData(sparseMatrixVectorOperator->GetHVP(), result);
+    solver->BufferManager()->getData(sparseMatrixVectorOperator->GetHVP(), result);
 
     for(int i = 0; i < matrixSize; i++){
         SharedMath::ASSERT_DVEC3(result[i], dvec3(i));
@@ -479,17 +476,17 @@ TEST_F(TestSparseMatrixVector, MultiplyLarge){
     std::string M = "testMatrix";
     std::string V = "testVector";
 
-    ComputeUtilities::ensureBuffer<dvec3>(V, matrixSize, bufferManager.get());
-    ComputeUtilities::ensureBuffer<idmat3>(M, matrixSize * matrixSize, bufferManager.get());
+    ComputeUtilities::ensureBuffer<dvec3>(V, matrixSize, solver->BufferManager());
+    ComputeUtilities::ensureBuffer<idmat3>(M, matrixSize * matrixSize, solver->BufferManager());
     
-    bufferManager->setData(V, v);
-    bufferManager->setData(M, m);
+    solver->BufferManager()->setData(V, v);
+    solver->BufferManager()->setData(M, m);
 
     sparseMatrixVectorOperator->SortMatrix(M);
     sparseMatrixVectorOperator->Multiply(V);
 
     std::vector<dvec3> result;
-    bufferManager->getData(sparseMatrixVectorOperator->GetHVP(), result);
+    solver->BufferManager()->getData(sparseMatrixVectorOperator->GetHVP(), result);
 
     for(int row = 0; row < matrixSize; row++){
         dvec3 sum = dvec3(0);
@@ -561,20 +558,20 @@ TEST_F(TestSparseMatrixVector, MultiplyTridiagonal)
     const std::string V = "testTridiagonalVector";
 
     ComputeUtilities::ensureBuffer<dvec3>(
-        V, numElements, bufferManager.get());
+        V, numElements, solver->BufferManager());
 
     ComputeUtilities::ensureBuffer<idmat3>(
-        M, m.size(), bufferManager.get());
+        M, m.size(), solver->BufferManager());
 
-    bufferManager->setData(V, v);
-    bufferManager->setData(M, m);
+    solver->BufferManager()->setData(V, v);
+    solver->BufferManager()->setData(M, m);
 
     sparseMatrixVectorOperator->SortMatrix(M);
     // Compute HVP on the GPU.
     sparseMatrixVectorOperator->Multiply(V);
 
     std::vector<dvec3> result;
-    bufferManager->getData(
+    solver->BufferManager()->getData(
         sparseMatrixVectorOperator->GetHVP(), result);
 
     // Compute the expected result on the CPU and compare.

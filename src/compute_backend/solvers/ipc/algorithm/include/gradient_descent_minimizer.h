@@ -2,11 +2,10 @@
 
 
 #include "base_algorithm.h"
-#include "compute_dispatcher.h"
 
 class GradientDescentMinimizer : public BaseAlgorithm{
 public:
-    GradientDescentMinimizer(ComputeDispatcher* dispatcher);
+    GradientDescentMinimizer(IpcSolver* solver);
 
     void Minimize(const std::string& X, const std::string& G, int solverIteration);
 

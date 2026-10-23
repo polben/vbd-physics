@@ -5,11 +5,13 @@
 #include "compute_utilities.h"
 #include "dispatch_config.h"
 
-GradientDescentMinimizer::GradientDescentMinimizer(ComputeDispatcher* dispatcher) : BaseAlgorithm(dispatcher){
+GradientDescentMinimizer::GradientDescentMinimizer(IpcSolver* solver) : BaseAlgorithm(solver){
 
 }
 
 void GradientDescentMinimizer::Minimize(const std::string& X, const std::string& G, int solverIteration){
+
+    startComputeDuration();
 
     ComputeBufferManager* bm = Dispatcher()->GetBufferManager();
 
@@ -30,5 +32,6 @@ void GradientDescentMinimizer::Minimize(const std::string& X, const std::string&
     gradientDescentConfig.Uniform("numElements", (unsigned int)numGradients);
     gradientDescentConfig.Uniform("stepsize", (double)0.1);
     Dispatcher()->Dispatch("gradient_descent_step.comp", gradientDescentConfig);
-    
+   
+    endComputeDuration();
 }

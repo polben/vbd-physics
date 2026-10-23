@@ -19,6 +19,7 @@
 #include <vector>
 #include "logging.h"
 #include "simulation_settings.h"
+#include "solver_module.h"
 #include "time_of_inversion.h"
 
 
@@ -32,12 +33,25 @@ IpcSolver::IpcSolver(OpenglContext* ctx) : SolverBase(ctx){
     this->gradientBuilder = std::make_unique<GradientBuilder>(this);
     this->hessianModule = std::make_unique<HessianModule>(this);
     
-    this->minimizer = std::make_unique<ConjugateMinimizer>(Dispatcher());
-    this->barzilaiBorweinMinimizer = std::make_unique<BarzilaiBorweinMinimizer>(Dispatcher());
-    this->gradientMinimizer = std::make_unique<GradientDescentMinimizer>(Dispatcher());
+    this->minimizer = std::make_unique<ConjugateMinimizer>(this);
+    this->barzilaiBorweinMinimizer = std::make_unique<BarzilaiBorweinMinimizer>(this);
+    this->gradientMinimizer = std::make_unique<GradientDescentMinimizer>(this);
     this->lineSearchModule = std::make_unique<LineSearch>(this);
     this->timeOfInversion = std::make_unique<TimeOfInversion>(this);
     
+    moduleMap = {
+        {"minimizer", minimizer.get()},
+        {"barzilaiBorweinMinimizer", barzilaiBorweinMinimizer.get()},
+        {"gradientMinimizer", gradientMinimizer.get()},
+        {"lineSearchModule", lineSearchModule.get()},
+        {"timeOfInversion", timeOfInversion.get()},
+        {"ipcUtils", ipcUtils.get()},
+        {"potentialBuilder", potentialBuilder.get()},
+        {"gradientBuilder", gradientBuilder.get()},
+        {"hessianModule", hessianModule.get()},
+        {"sparseMatrixVector", (IpcModule*)minimizer.get()->GetSparseMVOperator()}
+    };
+
 
     std::cout << std::fixed << std::setprecision(32);
     std::cerr << std::fixed << std::setprecision(32);
@@ -243,7 +257,7 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
         maxFrameDur = frameDur;
         LOG_DEBUG() << "[IpcSolver::Inetgrate] maxFrameTime=" << maxFrameDur << "s";
     }else{
-        LOG_DEBUG_THROTTLE(5000) << "[IpcSolver::Inetgrate] maxFrameTime=" << maxFrameDur << "s";
+        LOG_DEBUG_THROTTLE(5000) << "[IpcSolver::Inetgrate] maxFrameTime=" << std::setprecision(2) << maxFrameDur << "s";
     }
 
     LOG_DEBUG_THROTTLE(5000) << "[IpcSolver::Inetgrate] System composition";
@@ -251,7 +265,13 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
     LOG_DEBUG_THROTTLE(5000) << "[IpcSolver::Inetgrate] springs=" << bufferManager->NumElements(DISTANCE);
     LOG_DEBUG_THROTTLE(5000) << "[IpcSolver::Inetgrate] tetras=" << bufferManager->NumElements(TETRAS);
 
-    // printDispatchInformation();
+    if(kPrintModuleInfo){
+        printModuleInformation();
+    }
+
+    if(kPrintDispatchInfo){
+        printDispatchInformation();
+    }
 }
 
 
@@ -375,7 +395,7 @@ std::vector<double> IpcSolver::evalEnergy(
             Dispatcher(), TRIAL_DX_IPC, TRIAL_X_IPC);
 
         const double Ecurrent =
-            potentialBuilder->FastGpuPotentials(
+            potentialBuilder->GpuPotentials(
                 TRIAL_X_IPC, stepSettings);
 
         samples.push_back(Ecurrent);
@@ -427,6 +447,17 @@ void IpcSolver::checkConfiguration(const std::string& SEARCH_DIR, SimulationSett
 }
 
 void IpcSolver::printDispatchInformation(){
+
+    static std::chrono::steady_clock::time_point lastPrintInformation = std::chrono::steady_clock::now();
+
+    const auto& now = std::chrono::steady_clock::now();
+
+    if(std::chrono::duration_cast<std::chrono::seconds>(now - lastPrintInformation).count() > kPrintInfoIntervalSec){
+        lastPrintInformation = now;
+    }else{
+        return;
+    }
+
     const auto& dispatchInfoMap = dispatcher->GetDispatchInfoMap();
 
     std::vector<std::pair<std::string, const DispatchInfo*>> sorted;
@@ -438,17 +469,61 @@ void IpcSolver::printDispatchInformation(){
 
     std::sort(sorted.begin(), sorted.end(),
         [](const auto& a, const auto& b) {
-            return a.second->totalExecutionTime > b.second->totalExecutionTime;
+            return a.second->totalExecutionTimeMs > b.second->totalExecutionTimeMs;
         });
 
+    LOG_DEBUG() << "[IpcSolver::printDispatchInformation] Dispatch statistics";
+
     for (const auto& [name, dispatchInfo] : sorted) {
-        std::cout
+        LOG_DEBUG() << " | "
             << "name=" << name
-            << ", dispatched=" << dispatchInfo->numInvocations
-            << ", avgTime=" << dispatchInfo->avgExecutionTime
-            << ", total=" << dispatchInfo->totalExecutionTime
-            << std::endl;
+            << ", dispatched=" << std::setprecision(7) << dispatchInfo->numInvocations
+            << ", avgTime=" << dispatchInfo->avgExecutionTimeMs << "ms" << std::setprecision(2)
+            << ", total=" << dispatchInfo->totalExecutionTimeMs / 1000.0 << "s";
     }
 
-    std::cout << std::endl;
 }
+
+void IpcSolver::printModuleInformation(){
+
+    static std::chrono::steady_clock::time_point lastPrintModule = std::chrono::steady_clock::now();
+
+    const auto& now = std::chrono::steady_clock::now();
+
+    if(std::chrono::duration_cast<std::chrono::seconds>(now - lastPrintModule).count() > kPrintInfoIntervalSec){
+        lastPrintModule = now;
+    }else{
+        return;
+    }
+
+    LOG_DEBUG() << "[IpcSolver::printModuleInformation] Module compute statistics";
+
+    std::vector<const std::string*> inactiveModules;
+
+    for(const auto& [name, module] : moduleMap){
+
+        if(module == nullptr){
+            LOG_DEBUG() << name << " - nullptr";
+            continue;
+        }
+
+        if(module->GrabComputeTime() > 0.0){
+            LOG_DEBUG()
+                                    << " | " << name
+                                    << ", total=" << std::setprecision(3) << module->GrabComputeTime() / 1000.0 << "s "
+                                    << ", min=" << module->GrabMinComputeTime() << "ms"
+                                    << ", max=" << module->GrabMaxComputeTime() << "ms";
+        }else{
+            inactiveModules.push_back(&name);
+        }
+    }
+
+    std::string inactiveString;
+    for(const auto& str : inactiveModules){
+        inactiveString += (*str + ", ");
+    }
+    inactiveString = inactiveString.substr(0, inactiveString.size() - 2);
+
+    LOG_DEBUG() << " |    inactive modules [" << inactiveString << "]";
+}
+

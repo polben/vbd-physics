@@ -14,8 +14,8 @@ class DispatchInfo{
     
 public:
     int numInvocations = 0;
-    double avgExecutionTime = 0;
-    double totalExecutionTime = 0;
+    double avgExecutionTimeMs = 0;
+    double totalExecutionTimeMs = 0;
 
 
 

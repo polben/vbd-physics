@@ -290,12 +290,9 @@ TEST_F(PotentialBuilderTest, PotentialEnergiesMatch)
     double Egpu = potentialBuilder->GpuPotentials(
         solver->GetIpcUtils()->GetX(), settings);
 
-    double Efast = potentialBuilder->FastGpuPotentials(
-        solver->GetIpcUtils()->GetX(), settings);
+    
 
-    ASSERT_NEAR(Ecpu, Egpu, 1e-10) << "CPU-slowGPU potential mismatch";
-    ASSERT_NEAR(Ecpu, Efast, 1e-10) << "CPU-fastGPU potential mismatch";
-    ASSERT_NEAR(Egpu, Efast, 1e-10) << "slowGPU-fastGPU potential mismatch";
+    ASSERT_NEAR(Ecpu, Egpu, 1e-10) << "CPU-GPU potential mismatch";
 
     settings.doVolume = false;
 
@@ -305,12 +302,7 @@ TEST_F(PotentialBuilderTest, PotentialEnergiesMatch)
     Egpu = potentialBuilder->GpuPotentials(
         solver->GetIpcUtils()->GetX(), settings);
 
-    Efast = potentialBuilder->FastGpuPotentials(
-        solver->GetIpcUtils()->GetX(), settings);
-
-    ASSERT_NEAR(Ecpu, Egpu, 1e-10) << "CPU-slowGPU potential mismatch";
-    ASSERT_NEAR(Ecpu, Efast, 1e-10) << "CPU-fastGPU potential mismatch";
-    ASSERT_NEAR(Egpu, Efast, 1e-10) << "slowGPU-fastGPU potential mismatch";
+    ASSERT_NEAR(Ecpu, Egpu, 1e-10) << "CPU-GPU potential mismatch";
 
 
     settings.doVolume = true;
@@ -322,12 +314,8 @@ TEST_F(PotentialBuilderTest, PotentialEnergiesMatch)
     Egpu = potentialBuilder->GpuPotentials(
         solver->GetIpcUtils()->GetX(), settings);
 
-    Efast = potentialBuilder->FastGpuPotentials(
-        solver->GetIpcUtils()->GetX(), settings);
 
-    ASSERT_NEAR(Ecpu, Egpu, 1e-10) << "CPU-slowGPU potential mismatch";
-    ASSERT_NEAR(Ecpu, Efast, 1e-10) << "CPU-fastGPU potential mismatch";
-    ASSERT_NEAR(Egpu, Efast, 1e-10) << "slowGPU-fastGPU potential mismatch";
+    ASSERT_NEAR(Ecpu, Egpu, 1e-10) << "CPU-GPU potential mismatch";
 
     settings.doSprings = true;
     settings.doGroundField = false;
@@ -338,12 +326,8 @@ TEST_F(PotentialBuilderTest, PotentialEnergiesMatch)
     Egpu = potentialBuilder->GpuPotentials(
         solver->GetIpcUtils()->GetX(), settings);
 
-    Efast = potentialBuilder->FastGpuPotentials(
-        solver->GetIpcUtils()->GetX(), settings);
 
-    ASSERT_NEAR(Ecpu, Egpu, 1e-10) << "CPU-slowGPU potential mismatch";
-    ASSERT_NEAR(Ecpu, Efast, 1e-10) << "CPU-fastGPU potential mismatch";
-    ASSERT_NEAR(Egpu, Efast, 1e-10) << "slowGPU-fastGPU potential mismatch";
+    ASSERT_NEAR(Ecpu, Egpu, 1e-10) << "CPU-GPU potential mismatch";
 
     settings.doGroundField = true;
     settings.doGravity = false;
@@ -354,12 +338,7 @@ TEST_F(PotentialBuilderTest, PotentialEnergiesMatch)
     Egpu = potentialBuilder->GpuPotentials(
         solver->GetIpcUtils()->GetX(), settings);
 
-    Efast = potentialBuilder->FastGpuPotentials(
-        solver->GetIpcUtils()->GetX(), settings);
-
-    ASSERT_NEAR(Ecpu, Egpu, 1e-10) << "CPU-slowGPU potential mismatch";
-    ASSERT_NEAR(Ecpu, Efast, 1e-10) << "CPU-fastGPU potential mismatch";
-    ASSERT_NEAR(Egpu, Efast, 1e-10) << "slowGPU-fastGPU potential mismatch";
+    ASSERT_NEAR(Ecpu, Egpu, 1e-10) << "CPU-GPU potential mismatch";
 
     settings.doGravity = true;
     settings.doInerta = false;
@@ -370,12 +349,8 @@ TEST_F(PotentialBuilderTest, PotentialEnergiesMatch)
     Egpu = potentialBuilder->GpuPotentials(
         solver->GetIpcUtils()->GetX(), settings);
 
-    Efast = potentialBuilder->FastGpuPotentials(
-        solver->GetIpcUtils()->GetX(), settings);
 
-    ASSERT_NEAR(Ecpu, Egpu, 1e-10) << "CPU-slowGPU potential mismatch";
-    ASSERT_NEAR(Ecpu, Efast, 1e-10) << "CPU-fastGPU potential mismatch";
-    ASSERT_NEAR(Egpu, Efast, 1e-10) << "slowGPU-fastGPU potential mismatch";
+    ASSERT_NEAR(Ecpu, Egpu, 1e-10) << "CPU-GPU potential mismatch";
 
     settings.doInerta = true;
 
@@ -385,12 +360,8 @@ TEST_F(PotentialBuilderTest, PotentialEnergiesMatch)
     Egpu = potentialBuilder->GpuPotentials(
         solver->GetIpcUtils()->GetX(), settings);
 
-    Efast = potentialBuilder->FastGpuPotentials(
-        solver->GetIpcUtils()->GetX(), settings);
 
-    ASSERT_NEAR(Ecpu, Egpu, 1e-10) << "CPU-slowGPU potential mismatch";
-    ASSERT_NEAR(Ecpu, Efast, 1e-10) << "CPU-fastGPU potential mismatch";
-    ASSERT_NEAR(Egpu, Efast, 1e-10) << "slowGPU-fastGPU potential mismatch";
+    ASSERT_NEAR(Ecpu, Egpu, 1e-10) << "CPU-GPU potential mismatch";
 
 }
 

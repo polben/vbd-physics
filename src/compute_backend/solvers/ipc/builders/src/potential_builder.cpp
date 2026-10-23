@@ -16,10 +16,12 @@ PotentialBuilder::PotentialBuilder(IpcSolver* solver) : IpcModule(solver){
     
 }
 
-double PotentialBuilder::FastGpuPotentials(
+double PotentialBuilder::GpuPotentials(
     const std::string& X,
     const SimulationSettings& stepSettings)
 {
+    startComputeDuration();
+
     // Count elements
     const unsigned int numnodes =
         BufferManager()->NumElements(X);
@@ -109,56 +111,19 @@ double PotentialBuilder::FastGpuPotentials(
     tetrahedronPotentialConfig.Uniform("dovolume", (unsigned int)(SimulationSettings::doVolume ? 1 : 0));
     Dispatcher()->Dispatch("potential_tets.comp", tetrahedronPotentialConfig);
 
-
     // Sum all potential contributions
-    return ComputeUtilities::SumDouble(
+    double sum = ComputeUtilities::SumDouble(
         kTMP_POTENTIALS, total, Dispatcher());
-}
 
+    endComputeDuration();
 
-double PotentialBuilder::GpuPotentials(const std::string& X, const SimulationSettings& stepSettings){
-    
-
-    double Egpu = 0.0;
-
-    if(SimulationSettings::doInerta){
-        Egpu += InertalPotential(X, stepSettings.deltaTime);
-    }
-
-    if(SimulationSettings::doGravity){
-        Egpu += GravityPotential(X, stepSettings.deltaTime, stepSettings.gravity);
-    }
-
-    if(SimulationSettings::doSprings){
-        Egpu += SpringPotential(X, stepSettings.deltaTime, stepSettings.springStiffness);
-    }
-
-    if(SimulationSettings::doGroundField){
-        Egpu += GroundFieldPotential(X, stepSettings.deltaTime, stepSettings.groundHeight, stepSettings.groundStiffness);
-    }
-
-    if(SimulationSettings::doVolume){
-        if(BufferManager()->NumElements(ipcSolver->TETRAS) > 0){
-            Egpu += VolumePotential(X, ipcSolver->TETRAS, stepSettings.deltaTime, stepSettings.volumeStiffness);
-        }
-        if(BufferManager()->NumElements(ipcSolver->TETRAS) > 0){
-            Egpu += VolumeBarrierPotential(X, ipcSolver->TETRAS, stepSettings.deltaTime, stepSettings.volumebarrierepsilon, stepSettings.volumebarriersiffness);
-        }
-    }
-
-    const std::string& kGRAB_CONSTRAINTS = ipcSolver->GrabConstraintsBuffer();
-    int numGrabConstraints = BufferManager()->NumElements(kGRAB_CONSTRAINTS);
-
-    if(numGrabConstraints > 0){
-        Egpu += GrabPotential(X, kGRAB_CONSTRAINTS, stepSettings.deltaTime, stepSettings.grabstiffness);
-    }
-    
-    // todo: barrier potentials
-
-    return Egpu;
+    return sum;
 }
 
 double PotentialBuilder::CpuPotentials(const std::string& X, const SimulationSettings& stepSettings){
+
+    startComputeDuration();
+
     int numNodes = BufferManager()->NumElements(X);
 
     double Etotal = 0.0;
@@ -273,6 +238,9 @@ double PotentialBuilder::CpuPotentials(const std::string& X, const SimulationSet
             Etotal += Egrab;
         }
     }
+
+    endComputeDuration();
+
     
     return Etotal;
 }
