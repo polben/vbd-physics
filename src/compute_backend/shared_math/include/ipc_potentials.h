@@ -5,9 +5,7 @@
 
 
 namespace SharedMath{
-    inline double abs(double v){
-        return std::abs(v);
-    }
+    
 
     static double inerta_potential(dvec3 x, dvec3 x0, dvec3 v0, double dt, double mass){
         dvec3 predictedPos = x0 + v0 * dt;
@@ -21,7 +19,8 @@ namespace SharedMath{
 
     static double spring_potential(dvec3 s0, dvec3 s1, double restLength, double springStiffness){
         double d = length(s0 - s1);
-        double dx = abs(d - restLength);
+        double diff = d - restLength;
+        double dx = absd(diff);
         double Es = 0.5 * dx * dx * springStiffness;
         return Es;
     }

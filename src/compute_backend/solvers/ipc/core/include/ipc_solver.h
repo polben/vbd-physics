@@ -37,6 +37,10 @@ public:
     static constexpr double kProgressAccuracy = 1e-5;
     static constexpr bool kPerformLineSearch = true;
 
+    // note: todo: does not seem to improve convergence of CG!!
+    // todo: note: imporatant: investigate why this does not help
+    static constexpr bool usePCG = false;
+
 
 public:
     IpcUtils* GetIpcUtils(){ return ipcUtils.get(); }
@@ -45,8 +49,8 @@ public:
     HessianModule* GrabHessianModule(){ return hessianModule.get(); }
 
 private:
-    const bool kPrintDispatchInfo = true;
-    const bool kPrintModuleInfo = true;
+    const bool kPrintDispatchInfo = false;
+    const bool kPrintModuleInfo = false;
     const double kPrintInfoIntervalSec = 5.0;
 
     bool isDescent(const std::string gradient, const std::string step, double* firstOrderGain = nullptr);
@@ -69,7 +73,7 @@ private:
     std::unique_ptr<PotentialBuilder> potentialBuilder;
     std::unique_ptr<GradientBuilder> gradientBuilder;
     std::unique_ptr<HessianModule> hessianModule;
-    std::unique_ptr<ConjugateMinimizer> minimizer;
+    std::unique_ptr<ConjugateGradientMinimizer> conjugateGradientMinimizer;
     std::unique_ptr<BarzilaiBorweinMinimizer> barzilaiBorweinMinimizer;
     std::unique_ptr<GradientDescentMinimizer> gradientMinimizer;
     std::unique_ptr<LineSearch> lineSearchModule;

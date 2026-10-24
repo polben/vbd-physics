@@ -33,14 +33,14 @@ IpcSolver::IpcSolver(OpenglContext* ctx) : SolverBase(ctx){
     this->gradientBuilder = std::make_unique<GradientBuilder>(this);
     this->hessianModule = std::make_unique<HessianModule>(this);
     
-    this->minimizer = std::make_unique<ConjugateMinimizer>(this);
+    this->conjugateGradientMinimizer = std::make_unique<ConjugateGradientMinimizer>(this);
     this->barzilaiBorweinMinimizer = std::make_unique<BarzilaiBorweinMinimizer>(this);
     this->gradientMinimizer = std::make_unique<GradientDescentMinimizer>(this);
     this->lineSearchModule = std::make_unique<LineSearch>(this);
     this->timeOfInversion = std::make_unique<TimeOfInversion>(this);
     
     moduleMap = {
-        {"minimizer", minimizer.get()},
+        {"conjugateGradients", conjugateGradientMinimizer.get()},
         {"barzilaiBorweinMinimizer", barzilaiBorweinMinimizer.get()},
         {"gradientMinimizer", gradientMinimizer.get()},
         {"lineSearchModule", lineSearchModule.get()},
@@ -49,7 +49,7 @@ IpcSolver::IpcSolver(OpenglContext* ctx) : SolverBase(ctx){
         {"potentialBuilder", potentialBuilder.get()},
         {"gradientBuilder", gradientBuilder.get()},
         {"hessianModule", hessianModule.get()},
-        {"sparseMatrixVector", (IpcModule*)minimizer.get()->GetSparseMVOperator()}
+        {"sparseMatrixVectorCG", (IpcModule*)conjugateGradientMinimizer.get()->GetSparseMVOperator()},
     };
 
 
@@ -106,11 +106,21 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
         hessianModule->GpuHessians(stepSettings);
 
         // Hdx = -g, conjugate gradients
+        std::string NEWTON_DIRECTION = conjugateGradientMinimizer->GetDX();
+        
+        SolutionStatus solutionStatus;
         unsigned int cgIterations = 0;
-        const std::string NEWTON_DIRECTION = minimizer->GetDX(); // just the buffer name
-
-        const auto& solutionStatus = minimizer->Solve(hessianModule->GrabCompactHessian(), DESCENT_DIRECTION,
-            1e-8, 2000, &cgIterations);
+        
+        if(usePCG){
+            hessianModule->CpuInverseDiagonal(numElements, hessianModule->GrabCompactHessian());
+            solutionStatus = conjugateGradientMinimizer->SolvePCG(hessianModule->GrabCompactHessian(), 
+                hessianModule->GrabInverseDiagonal(), DESCENT_DIRECTION,
+                1e-8, 2000, &cgIterations);
+        }else{
+            solutionStatus = conjugateGradientMinimizer->Solve(hessianModule->GrabCompactHessian(), DESCENT_DIRECTION,
+                1e-8, 2000, &cgIterations);
+        }
+         
         if(cgIterations > maxCGs){
             maxCGs = cgIterations;
         }
@@ -239,7 +249,7 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
     }
     
     if(currentStatus == SolverStatus::SUCCESS){
-        LOG_INFO_THROTTLE(5000) << "[IpcSolver::/Integrate] current_nits=" << solverIteration
+        LOG_INFO_THROTTLE(1) << "[IpcSolver::/Integrate] current_nits=" << solverIteration
             << ", max_nits=" << maxNits << ", max_cg=" << maxCGs;
     }
 

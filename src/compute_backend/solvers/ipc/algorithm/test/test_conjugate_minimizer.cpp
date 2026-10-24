@@ -17,7 +17,7 @@ public:
     std::unique_ptr<Application> app;
     std::unique_ptr<TestContext> ctx;
 
-    std::unique_ptr<ConjugateMinimizer> minimizer;
+    std::unique_ptr<ConjugateGradientMinimizer> minimizer;
     std::unique_ptr<IpcSolver> solver;
     
 protected:
@@ -26,7 +26,7 @@ protected:
         ctx = std::make_unique<TestContext>(app.get());
         solver = std::make_unique<IpcSolver>(ctx.get());
 
-        minimizer = std::make_unique<ConjugateMinimizer>(solver.get());
+        minimizer = std::make_unique<ConjugateGradientMinimizer>(solver.get());
     }
 
     void TearDown() override{

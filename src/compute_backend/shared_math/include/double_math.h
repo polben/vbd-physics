@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <cmath>
-#include <limits>
 
 struct dvec3{
     double x;
@@ -70,6 +69,10 @@ public:
 // important: binary op, this ptr would be the 3rd param
 dvec3 operator*(double scalar, const dvec3& v);
 
+static inline double absd(double x)
+{
+    return x < 0.0 ? -x : x;
+}
 
 struct dmat3{
 
@@ -93,9 +96,106 @@ public:
         this->c2 = c2;
     }
 
+    static double determinant(dmat3 m){
+        double a = m(0, 0), b = m(0, 1), c = m(0, 2);
+        double d = m(1, 0), e = m(1, 1), f = m(1, 2);
+        double g = m(2, 0), h = m(2, 1), i = m(2, 2);
+
+        double det =
+            a * (e * i - f * h)
+            - b * (d * i - f * g)
+            + c * (d * h - e * g);
+
+        return det;
+    }
+    static dmat3 dmat3inverse(dmat3 m) {
+        double a = m(0, 0), b = m(0, 1), c = m(0, 2);
+        double d = m(1, 0), e = m(1, 1), f = m(1, 2);
+        double g = m(2, 0), h = m(2, 1), i = m(2, 2);
+
+        double det = determinant(m);
+
+        double invDet = 1.0 / det;
+
+        return dmat3(
+            dvec3(
+                (e * i - f * h) * invDet,
+                (f * g - d * i) * invDet,
+                (d * h - e * g) * invDet
+            ),
+            dvec3(
+                (c * h - b * i) * invDet,
+                (a * i - c * g) * invDet,
+                (b * g - a * h) * invDet
+            ),
+            dvec3(
+                (b * f - c * e) * invDet,
+                (c * d - a * f) * invDet,
+                (a * e - b * d) * invDet
+            )
+        );
+    }
+
+    static bool isPD(const dmat3& m, double eps = 1e-12)
+    {
+        // Check for finite entries.
+        for (std::size_t r = 0; r < 3; ++r) {
+            for (std::size_t c = 0; c < 3; ++c) {
+                if (!std::isfinite(m(r, c))) {
+                    return false;
+                }
+            }
+        }
+
+        // A real positive-definite matrix must be symmetric.
+        for (std::size_t r = 0; r < 3; ++r) {
+            for (std::size_t c = r + 1; c < 3; ++c) {
+                if (std::abs(m(r, c) - m(c, r)) > eps) {
+                    return false;
+                }
+            }
+        }
+
+        const double a = m(0, 0);
+        const double b = m(0, 1);
+        const double d = m(1, 1);
+
+        // First leading principal minor.
+        if (a <= eps) {
+            return false;
+        }
+
+        // Second leading principal minor.
+        const double minor2 = a * d - b * b;
+
+        if (!std::isfinite(minor2) || minor2 <= eps) {
+            return false;
+        }
+
+        // Third leading principal minor.
+        const double det = determinant(m);
+
+        if (!std::isfinite(det) || det <= eps) {
+            return false;
+        }
+
+        return true;
+    }
 
 
-    
+    static bool isFinite(dmat3 m){
+        for (std::size_t row = 0; row < 3; ++row) {
+            for (std::size_t col = 0; col < 3; ++col) {
+                if (!std::isfinite(m(row, col))) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+
 public:
     dvec3 operator*(const dvec3& v);
     dmat3 operator*(double scalar);
@@ -123,12 +223,29 @@ public:
     dmat3 operator-(const dmat3& mOther);
     dmat3 operator+(const dmat3& mOther);
 
+    dmat3 operator*(const dmat3& mOther) {
+        dmat3 result(dvec3(0.0, 0.0, 0.0),
+                    dvec3(0.0, 0.0, 0.0),
+                    dvec3(0.0, 0.0, 0.0));
 
+        for (std::size_t r = 0; r < 3; ++r) {
+            for (std::size_t c = 0; c < 3; ++c) {
+                for (std::size_t k = 0; k < 3; ++k) {
+                    result(r, c) += (*this)(r, k) * mOther(k, c);
+                }
+            }
+        }
+
+        return result;
+    }
 
 };
 
 dmat3 operator*(const dmat3& m, const double& scalar);
 dmat3 operator*(const double& scalar, const dmat3& m);
+
+
+
 
 static constexpr double kSMALL_DOUBLE =
     -1e300;
@@ -171,10 +288,7 @@ static inline double sign(double v1){
 }
 
 
-static inline double absd(double x)
-{
-    return x < 0.0 ? -x : x;
-}
+
 
 static inline double expd(double x)
 {
@@ -316,7 +430,7 @@ struct alignas(32) idmat3 {
     unsigned int r;
     unsigned int c;
 
-    unsigned int hash(unsigned int row, unsigned int column) {
+    static unsigned int hash(unsigned int row, unsigned int column) {
         const unsigned int maxval = 65534; // note: max number of nodes is 65k...
         const unsigned int N = maxval + 1;
 

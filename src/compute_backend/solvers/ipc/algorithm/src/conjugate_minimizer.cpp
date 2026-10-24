@@ -10,12 +10,12 @@
 #include <memory>
 #include "ipc_solver.h"
 
-ConjugateMinimizer::ConjugateMinimizer(IpcSolver* solver) : BaseAlgorithm(solver){
+ConjugateGradientMinimizer::ConjugateGradientMinimizer(IpcSolver* solver) : BaseAlgorithm(solver){
     this->sparseMatrixVectorOperator = std::make_unique<SparseMatrixVector>(solver);
 
 }
 
-SolutionStatus ConjugateMinimizer::Solve(const std::string& Ma, const std::string& B, double tolerance, unsigned int maxIterations, unsigned int* totalIterations){
+SolutionStatus ConjugateGradientMinimizer::Solve(const std::string& Ma, const std::string& B, double tolerance, unsigned int maxIterations, unsigned int* totalIterations){
 
     startComputeDuration();
 
@@ -117,4 +117,188 @@ SolutionStatus ConjugateMinimizer::Solve(const std::string& Ma, const std::strin
     return SolutionStatus::VALID;
 
     
+}
+
+SolutionStatus ConjugateGradientMinimizer::SolvePCG(
+    std::string COMPACT_HESSIANS,
+    std::string INV_DIAGONAL,
+    std::string RHS,
+    double tolerance,
+    unsigned int maxIterations,
+    unsigned int* totalIterations)
+{
+    startComputeDuration();
+
+    ComputeBufferManager* bm = Dispatcher()->GetBufferManager();
+
+    int numElements = bm->NumElements(RHS);
+    int numPreconditioners = bm->NumElements(INV_DIAGONAL);
+
+    if (numPreconditioners != numElements) {
+        LOG_ERROR() << "[ConjugateGradientMinimizer::SolvePCG] Inverse diagonal must match number if gradients on rhs";
+        endComputeDuration();
+        return SolutionStatus::FAILURE;
+    }
+
+    ComputeUtilities::ensureBuffer<dvec3>(P, numElements, bm);
+    ComputeUtilities::ensureBuffer<dvec3>(R, numElements, bm);
+    ComputeUtilities::ensureBuffer<dvec3>(Z, numElements, bm);
+    ComputeUtilities::ensureBuffer<dvec3>(DX, numElements, bm);
+
+    DispatchConfig initPcgConfig(numElements);
+    initPcgConfig.Buffer(RHS);
+    initPcgConfig.Buffer(INV_DIAGONAL);
+    initPcgConfig.Buffer(DX);
+    initPcgConfig.Buffer(Z);
+    initPcgConfig.Buffer(P);
+    initPcgConfig.Buffer(R);
+    initPcgConfig.Uniform("numElements", (unsigned int)numElements);
+    Dispatcher()->Dispatch("pcg_init.comp", initPcgConfig);
+
+    double rho = ComputeUtilities::DotDvec3(
+        Dispatcher(), numElements, R, Z);
+
+    double rho0 = rho;
+
+    double residualNormSquared0 = ComputeUtilities::DotDvec3(
+        Dispatcher(), numElements, R, R);
+
+    if (residualNormSquared0 <= 0.0) {
+        if (totalIterations != nullptr) {
+            *totalIterations = 0;
+        }
+
+        endComputeDuration();
+        return SolutionStatus::VALID;
+    }
+
+    if (!std::isfinite(rho) || rho <= 0.0) {
+        LOG_ERROR() << "[ConjugateGradientMinimizer::SolvePCG] Invalid preconditioner or numerical breakdown";
+        //endComputeDuration();
+        //return SolutionStatus::FAILURE;
+    }
+
+    double initialResidualNorm = std::sqrt(residualNormSquared0);
+
+    sparseMatrixVectorOperator->SortMatrix(COMPACT_HESSIANS);
+
+    unsigned int iteration = 0;
+
+    while (iteration < maxIterations) {
+
+        sparseMatrixVectorOperator->Multiply(P);
+
+        const std::string& HP = sparseMatrixVectorOperator->GetHVP();
+
+        double pHp = ComputeUtilities::DotDvec3(
+            Dispatcher(), numElements, P, HP);
+
+
+        if(pHp <= 0.0 && iteration == 0)
+        {
+            LOG_ERROR() << "[ConjugateMinimizer::SolvePCG] Non-SPD Hessian on first iteration";
+            endComputeDuration();
+            return SolutionStatus::FAILURE;
+        }
+
+        if(pHp <= 0.0){
+            LOG_WARN_THROTTLE(2000) << "[ConjugateMinimizer::SolvePCG] Encountered a Non-SPD hessian";
+            endComputeDuration();
+            return SolutionStatus::PARTIAL;
+        }
+
+        double alpha = rho / pHp;
+
+        DispatchConfig alphaUpdateConfig(numElements);
+        alphaUpdateConfig.Buffer(DX);
+        alphaUpdateConfig.Buffer(R);
+        alphaUpdateConfig.Buffer(P);
+        alphaUpdateConfig.Buffer(HP);
+        alphaUpdateConfig.Uniform("numElements", (unsigned int)numElements);
+        alphaUpdateConfig.Uniform("alpha", alpha);
+
+        Dispatcher()->Dispatch("cg_alpha_update.comp", alphaUpdateConfig);
+
+        // Apply the preconditioner to the updated residual.
+        if (!Precondition(R, INV_DIAGONAL, Z)) {
+            endComputeDuration();
+            LOG_ERROR() << "[ConjugateMinimizer::SolvePCG] Cannot precondition direction";
+            return SolutionStatus::FAILURE;
+        }
+
+        double rhoNew = ComputeUtilities::DotDvec3(
+            Dispatcher(), numElements, R, Z);
+
+        // Relative convergence using the original residual.
+        double residualNormSquared = ComputeUtilities::DotDvec3(
+            Dispatcher(), numElements, R, R);
+
+        if (std::sqrt(residualNormSquared) <
+            tolerance * initialResidualNorm) {
+            break;
+        }
+
+        if (!std::isfinite(rhoNew) || rhoNew <= 0.0) {
+            LOG_ERROR() << "[ConjugateGradientMinimizer::SolvePCG] Nonpositive R^T * Z";
+            endComputeDuration();
+            return SolutionStatus::FAILURE;
+        }
+
+        double beta = rhoNew / rho;
+
+        DispatchConfig betaUpdateConfig(numElements);
+        betaUpdateConfig.Buffer(P);
+        betaUpdateConfig.Buffer(Z);
+        betaUpdateConfig.Uniform("beta", beta);
+        betaUpdateConfig.Uniform("numElements", (unsigned int)numElements);
+
+        Dispatcher()->Dispatch("cg_beta_update.comp", betaUpdateConfig);
+
+        rho = rhoNew;
+
+        iteration++;
+
+        if (totalIterations != nullptr) {
+            *totalIterations = iteration;
+        }
+    }
+
+    endComputeDuration();
+
+    if (iteration == maxIterations) {
+        double residualNormSquared = ComputeUtilities::DotDvec3(
+            Dispatcher(), numElements, R, R);
+
+        if (std::sqrt(residualNormSquared) >
+            tolerance * initialResidualNorm) {
+            LOG_WARN()
+                << "[ConjugateGradientMinimizer::SolvePCG] max_iterations reached=" << iteration;
+
+            return SolutionStatus::PARTIAL;
+        }
+    }
+
+    return SolutionStatus::VALID;
+}
+
+
+bool ConjugateGradientMinimizer::Precondition(std::string DIR, std::string INV_DIAGONAL, std::string TRANSFORMED_DIR){
+    int numelements = BufferManager()->NumElements(DIR);
+    int numinv = BufferManager()->NumElements(INV_DIAGONAL);
+
+    if(numelements != numinv){
+        LOG_ERROR() << "Inverse diagonal must match number if gradients on rhs";
+        return false;
+    }
+
+    ComputeUtilities::ensureBuffer<dvec3>(TRANSFORMED_DIR, numelements, BufferManager());
+
+    DispatchConfig preconditionConfig(numelements);
+    preconditionConfig.Buffer(DIR);
+    preconditionConfig.Buffer(INV_DIAGONAL);
+    preconditionConfig.Buffer(TRANSFORMED_DIR);
+    preconditionConfig.Uniform("numelements", (unsigned int)numelements);
+    Dispatcher()->Dispatch("pcg_precondition.comp", preconditionConfig);
+
+    return true;
 }

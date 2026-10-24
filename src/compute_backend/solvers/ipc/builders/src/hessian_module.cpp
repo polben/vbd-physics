@@ -9,6 +9,7 @@
 #include "logging.h"
 #include "simulation_settings.h"
 #include "solver_module.h"
+#include <unordered_set>
 #include <vector>
 
 HessianModule::HessianModule(IpcSolver* ipcSolver) : IpcModule(ipcSolver){
@@ -112,15 +113,32 @@ int HessianModule::GpuHessians(const SimulationSettings& stepSettings){
         Dispatcher()->Dispatch("hessian_tetrahedral.comp", tetrahedralGradientConfig);
     }
 
-    std::string RANGES;
-    std::string PERMUTATION;
-    int numRanges;
-    ComputeUtilities::RangeContraction(kHESSIAN_HASHES, &RANGES, &numRanges, Dispatcher(), &PERMUTATION);
-
-    ComputeUtilities::ensureBuffer<idmat3>(kCOMPACT_HESSIANS, numRanges, BufferManager());
     
-    ContractHessians(kTMP_HESSIAN, PERMUTATION, RANGES, kCOMPACT_HESSIANS);
+    ContractHessians(kTMP_HESSIAN, kHESSIAN_HASHES, kCOMPACT_HESSIANS);
 
+    /*std::vector<idmat3> compHess;
+    BufferManager()->getData(kCOMPACT_HESSIANS, compHess);
+
+    for(const auto& imat : compHess){
+        if(imat.r != imat.c){ // non-diagonal contribution
+            if(
+                imat.m.c0.x != 0.0 ||
+                imat.m.c0.y != 0.0 ||
+                imat.m.c0.z != 0.0 ||
+            
+                imat.m.c1.x != 0.0 ||
+                imat.m.c1.y != 0.0 ||
+                imat.m.c1.z != 0.0 ||
+
+                imat.m.c2.x != 0.0 ||
+                imat.m.c2.y != 0.0 ||
+                imat.m.c2.z != 0.0
+
+            ){
+                LOG_WARN() << "Nonzero nondiagonal hessian entry";
+            }
+        }
+    }*/
 
     LOG_DEBUG_THROTTLE(5000) << "[HessianBuilder::BuildHessians] constructionHessians=" << total;
     LOG_DEBUG_THROTTLE(5000) << "[HessianBuilder::BuildHessians] compactHessians=" << BufferManager()->NumElements(kCOMPACT_HESSIANS);
@@ -131,10 +149,18 @@ int HessianModule::GpuHessians(const SimulationSettings& stepSettings){
 
 }
 
-void HessianModule::ContractHessians(const std::string& SRC_HESSIANS, std::string& ORDERING, std::string& RANGES, const std::string& DST_HESSIANS){
+void HessianModule::ContractHessians(std::string& SRC_HESSIANS, std::string& SRC_HESSIAN_HASHES, const std::string& DST_HESSIANS){
+    
+    std::string RANGES;
+    std::string PERMUTATION;
+    int numRanges;
+    ComputeUtilities::RangeContraction(SRC_HESSIAN_HASHES, &RANGES, &numRanges, Dispatcher(), &PERMUTATION);
+
+    ComputeUtilities::ensureBuffer<idmat3>(kCOMPACT_HESSIANS, numRanges, BufferManager());
+    
+    
     int numHessiansSrc = BufferManager()->NumElements(SRC_HESSIANS);
-    int numOrdering = BufferManager()->NumElements(ORDERING);
-    int numRanges = BufferManager()->NumElements(RANGES);
+    int numOrdering = BufferManager()->NumElements(PERMUTATION);
     int numHessiansDst = BufferManager()->NumElements(DST_HESSIANS);
     
     if(numHessiansSrc != numOrdering){
@@ -150,7 +176,7 @@ void HessianModule::ContractHessians(const std::string& SRC_HESSIANS, std::strin
 
     DispatchConfig hessianContractionConfig(numRanges);
     hessianContractionConfig.Buffer(SRC_HESSIANS);
-    hessianContractionConfig.Buffer(ORDERING);
+    hessianContractionConfig.Buffer(PERMUTATION);
     hessianContractionConfig.Buffer(RANGES);
     hessianContractionConfig.Buffer(DST_HESSIANS);
     hessianContractionConfig.Uniform("numRanges", (unsigned int)numRanges);
@@ -421,4 +447,80 @@ int HessianModule::CpuHessians(const SimulationSettings& stepSettings){
     endComputeDuration();
 
     return total;
+}
+
+
+void HessianModule::GpuInverseDiagonal(int numNodes, std::string COMPACT_HESSIANS){
+
+
+}
+
+
+void HessianModule::CpuInverseDiagonal(int numNodes, std::string COMPACT_HESSIANS){
+
+    int numHessians = BufferManager()->NumElements(COMPACT_HESSIANS);
+
+    std::vector<idmat3> hessians;
+    BufferManager()->getData(COMPACT_HESSIANS, hessians);
+
+    std::vector<dmat3> inverseDiagonal(numNodes, dmat3::identity);
+    std::vector<bool> writtenMatrices(numNodes, false);
+
+    std::unordered_set<std::uint64_t> matrixKeys;
+
+
+    for(int i = 0; i < numHessians; i++){
+        const auto& ihessian = hessians[i];
+
+        const std::uint64_t key =
+            (static_cast<std::uint64_t>(ihessian.r) << 32) |
+            static_cast<std::uint64_t>(ihessian.c);
+
+        if (!matrixKeys.insert(key).second) {
+            LOG_ERROR()
+                << "[HessianModule::CpuInverseDiagonal] "
+                << "Duplicate matrix entry (" << ihessian.r << ", " << ihessian.c << ")";
+            return;
+        }
+
+
+
+        if(ihessian.r == ihessian.c){
+            dmat3 diagonal = ihessian.m;
+
+            double det = dmat3::determinant(diagonal);
+
+            if(!std::isfinite(det) || std::abs(det) <= 1e-12 || !dmat3::isPD(diagonal)){
+                LOG_ERROR() << "[HessianModule::CpuInverseDiagonal] non invertable diagonal";
+                inverseDiagonal[ihessian.r] = dmat3::identity;
+            }else{
+
+                dmat3 invDiagonal = dmat3::dmat3inverse(diagonal);
+
+                if(!dmat3::isFinite(invDiagonal)){
+                    LOG_ERROR() << "[HessianModule::CpuInverseDiagonal] inverse is not finite";
+                    inverseDiagonal[ihessian.r] = dmat3::identity;
+
+                }else{
+                    inverseDiagonal[ihessian.r] = invDiagonal;
+                }
+
+            }
+
+            writtenMatrices[ihessian.r] = true;
+        }
+    }
+
+    for(int i = 0; i < writtenMatrices.size(); i++){
+        const bool written = writtenMatrices[i];
+
+        if(!written){
+            LOG_ERROR() << "[HessianModule::CpuInverseDiagonal] no diagonal hessian written at " << i;
+        }
+    }
+    
+
+    ComputeUtilities::ensureBuffer<dmat3>(kINVERSE_DIAGONAL, numNodes, BufferManager());
+    BufferManager()->setData(kINVERSE_DIAGONAL, inverseDiagonal);
+
 }

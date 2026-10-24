@@ -1,0 +1,35 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numelements;
+
+layout(std430, binding = 0) readonly buffer Residual
+{
+    dvec3 direction[];
+};
+
+layout(std430, binding = 1) readonly buffer Direction
+{
+    dmat3 inverseDiagonal[];
+};
+
+layout(std430, binding = 2) writeonly buffer Gradient
+{
+    dvec3 transformedDirection[];
+};
+
+
+void main()
+{
+    uint idx = gl_GlobalInvocationID.x;
+
+    if(idx >= numelements){
+        return;
+    }
+
+    dvec3 dir = direction[idx];
+    dmat3 invM = inverseDiagonal[idx];
+
+    transformedDirection[idx] = invM * dir; 
+}
