@@ -41,7 +41,11 @@ void SimulationContainer::NextFrame(SimulationSettings& stepSettings, const User
     }
 
     if(frameNumber > maxSteps && maxSteps > 0){
-        
+        IpcSolver* ipcSolver = dynamic_cast<IpcSolver*>(solver.get());
+        if(ipcSolver != nullptr){
+            ipcSolver->printModuleInformation();
+            ipcSolver->printDispatchInformation();
+        }
         return;
     }
 

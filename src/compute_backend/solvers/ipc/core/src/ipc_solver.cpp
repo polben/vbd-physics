@@ -242,6 +242,9 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
             }
 
             break;
+        case SolverStatus::FINISHED:
+            LOG_INFO() << "[IpcSolver::Integrate] finished";
+            break;
     }
 
     if(solverIteration > maxNits){
@@ -249,7 +252,7 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
     }
     
     if(currentStatus == SolverStatus::SUCCESS){
-        LOG_INFO_THROTTLE(1) << "[IpcSolver::/Integrate] current_nits=" << solverIteration
+        LOG_INFO_THROTTLE(1000) << "[IpcSolver::/Integrate] current_nits=" << solverIteration
             << ", max_nits=" << maxNits << ", max_cg=" << maxCGs;
     }
 
@@ -482,10 +485,10 @@ void IpcSolver::printDispatchInformation(){
             return a.second->totalExecutionTimeMs > b.second->totalExecutionTimeMs;
         });
 
-    LOG_DEBUG() << "[IpcSolver::printDispatchInformation] Dispatch statistics";
+    LOG_INFO() << "[IpcSolver::printDispatchInformation] Dispatch statistics";
 
     for (const auto& [name, dispatchInfo] : sorted) {
-        LOG_DEBUG() << " | "
+        LOG_INFO() << " | "
             << "name=" << name
             << ", dispatched=" << std::setprecision(7) << dispatchInfo->numInvocations
             << ", avgTime=" << dispatchInfo->avgExecutionTimeMs << "ms" << std::setprecision(2)
@@ -506,19 +509,19 @@ void IpcSolver::printModuleInformation(){
         return;
     }
 
-    LOG_DEBUG() << "[IpcSolver::printModuleInformation] Module compute statistics";
+    LOG_INFO() << "[IpcSolver::printModuleInformation] Module compute statistics";
 
     std::vector<const std::string*> inactiveModules;
 
     for(const auto& [name, module] : moduleMap){
 
         if(module == nullptr){
-            LOG_DEBUG() << name << " - nullptr";
+            LOG_INFO() << name << " - nullptr";
             continue;
         }
 
         if(module->GrabComputeTime() > 0.0){
-            LOG_DEBUG()
+            LOG_INFO()
                                     << " | " << name
                                     << ", total=" << std::setprecision(3) << module->GrabComputeTime() / 1000.0 << "s "
                                     << ", min=" << module->GrabMinComputeTime() << "ms"
@@ -534,6 +537,6 @@ void IpcSolver::printModuleInformation(){
     }
     inactiveString = inactiveString.substr(0, inactiveString.size() - 2);
 
-    LOG_DEBUG() << " |    inactive modules [" << inactiveString << "]";
+    LOG_INFO() << " |    inactive modules [" << inactiveString << "]";
 }
 

@@ -16,8 +16,8 @@ public:
     double groundStiffness = 1000000.0;
     double volumebarriersiffness = 1000000.0;
     
-    double springStiffness = 10000.0;
-    double volumeStiffness = 10000.0;
+    double springStiffness = 1000000.0;
+    double volumeStiffness = 100000.0;
 
     inline static bool doInerta = true;
     inline static bool doGravity = true;

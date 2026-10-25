@@ -21,7 +21,8 @@
 enum SolverStatus{
     SUCCESS,
     ERROR,
-    INDEFINITE
+    INDEFINITE,
+    FINISHED
 };
 
 class IpcSolver : public SolverBase{
@@ -31,6 +32,9 @@ public:
 
     void Integrate(SimulationSettings& stepSettings, GraphicsData* debugData) override;
     std::vector<dvec3> GrabNodes() const override;
+
+    void printDispatchInformation();
+    void printModuleInformation();
 
 public:
     const int kMaxSolverIterations = 1000;
@@ -62,8 +66,6 @@ private:
         int numSamples,
         SimulationSettings& stepSettings);
     void checkConfiguration(const std::string& SEARCH_DIR, SimulationSettings& stepSettings);
-    void printDispatchInformation();
-    void printModuleInformation();
     
     int maxNits = 0;
     int maxCGs = 0;

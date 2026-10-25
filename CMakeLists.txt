@@ -22,6 +22,42 @@ find_package(pxr REQUIRED)
 find_package(LLVM REQUIRED CONFIG)
 find_package(Clang REQUIRED CONFIG)
 
+# Gmsh C++ API
+find_path(GMSH_INCLUDE_DIR
+    NAMES gmsh.h
+    HINTS
+        ${GMSH_ROOT}
+        ${GMSH_ROOT}/include
+    PATH_SUFFIXES include
+)
+
+find_library(GMSH_LIBRARY
+    NAMES gmsh
+    HINTS
+        ${GMSH_ROOT}
+        ${GMSH_ROOT}/lib
+        ${GMSH_ROOT}/lib64
+    PATH_SUFFIXES lib lib64
+)
+
+if(NOT GMSH_INCLUDE_DIR OR NOT GMSH_LIBRARY)
+    message(FATAL_ERROR
+        "Gmsh C++ API not found. Install Gmsh development files "
+        "or set GMSH_ROOT to your Gmsh SDK installation."
+    )
+endif()
+
+message(STATUS "Gmsh include directory: ${GMSH_INCLUDE_DIR}")
+message(STATUS "Gmsh library: ${GMSH_LIBRARY}")
+
+add_library(Gmsh::gmsh UNKNOWN IMPORTED)
+
+set_target_properties(Gmsh::gmsh PROPERTIES
+    IMPORTED_LOCATION "${GMSH_LIBRARY}"
+    INTERFACE_INCLUDE_DIRECTORIES "${GMSH_INCLUDE_DIR}"
+)
+
+# /Gmsh C++ API
 
 
 message(STATUS "Found LLVM ${LLVM_PACKAGE_VERSION}")
@@ -176,6 +212,7 @@ add_library(corelibs
 
     # persistence
     src/persistence/usd/src/usd_reader.cpp
+    src/persistence/usd/src/msh_reader.cpp
 
 
     src/render_backend/camera/camera.cpp
@@ -293,6 +330,9 @@ target_include_directories(corelibs PUBLIC
 target_link_libraries(corelibs PUBLIC
     OpenGL::GL
     glfw
+
+    # Gmsh
+    Gmsh::gmsh
 
     # USD
     usd
