@@ -112,7 +112,7 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
         unsigned int cgIterations = 0;
         
         if(usePCG){
-            hessianModule->CpuInverseDiagonal(numElements, hessianModule->GrabCompactHessian());
+            hessianModule->GpuInverseDiagonal(numElements, hessianModule->GrabCompactHessian());
             solutionStatus = conjugateGradientMinimizer->SolvePCG(hessianModule->GrabCompactHessian(), 
                 hessianModule->GrabInverseDiagonal(), DESCENT_DIRECTION,
                 1e-8, 2000, &cgIterations);

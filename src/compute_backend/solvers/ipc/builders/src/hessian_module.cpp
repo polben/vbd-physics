@@ -452,7 +452,14 @@ int HessianModule::CpuHessians(const SimulationSettings& stepSettings){
 
 void HessianModule::GpuInverseDiagonal(int numNodes, std::string COMPACT_HESSIANS){
 
+    int numCompactHessians = BufferManager()->NumElements(COMPACT_HESSIANS);
+    ComputeUtilities::ensureBuffer<dmat3>(kINVERSE_DIAGONAL, numNodes, BufferManager());
 
+    DispatchConfig invDiagConfig(numCompactHessians);
+    invDiagConfig.Buffer(COMPACT_HESSIANS);
+    invDiagConfig.Buffer(kINVERSE_DIAGONAL);
+    invDiagConfig.Uniform("numcompacthessians", (unsigned int)numCompactHessians);
+    Dispatcher()->Dispatch("hessian_inverse_diagonal.comp", invDiagConfig);
 }
 
 

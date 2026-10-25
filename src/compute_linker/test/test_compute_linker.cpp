@@ -184,14 +184,18 @@ TEST_F(ComputeLinkerTest, FindsMultipleDependencies)
         return false;
     };
 
+    for(const auto& dep : deps.functionDependencies){
+        std::cout << dep.GetFunctionName() << dep.GetBody() << std::endl;
+    }
 
     // Four functions should be found.
-    EXPECT_EQ(deps.functionDependencies.size(), 4);
+    EXPECT_EQ(deps.functionDependencies.size(), 5);
 
     EXPECT_TRUE(hasFunction("gravity_potential"));
     EXPECT_TRUE(hasFunction("spring_derivative"));
     EXPECT_TRUE(hasFunction("inerta_hessian"));
     EXPECT_TRUE(hasFunction("spring_potential"));
+    EXPECT_TRUE(hasFunction("absd"));
 
 
     // Only custom types should become struct dependencies.

@@ -1,5 +1,6 @@
 #include "app.h"
 #include "compute_buffer_manager.h"
+#include "compute_utilities.h"
 #include "double_math.h"
 #include "hessian_module.h"
 #include "ipc_solver.h"
@@ -34,6 +35,47 @@ protected:
     }
 
 };
+
+TEST_F(TestHessianModule, MatchInvDiagonal){
+
+    const auto bm = solver->BufferManager();
+
+    int numNodes = 500;
+
+    std::vector<idmat3> compactHessians(numNodes);
+
+    for(int i = 0; i < numNodes; i++){
+        dmat3 m = dmat3::identity * (i + 1);
+        idmat3 Hentry;
+        Hentry.m = m;
+        Hentry.r = i;
+        Hentry.c = i;
+
+        compactHessians[i] = Hentry;
+    }
+
+    std::string kCOMPACT_HESSIANS = "testHessianModuleCompactHessians";
+    
+    ComputeUtilities::ensureBuffer<idmat3>(kCOMPACT_HESSIANS, numNodes, bm);
+    bm->setData(kCOMPACT_HESSIANS, compactHessians);
+
+    hmodule->CpuInverseDiagonal(numNodes, kCOMPACT_HESSIANS);
+    std::vector<dmat3> cpuInvDiag;
+    bm->getData(hmodule->GrabInverseDiagonal(), cpuInvDiag);
+
+    hmodule->GpuInverseDiagonal(numNodes, kCOMPACT_HESSIANS);
+    std::vector<dmat3> gpuInverseDiagonal;
+    bm->getData(hmodule->GrabInverseDiagonal(), gpuInverseDiagonal);
+
+    ASSERT_EQ(cpuInvDiag.size(), gpuInverseDiagonal.size());
+
+    for(int i = 0; i < cpuInvDiag.size(); i++){
+        SharedMath::ASSERT_DMAT3(cpuInvDiag[i], gpuInverseDiagonal[i]);
+    }
+
+
+}
+
 
 TEST_F(TestHessianModule, MatchCpuHessian)
 {

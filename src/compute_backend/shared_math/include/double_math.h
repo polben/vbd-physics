@@ -96,45 +96,35 @@ public:
         this->c2 = c2;
     }
 
-    static double determinant(dmat3 m){
-        double a = m(0, 0), b = m(0, 1), c = m(0, 2);
-        double d = m(1, 0), e = m(1, 1), f = m(1, 2);
-        double g = m(2, 0), h = m(2, 1), i = m(2, 2);
-
-        double det =
-            a * (e * i - f * h)
-            - b * (d * i - f * g)
-            + c * (d * h - e * g);
-
-        return det;
+    static double determinant(dmat3 m) {
+        return
+            m[0][0] * (m[1][1] * m[2][2] - m[2][1] * m[1][2])
+            - m[1][0] * (m[0][1] * m[2][2] - m[2][1] * m[0][2])
+            + m[2][0] * (m[0][1] * m[1][2] - m[1][1] * m[0][2]);
     }
+
     static dmat3 dmat3inverse(dmat3 m) {
-        double a = m(0, 0), b = m(0, 1), c = m(0, 2);
-        double d = m(1, 0), e = m(1, 1), f = m(1, 2);
-        double g = m(2, 0), h = m(2, 1), i = m(2, 2);
-
-        double det = determinant(m);
-
-        double invDet = 1.0 / det;
+        double invDet = 1.0 / determinant(m);
 
         return dmat3(
             dvec3(
-                (e * i - f * h) * invDet,
-                (f * g - d * i) * invDet,
-                (d * h - e * g) * invDet
+                (m[1][1] * m[2][2] - m[2][1] * m[1][2]) * invDet,
+                (m[2][0] * m[1][2] - m[1][0] * m[2][2]) * invDet,
+                (m[1][0] * m[2][1] - m[2][0] * m[1][1]) * invDet
             ),
             dvec3(
-                (c * h - b * i) * invDet,
-                (a * i - c * g) * invDet,
-                (b * g - a * h) * invDet
+                (m[2][1] * m[0][2] - m[0][1] * m[2][2]) * invDet,
+                (m[0][0] * m[2][2] - m[2][0] * m[0][2]) * invDet,
+                (m[2][0] * m[0][1] - m[0][0] * m[2][1]) * invDet
             ),
             dvec3(
-                (b * f - c * e) * invDet,
-                (c * d - a * f) * invDet,
-                (a * e - b * d) * invDet
+                (m[0][1] * m[1][2] - m[1][1] * m[0][2]) * invDet,
+                (m[1][0] * m[0][2] - m[0][0] * m[1][2]) * invDet,
+                (m[0][0] * m[1][1] - m[1][0] * m[0][1]) * invDet
             )
         );
     }
+
 
     static bool isPD(const dmat3& m, double eps = 1e-12)
     {
