@@ -33,17 +33,17 @@ public:
     void Integrate(SimulationSettings& stepSettings, GraphicsData* debugData) override;
     std::vector<dvec3> GrabNodes() const override;
 
-    void printDispatchInformation();
-    void printModuleInformation();
+    void printDispatchInformation(bool force = false);
+    void printModuleInformation(bool force = false);
 
 public:
-    const int kMaxSolverIterations = 1000;
+    const int kMaxSolverIterations = 2000;
     static constexpr double kProgressAccuracy = 1e-5;
     static constexpr bool kPerformLineSearch = true;
 
-    // note: todo: does not seem to improve convergence of CG!!
-    // todo: note: imporatant: investigate why this does not help
-    static constexpr bool usePCG = false;
+    // note: todo: does not seem to improve convergence of CG
+    // note: correction: it does improve convergence but only on bigger meshes apparently?
+    static constexpr bool usePCG = true;
 
 
 public:

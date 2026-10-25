@@ -29,6 +29,7 @@ public:
         this->debugGraphics.Add(debugData);
     }
 
+    inline static const std::string kTestMeshName = "/home/ben/IPC-main/input/tetMeshes/alien.msh";
 
 public:
     

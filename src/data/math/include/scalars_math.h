@@ -1606,4 +1606,10 @@ public:
         this->b = b;
         this->c = c;
     }
+
+    triangle(){
+        this->a = -1;
+        this->b = -1;
+        this->c = -1;
+    }
 };

@@ -118,7 +118,7 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
                 1e-8, 2000, &cgIterations);
         }else{
             solutionStatus = conjugateGradientMinimizer->Solve(hessianModule->GrabCompactHessian(), DESCENT_DIRECTION,
-                1e-8, 2000, &cgIterations);
+                1e-8, 3000, &cgIterations);
         }
          
         if(cgIterations > maxCGs){
@@ -459,13 +459,13 @@ void IpcSolver::checkConfiguration(const std::string& SEARCH_DIR, SimulationSett
     }
 }
 
-void IpcSolver::printDispatchInformation(){
+void IpcSolver::printDispatchInformation(bool force){
 
     static std::chrono::steady_clock::time_point lastPrintInformation = std::chrono::steady_clock::now();
 
     const auto& now = std::chrono::steady_clock::now();
 
-    if(std::chrono::duration_cast<std::chrono::seconds>(now - lastPrintInformation).count() > kPrintInfoIntervalSec){
+    if(std::chrono::duration_cast<std::chrono::seconds>(now - lastPrintInformation).count() > kPrintInfoIntervalSec || force){
         lastPrintInformation = now;
     }else{
         return;
@@ -497,13 +497,13 @@ void IpcSolver::printDispatchInformation(){
 
 }
 
-void IpcSolver::printModuleInformation(){
+void IpcSolver::printModuleInformation(bool force){
 
     static std::chrono::steady_clock::time_point lastPrintModule = std::chrono::steady_clock::now();
 
     const auto& now = std::chrono::steady_clock::now();
 
-    if(std::chrono::duration_cast<std::chrono::seconds>(now - lastPrintModule).count() > kPrintInfoIntervalSec){
+    if(std::chrono::duration_cast<std::chrono::seconds>(now - lastPrintModule).count() > kPrintInfoIntervalSec || force){
         lastPrintModule = now;
     }else{
         return;

@@ -52,7 +52,7 @@ inline std::mutex& output_mutex()
     return mutex;
 }
 
-static inline Level kLogLevel = Level::INFO;
+static inline Level kLogLevel = Level::DEBUG;
 
 // RAII logger: automatically prints the message when destroyed.
 class LogLine

@@ -14,7 +14,7 @@ EditorWindow::EditorWindow(
 ) : Window(app, width, height, title), lineRenderer(this), gridRenderer(this), circleRenderer(this), triangleRenderer(this), editor(app, this)
 {
     camera.resize(width, height);
-    camera.setPosition(float3(2, 3, 5  ));
+    camera.setPosition(float3(1, 1, 5));
 
     getInput()->addKey("e");
     getInput()->addKey("t");

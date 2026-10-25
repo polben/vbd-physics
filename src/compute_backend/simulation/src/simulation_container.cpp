@@ -7,6 +7,7 @@
 #include "fem_loader.h"
 #include "graphics_data.h"
 #include "ipc_solver.h"
+#include "logging.h"
 #include "mesh_binder.h"
 #include "opengl_context.h"
 #include "scalars_math.h"
@@ -31,10 +32,13 @@ SimulationContainer::~SimulationContainer(){
 }
 
 // -1 for infinite
-int maxSteps = -1;
+int maxSteps = 100;
+
 
 void SimulationContainer::NextFrame(SimulationSettings& stepSettings, const UserInput* userInput){
     frameNumber++;
+
+    static bool finished = false;
 
     if(frameNumber == maxSteps) {
         std::cout << "Processing last frame" << std::endl;
@@ -42,9 +46,11 @@ void SimulationContainer::NextFrame(SimulationSettings& stepSettings, const User
 
     if(frameNumber > maxSteps && maxSteps > 0){
         IpcSolver* ipcSolver = dynamic_cast<IpcSolver*>(solver.get());
-        if(ipcSolver != nullptr){
-            ipcSolver->printModuleInformation();
-            ipcSolver->printDispatchInformation();
+        if(ipcSolver != nullptr && !finished){
+            LOG_DEBUG() << "[SimulationContainer::NextFrame] Solver compute stats";
+            ipcSolver->printModuleInformation(true);
+            ipcSolver->printDispatchInformation(true);
+            finished = true;
         }
         return;
     }
@@ -64,13 +70,27 @@ GraphicsData SimulationContainer::GetGraphicsData(){
 
     solver->GetPositions(outPositions);
 
-    bool showEdges = true;
+    bool showEdges = false;
     if(showEdges){
         std::vector<edge> edges;
         solver->bufferManager->getData(solver->EDGES, edges);
 
         for(const edge& e : edges){
             debugGraphics.addLine(outPositions[e.a], outPositions[e.b], Colors::White);
+        }
+    }
+
+    bool showTriangles = true;
+    if(showTriangles){
+        static std::vector<triangle> triangles;
+        solver->bufferManager->getData(solver->TRIANGLES, triangles);
+
+        for(const triangle& t : triangles){
+            float3 v1 = float3(outPositions[t.a].x, outPositions[t.a].y, outPositions[t.a].z);
+            float3 v2 = float3(outPositions[t.b].x, outPositions[t.b].y, outPositions[t.b].z);
+            float3 v3 = float3(outPositions[t.c].x, outPositions[t.c].y, outPositions[t.c].z);
+
+            debugGraphics.addTriange(v1, v2, v3, Colors::Green);
         }
     }
 
@@ -84,11 +104,11 @@ GraphicsData SimulationContainer::GetGraphicsData(){
 
     // std::cout << "positions:" << outPositions.size() << std::endl;
 
-    for(const bodyid& bodyid : solver->GetLoadedBodies()){
+    /*for(const bodyid& bodyid : solver->GetLoadedBodies()){
         meshBinder->Deform(bodyid, outPositions, &simulationVisuals);
-    }
+    }*/
 
-    bool showTetras = true;
+    bool showTetras = false;
 
     if(showTetras){
         solver->GrabTetrahedron(outTetras);

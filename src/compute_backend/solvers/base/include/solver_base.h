@@ -47,6 +47,13 @@ public:
     void SetPositions(const std::vector<int>& positionIndices, const std::vector<dvec3>& positions);
     ComputeBufferManager* BufferManager() const { return bufferManager.get(); }
     ComputeDispatcher* Dispatcher(){ return dispatcher.get(); }
+
+    void loadTetMesh(const std::string& meshName,
+        const bodyid& bodyId,
+        float3 position,
+        quaternion rotation = quaternion::identity()
+    );
+
 public:
 
     std::string POSITION = "position";

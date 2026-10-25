@@ -20,6 +20,7 @@ SimulationWindow::SimulationWindow(
 {
     camera.resize(width, height);
 
+    camera.setPosition(float3(0.5, 0.5, 5));
     getInput()->addKey("space");
     getInput()->addKey("up");
     getInput()->addKey("down");
