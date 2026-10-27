@@ -1,0 +1,100 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numRows;
+uniform uint threadsPerRow;
+uniform double beta;
+
+struct rowrange
+{
+    uint row;
+    uint begin;
+    uint end;
+};
+
+layout(std430, binding = 0) readonly buffer Matrix
+{
+    idmat3 matrix[];
+};
+
+layout(std430, binding = 1) readonly buffer RowRanges
+{
+    rowrange rowRanges[];
+};
+
+layout(std430, binding = 2) readonly buffer Direction
+{
+    dvec3 P[];
+};
+
+layout(std430, binding = 3) readonly buffer Residual
+{
+    dvec3 R[];
+};
+
+layout(std430, binding = 4) writeonly buffer HVP
+{
+    dvec3 hvp[];
+};
+
+layout(std430, binding = 5) writeonly buffer DotProducts
+{
+    double dotBuffer[];
+};
+
+shared dvec3 partialSums[64];
+
+void main()
+{
+    uint rowIdx = gl_WorkGroupID.x;
+    uint localIdx = gl_LocalInvocationID.x;
+
+    if (rowIdx >= numRows)
+    {
+        return;
+    }
+
+    rowrange range = rowRanges[rowIdx];
+
+    dvec3 sum = dvec3(0.0);
+
+    for (
+        uint i = range.begin + localIdx;
+        i < range.end;
+        i += threadsPerRow
+    )
+    {
+        idmat3 entry = matrix[i];
+
+        uint col = entry.c;
+
+        dvec3 p = P[col];
+        dvec3 r = R[col];
+
+        sum += entry.m * (p * beta + r);
+    }
+
+    partialSums[localIdx] = sum;
+
+    barrier();
+
+    for (uint stride = threadsPerRow / 2; stride > 0; stride /= 2)
+    {
+        if (localIdx < stride)
+        {
+            partialSums[localIdx] += partialSums[localIdx + stride];
+        }
+
+        barrier();
+    }
+
+    if (localIdx == 0)
+    {
+        dvec3 direction = R[range.row] + beta * P[range.row];
+
+        hvp[range.row] = partialSums[0];
+        dotBuffer[range.row] = dot(direction, partialSums[0]);
+    }
+
+}

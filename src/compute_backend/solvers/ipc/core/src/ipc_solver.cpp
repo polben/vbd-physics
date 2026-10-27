@@ -117,7 +117,7 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
                 hessianModule->GrabInverseDiagonal(), DESCENT_DIRECTION,
                 1e-8, 2000, &cgIterations);
         }else{
-            solutionStatus = conjugateGradientMinimizer->Solve(hessianModule->GrabCompactHessian(), DESCENT_DIRECTION,
+            solutionStatus = conjugateGradientMinimizer->SolveFused(hessianModule->GrabCompactHessian(), DESCENT_DIRECTION,
                 1e-8, 3000, &cgIterations);
         }
          

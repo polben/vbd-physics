@@ -1,0 +1,60 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numElements;
+uniform double alpha;
+uniform double beta;
+
+layout(std430, binding = 0) buffer dX
+{
+    dvec3 dx[];
+};
+
+layout(std430, binding = 1) buffer Residual
+{
+    dvec3 r[];
+};
+
+layout(std430, binding = 2) buffer Direction
+{
+    dvec3 p[];
+};
+
+layout(std430, binding = 3) readonly buffer Ap
+{
+    dvec3 ap[];
+};
+
+layout(std430, binding = 4) writeonly buffer DotResult
+{
+    double dots[];
+};
+
+void main()
+{
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= numElements)
+        return;
+
+    // Preserve the old residual and search direction.
+    dvec3 oldR = r[idx];
+    dvec3 oldP = p[idx];
+
+    // Reconstruct the current search direction.
+    dvec3 direction = oldR + beta * oldP;
+
+    // Update the solution.
+    dx[idx] += alpha * direction;
+
+    // Store the current search direction for the next iteration.
+    p[idx] = direction;
+
+    // Update the residual.
+    dvec3 newR = oldR - alpha * ap[idx];
+    r[idx] = newR;
+
+    // Contribution to the new residual norm squared.
+    dots[idx] = dot(newR, newR);
+}

@@ -73,8 +73,8 @@ void Application::run()
 {
     
 
-    auto tmp = AddContext<EditorWindow>(this);
-    //auto tmp = AddContext<SimulationWindow>(this);
+    //auto tmp = AddContext<EditorWindow>(this);
+    auto tmp = AddContext<SimulationWindow>(this);
     //auto tmp = AddContext<ExperimentalWindow>(this);
     
     constexpr double targetFPS = 60.0;

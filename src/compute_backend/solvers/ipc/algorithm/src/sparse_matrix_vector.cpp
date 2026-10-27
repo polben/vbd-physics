@@ -88,7 +88,7 @@ void SparseMatrixVector::MultiplyTiled(const std::string& VECTOR, double* elapse
     }
 
     int groupSize = 64;
-    int rowsPerGroup = 100;
+    int rowsPerGroup = 1;
 
     int groupsNeeded = (numRows + rowsPerGroup - 1) / rowsPerGroup;
     int threadsNeeded = groupsNeeded * groupSize;
@@ -166,6 +166,43 @@ void SparseMatrixVector::Multiply(const std::string& VECTOR, double* elapsed)
     hvpConfig.Uniform("threadsPerRow", static_cast<unsigned int>(threadsPerRow));
 
     Dispatcher()->Dispatch("sparse_hvp.comp", hvpConfig, elapsed);
+
+    endComputeDuration();
+}
+
+void SparseMatrixVector::FusedCgSpMV(const std::string& P, const std::string& R, double beta, const std::string& DOT_RESULT, double* elapsed)
+{
+    startComputeDuration();
+
+
+    ComputeBufferManager* bm = Dispatcher()->GetBufferManager();
+
+    int numVec = bm->NumElements(P);
+    int numRows = bm->NumElements(GetRowRanges());
+   
+    ComputeUtilities::ensureBuffer<dvec3>(GetHVP(), numVec, bm);
+    ComputeUtilities::ensureBuffer<double>(DOT_RESULT, numVec, bm);
+    
+    if (numRows <= 0)
+    {
+        return;
+    }
+
+    int threadsPerRow = 64;
+
+
+    DispatchConfig cgHvpConfig(numRows * threadsPerRow);
+    cgHvpConfig.Buffer(GetReorderedHessian());
+    cgHvpConfig.Buffer(GetRowRanges());
+    cgHvpConfig.Buffer(P);
+    cgHvpConfig.Buffer(R);
+    cgHvpConfig.Buffer(GetHVP());
+    cgHvpConfig.Buffer(DOT_RESULT);
+    cgHvpConfig.Uniform("numRows", (unsigned int)numRows);
+    cgHvpConfig.Uniform("threadsPerRow", (unsigned int)threadsPerRow);
+    cgHvpConfig.Uniform("beta", (double)beta);
+
+    Dispatcher()->Dispatch("cg_fused_spmv.comp", cgHvpConfig, elapsed);
 
     endComputeDuration();
 }

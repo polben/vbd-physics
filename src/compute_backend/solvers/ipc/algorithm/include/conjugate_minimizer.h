@@ -44,10 +44,6 @@ private:
     std::string DX = "conjugateMinimizerSolutionMinimizer";
 
     // fused operations
-    std::string R_double = "cgResidual";
-    std::string P_double = "cgDirection";
-    std::string Z_double = "cgPreconditionedDirection";
-    std::string DX_double = "cgSolutionMinimizer";
     std::string DOT_BUFFER = "cgDotProductBuffer";
 
 

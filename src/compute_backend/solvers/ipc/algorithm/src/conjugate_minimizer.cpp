@@ -19,29 +19,125 @@ SolutionStatus ConjugateGradientMinimizer::SolveFused(const std::string& Ma, con
 
     startComputeDuration();
 
-    ComputeBufferManager* bm = Dispatcher()->GetBufferManager();
-    int numcoords = bm->NumElements(B) * 3;
-    int dotnum = numcoords / 3;
+    const int kRecuceElements = 4;
 
-    ComputeUtilities::ensureBuffer<double>(P_double, numcoords, bm);
-    ComputeUtilities::ensureBuffer<double>(R_double, numcoords, bm);
-    ComputeUtilities::ensureBuffer<double>(DX_double, numcoords, bm);
-    ComputeUtilities::ensureBuffer<double>(DOT_BUFFER, dotnum, bm);
+    sparseMatrixVectorOperator->SortMatrix(Ma);
+
+    ComputeBufferManager* bm = Dispatcher()->GetBufferManager();
+    int numElements = bm->NumElements(B);
+
+    ComputeUtilities::ensureBuffer<dvec3>(P, numElements, bm);
+    ComputeUtilities::ensureBuffer<dvec3>(R, numElements, bm);
+    ComputeUtilities::ensureBuffer<dvec3>(DX, numElements, bm);
+    ComputeUtilities::ensureBuffer<double>(DOT_BUFFER, numElements, bm);
     
-    DispatchConfig initFusedCgConfig(numcoords);
-    initFusedCgConfig.Buffer(B);
-    initFusedCgConfig.Buffer(P_double);
-    initFusedCgConfig.Buffer(R_double);
-    initFusedCgConfig.Buffer(DX_double);
-    initFusedCgConfig.Buffer(DOT_BUFFER);
-    initFusedCgConfig.Uniform("numcoords", (unsigned int)numcoords);
-    Dispatcher()->Dispatch("init_fused_cg.comp", initFusedCgConfig);
+    DispatchConfig initFusedCg(numElements);
+    initFusedCg.Buffer(B);
+    initFusedCg.Buffer(P);
+    initFusedCg.Buffer(R);
+    initFusedCg.Buffer(DX);
+    initFusedCg.Buffer(DOT_BUFFER);
+    initFusedCg.Uniform("numElements", (unsigned int)numElements);
+    Dispatcher()->Dispatch("init_fused_cg.comp", initFusedCg);
     
     std::string reductionBuffer;
-    bool success = ComputeUtilities::ReduceDouble(dotnum, DOT_BUFFER,
-        &reductionBuffer, Dispatcher(), 4);
+    bool success = ComputeUtilities::ReduceDoubles2(numElements, DOT_BUFFER,
+        &reductionBuffer, Dispatcher(), kRecuceElements);
 
-    return SolutionStatus::FAILURE;
+    double rho = ComputeUtilities::ReadValueAt<double>(0, reductionBuffer, BufferManager());
+    double rho0 = rho;
+    double alpha = 1.0;
+    double beta = 0.0;
+    
+    if (!std::isfinite(rho) || rho < 0.0)
+    {
+        LOG_ERROR() << "[ConjugateGradientMinimizer::SolveFused] rho is infinite or negative";
+        endComputeDuration();
+        return SolutionStatus::FAILURE;
+    }
+
+    if (rho == 0.0)
+    {
+        if (totalIterations != nullptr)
+        {
+            *totalIterations = 0;
+        }
+
+        endComputeDuration();
+        return SolutionStatus::VALID;
+    }
+
+
+    unsigned int iteration = 0;
+    while(iteration < maxIterations){
+
+        // calculate M*P dot P
+        sparseMatrixVectorOperator->FusedCgSpMV(P, R, beta, DOT_BUFFER, nullptr);
+        const std::string& MaP = sparseMatrixVectorOperator->GetHVP();
+
+        ComputeUtilities::ReduceDoubles2(numElements, DOT_BUFFER,
+            &reductionBuffer, Dispatcher(), kRecuceElements);
+        
+        double pMaP = ComputeUtilities::ReadValueAt<double>(0, reductionBuffer, BufferManager());
+
+
+        if(pMaP <= 0.0 && iteration == 0)
+        {
+            LOG_ERROR() << "[ConjugateMinimizer::FusedSolve] Non-SPD Hessian on first iteration";
+            endComputeDuration();
+            return SolutionStatus::FAILURE;
+        }
+
+        if(pMaP <= 0.0){
+            LOG_WARN_THROTTLE(2000) << "[ConjugateMinimizer::FusedSolve] Encountered a Non-SPD hessian";
+            endComputeDuration();
+            return SolutionStatus::PARTIAL;
+        }
+
+        double alpha = rho / pMaP;
+
+        DispatchConfig alphaFusedConfig(numElements);
+        alphaFusedConfig.Buffer(DX);
+        alphaFusedConfig.Buffer(R);
+        alphaFusedConfig.Buffer(P);
+        alphaFusedConfig.Buffer(MaP);
+        alphaFusedConfig.Buffer(DOT_BUFFER);
+        alphaFusedConfig.Uniform("numElements", (unsigned int)numElements);
+        alphaFusedConfig.Uniform("alpha", (double)alpha);
+        alphaFusedConfig.Uniform("beta", (double)beta);
+        Dispatcher()->Dispatch("cg_alpha_update_fused.comp", alphaFusedConfig);
+
+        ComputeUtilities::ReduceDoubles2(numElements, DOT_BUFFER,
+            &reductionBuffer, Dispatcher(), kRecuceElements);
+
+        double rhoNew = ComputeUtilities::ReadValueAt<double>(0, reductionBuffer, BufferManager());
+
+        iteration++;
+
+        if(totalIterations != nullptr){
+            *totalIterations = iteration;
+        }
+
+        // relative convergence
+        if(sqrt(rhoNew) < tolerance * sqrt(rho0)){
+            endComputeDuration();
+            return SolutionStatus::VALID;
+        }
+
+        beta = rhoNew / rho;
+        rho = rhoNew;
+
+        
+    }
+
+    endComputeDuration();
+
+    if(iteration == maxIterations){
+        LOG_WARN() << "[ConjugateMinimizer::Solve] max_iterations reached=" << iteration;
+        return SolutionStatus::PARTIAL;
+    }
+
+    return SolutionStatus::VALID;
 }
 
 SolutionStatus ConjugateGradientMinimizer::Solve(const std::string& Ma, const std::string& B, double tolerance, unsigned int maxIterations, unsigned int* totalIterations){

@@ -43,7 +43,7 @@ public:
 
     // note: todo: does not seem to improve convergence of CG
     // note: correction: it does improve convergence but only on bigger meshes apparently?
-    static constexpr bool usePCG = true;
+    static constexpr bool usePCG = false;
 
 
 public:

@@ -674,7 +674,89 @@ static double MaxLengthDvec3(
     return maxLength;
 }
 
-[[nodiscard]]
+static bool ReduceDoubles2(
+    unsigned int numElements,
+    const std::string& inputBuffer,
+    std::string* resultBuffer,
+    ComputeDispatcher* dispatcher,
+    unsigned int elementsPerThread = 4)
+{
+    constexpr unsigned int localSize = 64;
+
+    if (resultBuffer == nullptr || dispatcher == nullptr)
+    {
+        return false;
+    }
+
+    if (numElements == 0 || elementsPerThread == 0)
+    {
+        std::cerr << "[ComputeUtilities::ReduceDoubles2] "
+                  << "Invalid reduction parameters" << std::endl;
+        return false;
+    }
+
+    if (numElements == 1)
+    {
+        *resultBuffer = inputBuffer;
+        return true;
+    }
+
+    ComputeBufferManager* bufferManager =
+        dispatcher->GetBufferManager();
+
+    const unsigned int elementsPerGroup =
+        localSize * elementsPerThread;
+
+    const unsigned int firstPassOutputCount =
+        (numElements + elementsPerGroup - 1) / elementsPerGroup;
+
+    ensureBuffer<double>(
+        kDOUBLE_REDUCTION_BUFFER,
+        firstPassOutputCount,
+        bufferManager);
+
+    std::string ping = inputBuffer;
+    std::string pong = kDOUBLE_REDUCTION_BUFFER;
+
+    unsigned int elementsToReduce = numElements;
+
+    while (elementsToReduce > 1)
+    {
+        const unsigned int invocationsNeeded =
+            (elementsToReduce + elementsPerThread - 1)
+            / elementsPerThread;
+
+        const unsigned int outputCount =
+            (invocationsNeeded + localSize - 1) / localSize;
+
+        DispatchConfig reductionConfig(invocationsNeeded);
+
+        reductionConfig.Buffer(ping);
+        reductionConfig.Buffer(pong);
+
+        reductionConfig.Uniform(
+            "numElements",
+            elementsToReduce);
+
+        reductionConfig.Uniform(
+            "elementsPerThread",
+            elementsPerThread);
+
+        dispatcher->Dispatch(
+            "reduce_doubles2.comp",
+            reductionConfig);
+
+        *resultBuffer = pong;
+
+        std::swap(ping, pong);
+
+        elementsToReduce = outputCount;
+    }
+
+    return true;
+}
+
+
 static bool ReduceDouble(
     unsigned int numelements,
     const std::string& DOUBLE_BUFFER,
@@ -686,6 +768,10 @@ static bool ReduceDouble(
     {
         std::cerr << "[ComputeUtilities::DotDouble] Cant reduce 0 elements" << std::endl;
         return false;
+    }
+
+    if(numelements == 1){
+        *RESULT_BUFFER = DOUBLE_BUFFER;
     }
 
     ComputeBufferManager* bufferManager = dispatcher->GetBufferManager();
@@ -714,10 +800,10 @@ static bool ReduceDouble(
         reductionConfig.Buffer(pong);
         reductionConfig.Uniform("elementsToReduce", elementsToReduce);
         reductionConfig.Uniform("elementsPerThread", elementsPerThread);
-        reductionConfig.Uniform("passNumber", passNumber);
             int dispatchedNum = 0;
         dispatcher->Dispatch("reduce_doubles.comp", reductionConfig, nullptr, &dispatchedNum);
 
+        *RESULT_BUFFER = pong;
         // The output becomes the input of the next pass.
         std::swap(ping, pong);
 

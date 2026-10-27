@@ -2,27 +2,26 @@
 
 layout(local_size_x = 64) in;
 
-// dispatching 1 thread for each coordinate
-uniform uint numcoords;
+uniform uint numElements;
 
 layout(std430, binding = 0) readonly buffer RHS
 {
     dvec3 B[];
 };
 
-layout(std430, binding = 1) writeonly buffer DirectionDouble
+layout(std430, binding = 1) writeonly buffer Direction
 {
-    double P_double[];
+    dvec3 P[];
 };
 
-layout(std430, binding = 2) writeonly buffer ResidualDouble
+layout(std430, binding = 2) writeonly buffer Residual
 {
-    double R_double[];
+    dvec3 R[];
 };
 
-layout(std430, binding = 3) writeonly buffer DXDouble
+layout(std430, binding = 3) writeonly buffer DXBuffer
 {
-    double DX_double[];
+    dvec3 DX[];
 };
 
 layout(std430, binding = 4) writeonly buffer DotProductBuffer
@@ -34,17 +33,16 @@ void main()
 {
     uint idx = gl_GlobalInvocationID.x;
 
-    if(idx >= numcoords){
+    if(idx >= numElements){
         return;
     }
 
-    uint cord = idx % 3;
-    uint vecIdx = idx / 3;
-    dvec3 b = B[vecIdx];
+    dvec3 b = B[idx];
+    
 
-    R_double[idx] = b[cord];
-    P_double[idx] = b[cord];
-    DX_double[idx] = 0.0;
+    R[idx] = b;
+    P[idx] = b;
+    DX[idx] = dvec3(0.0);
 
-    dotBuffer[vecIdx] = dot(b, b);
+    dotBuffer[idx] = dot(b, b);
 }

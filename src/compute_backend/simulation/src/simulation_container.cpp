@@ -32,7 +32,7 @@ SimulationContainer::~SimulationContainer(){
 }
 
 // -1 for infinite
-int maxSteps = -1;
+int maxSteps = 20;
 
 
 void SimulationContainer::NextFrame(SimulationSettings& stepSettings, const UserInput* userInput){

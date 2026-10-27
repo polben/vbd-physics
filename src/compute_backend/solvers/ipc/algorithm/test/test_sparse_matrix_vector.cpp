@@ -43,7 +43,7 @@ TEST_F(TestSparseMatrixVector, TestFasterInBulk){
     
     const auto& bm = solver->BufferManager();
 
-    int numElementsVector = 100000;
+    int numElementsVector = 1000000;
     
     std::vector<dvec3> inputVector;
     std::vector<idmat3> inputMatrix;

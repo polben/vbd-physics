@@ -20,6 +20,7 @@ public:
     void MultiplyTiled(const std::string& VECTOR, double* elapsed = nullptr);
     void SortMatrix(const std::string& MATRIX, bool flatten = false);
     void FlattenMatrix(const std::string& MATRIX);
+    void FusedCgSpMV(const std::string& P, const std::string& R, double beta, const std::string& DOT_RESULT, double* elapsed);
 
     const std::string& GetHVP(){ return HVP; }
     const std::string& GetHVPDouble(){ return HVP_double; }

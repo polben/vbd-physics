@@ -26,7 +26,7 @@ SolverBase::SolverBase(OpenglContext* computeContext){
     bufferManager->addBuffer(INFO);
     bufferManager->addBuffer(GRAB_CONSTRAINTS);
 
-    bool loadMesh = false;
+    bool loadMesh = true;
     if(loadMesh){
         bodyid bodyId;
         loadTetMesh(SimulationContainer::kTestMeshName, bodyId, 
