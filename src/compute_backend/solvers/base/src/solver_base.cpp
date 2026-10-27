@@ -26,9 +26,12 @@ SolverBase::SolverBase(OpenglContext* computeContext){
     bufferManager->addBuffer(INFO);
     bufferManager->addBuffer(GRAB_CONSTRAINTS);
 
-    bodyid bodyId;
-    loadTetMesh(SimulationContainer::kTestMeshName, bodyId, 
-        float3(0, 1.2, 0), quaternion::fromAxisAngle(float3::Z, 0.0));
+    bool loadMesh = false;
+    if(loadMesh){
+        bodyid bodyId;
+        loadTetMesh(SimulationContainer::kTestMeshName, bodyId, 
+            float3(0, 2, 0), quaternion::fromAxisAngle(float3::Z, 0.0));
+    }
 }
 
 

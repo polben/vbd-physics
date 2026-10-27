@@ -15,6 +15,35 @@ ConjugateGradientMinimizer::ConjugateGradientMinimizer(IpcSolver* solver) : Base
 
 }
 
+SolutionStatus ConjugateGradientMinimizer::SolveFused(const std::string& Ma, const std::string& B, double tolerance, unsigned int maxIterations, unsigned int* totalIterations){
+
+    startComputeDuration();
+
+    ComputeBufferManager* bm = Dispatcher()->GetBufferManager();
+    int numcoords = bm->NumElements(B) * 3;
+    int dotnum = numcoords / 3;
+
+    ComputeUtilities::ensureBuffer<double>(P_double, numcoords, bm);
+    ComputeUtilities::ensureBuffer<double>(R_double, numcoords, bm);
+    ComputeUtilities::ensureBuffer<double>(DX_double, numcoords, bm);
+    ComputeUtilities::ensureBuffer<double>(DOT_BUFFER, dotnum, bm);
+    
+    DispatchConfig initFusedCgConfig(numcoords);
+    initFusedCgConfig.Buffer(B);
+    initFusedCgConfig.Buffer(P_double);
+    initFusedCgConfig.Buffer(R_double);
+    initFusedCgConfig.Buffer(DX_double);
+    initFusedCgConfig.Buffer(DOT_BUFFER);
+    initFusedCgConfig.Uniform("numcoords", (unsigned int)numcoords);
+    Dispatcher()->Dispatch("init_fused_cg.comp", initFusedCgConfig);
+    
+    std::string reductionBuffer;
+    bool success = ComputeUtilities::ReduceDouble(dotnum, DOT_BUFFER,
+        &reductionBuffer, Dispatcher(), 4);
+
+    return SolutionStatus::FAILURE;
+}
+
 SolutionStatus ConjugateGradientMinimizer::Solve(const std::string& Ma, const std::string& B, double tolerance, unsigned int maxIterations, unsigned int* totalIterations){
 
     startComputeDuration();
@@ -92,6 +121,7 @@ SolutionStatus ConjugateGradientMinimizer::Solve(const std::string& Ma, const st
 
         double beta = rhoNew / rho;
 
+        // note: fuse with multiply
         DispatchConfig betaUpdateConfig(numElements);
         betaUpdateConfig.Buffer(P);
         betaUpdateConfig.Buffer(R);

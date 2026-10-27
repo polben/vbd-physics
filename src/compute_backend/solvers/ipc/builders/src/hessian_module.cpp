@@ -186,6 +186,7 @@ void HessianModule::ContractHessians(std::string& SRC_HESSIANS, std::string& SRC
 
 
 
+
 int HessianModule::CpuHessians(const SimulationSettings& stepSettings){
     
     startComputeDuration();

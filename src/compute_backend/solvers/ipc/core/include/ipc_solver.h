@@ -53,9 +53,9 @@ public:
     HessianModule* GrabHessianModule(){ return hessianModule.get(); }
 
 private:
-    const bool kPrintDispatchInfo = false;
-    const bool kPrintModuleInfo = false;
-    const double kPrintInfoIntervalSec = 5.0;
+    const bool kPrintDispatchInfo = true;
+    const bool kPrintModuleInfo = true;
+    const double kPrintInfoIntervalSec = 10.0;
 
     bool isDescent(const std::string gradient, const std::string step, double* firstOrderGain = nullptr);
     double feasibleRegion(std::string DIR, double safeStep);

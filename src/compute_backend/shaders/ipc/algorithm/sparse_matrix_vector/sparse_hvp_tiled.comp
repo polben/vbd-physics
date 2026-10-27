@@ -1,0 +1,96 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numVec;
+uniform uint numRows;
+uniform uint rowsPerGroup;
+
+layout(std430, binding = 0) readonly buffer Matrix
+{
+    idmat3 matrix[];
+};
+
+layout(std430, binding = 1) readonly buffer RowRanges
+{
+    range rowRanges[];
+};
+
+layout(std430, binding = 2) readonly buffer Vector
+{
+    dvec3 vector[];
+};
+
+layout(std430, binding = 3) writeonly buffer HVP
+{
+    dvec3 hvp[];
+};
+
+shared dvec3 partialSums[64];
+
+void main()
+{
+    uint localIdx = gl_LocalInvocationID.x;
+
+    // First row assigned to this workgroup.
+    uint firstRow = gl_WorkGroupID.x * rowsPerGroup;
+
+    // Process multiple rows sequentially within this workgroup.
+    for (uint localRow = 0; localRow < rowsPerGroup; ++localRow)
+    {
+        uint rowIdx = firstRow + localRow;
+
+        // The last workgroup may contain fewer than rowsPerGroup rows.
+        if (rowIdx >= numRows)
+        {
+            break;
+        }
+
+        range r = rowRanges[rowIdx];
+
+        dvec3 sum = dvec3(0.0);
+
+        // Each thread processes a subset of this row's matrix entries.
+        for (
+            uint i = r.start + localIdx;
+            i < r.end;
+            i += 64
+        )
+        {
+            idmat3 entry = matrix[i];
+
+            uint col = entry.c;
+
+            if (col < numVec)
+            {
+                sum += entry.m * vector[col];
+            }
+        }
+
+        // Store this thread's partial sum.
+        partialSums[localIdx] = sum;
+
+        barrier();
+
+        // Reduce the partial sums across the workgroup.
+        for (uint stride = 32; stride > 0; stride /= 2)
+        {
+            if (localIdx < stride)
+            {
+                partialSums[localIdx] += partialSums[localIdx + stride];
+            }
+
+            barrier();
+        }
+
+        // One thread writes the completed row.
+        if (localIdx == 0)
+        {
+            hvp[r.key] = partialSums[0];
+        }
+
+        // Ensure every thread has finished reading the previous
+        // row's reduction results before starting the next row.
+        barrier();
+    }
+}

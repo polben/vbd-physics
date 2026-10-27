@@ -17,6 +17,7 @@ public:
     void GpuInverseDiagonal(int numNodes, std::string COMPACT_HESSIANS);
     void CpuInverseDiagonal(int numNodes, std::string COMPACT_HESSIANS);
 
+
     const std::string& GrabTmpHessian(){ return kTMP_HESSIAN; }
     const std::string& GrabCompactHessian(){ return kCOMPACT_HESSIANS; }
     const std::string& GrabInverseDiagonal(){ return kINVERSE_DIAGONAL; }

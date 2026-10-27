@@ -2,9 +2,11 @@
 #include "compute_buffer_manager.h"
 #include "compute_utilities.h"
 #include "double_math.h"
+#include "logging.h"
 #include "shared_test.h"
 #include "sparse_matrix_vector.h"
 #include "test_context.h"
+#include <chrono>
 #include <gtest/gtest.h>
 #include <memory>
 #include <vector>
@@ -35,6 +37,204 @@ protected:
     }
 
 };
+
+/*
+TEST_F(TestSparseMatrixVector, TestFasterInBulk){
+    
+    const auto& bm = solver->BufferManager();
+
+    int numElementsVector = 100000;
+    
+    std::vector<dvec3> inputVector;
+    std::vector<idmat3> inputMatrix;
+    for(int i = 0; i < numElementsVector; i++){
+        
+        inputVector.push_back(dvec3(i));
+
+
+        if (i > 5 && i < numElementsVector - 5)
+        {
+            idmat3 Hdiag_p1;
+            Hdiag_p1.r = i;
+            Hdiag_p1.c = i - 1;
+            Hdiag_p1.m = dmat3::identity;
+
+            idmat3 Hdiag_m1;
+            Hdiag_m1.r = i;
+            Hdiag_m1.c = i + 1;
+            Hdiag_m1.m = dmat3::identity;
+
+            idmat3 Hdiag_p2;
+            Hdiag_p2.r = i;
+            Hdiag_p2.c = i - 2;
+            Hdiag_p2.m = dmat3::identity;
+
+            idmat3 Hdiag_m2;
+            Hdiag_m2.r = i;
+            Hdiag_m2.c = i + 2;
+            Hdiag_m2.m = dmat3::identity;
+
+            idmat3 Hdiag_p3;
+            Hdiag_p3.r = i;
+            Hdiag_p3.c = i - 3;
+            Hdiag_p3.m = dmat3::identity;
+
+            idmat3 Hdiag_m3;
+            Hdiag_m3.r = i;
+            Hdiag_m3.c = i + 3;
+            Hdiag_m3.m = dmat3::identity;
+
+            inputMatrix.push_back(Hdiag_p1);
+            inputMatrix.push_back(Hdiag_m1);
+            inputMatrix.push_back(Hdiag_p2);
+            inputMatrix.push_back(Hdiag_m2);
+            inputMatrix.push_back(Hdiag_p3);
+            inputMatrix.push_back(Hdiag_m3);
+        }
+
+        idmat3 Hdiag;
+        Hdiag.r = i;
+        Hdiag.c = i;
+        Hdiag.m = dmat3::identity;
+
+        inputMatrix.push_back(Hdiag);
+
+
+    }
+
+    const std::string kIN_VEC = "speedtestVector";
+    const std::string kIN_MAT = "speedtestMatrix";
+
+    ComputeUtilities::ensureBuffer<dvec3>(kIN_VEC, inputVector.size(), bm);
+    ComputeUtilities::ensureBuffer<idmat3>(kIN_MAT, inputMatrix.size(), bm);
+
+    solver->BufferManager()->setData(kIN_VEC, inputVector);
+    solver->BufferManager()->setData(kIN_MAT, inputMatrix);
+
+    double elapsedBaseline;
+    double elapsedFlat;
+
+    sparseMatrixVectorOperator->SortMatrix(kIN_MAT, true);
+
+
+    sparseMatrixVectorOperator->Multiply(kIN_VEC, &elapsedBaseline);
+
+
+    sparseMatrixVectorOperator->FlattenMatrix(kIN_MAT);
+
+
+    sparseMatrixVectorOperator->MultiplyTiled(kIN_VEC, &elapsedFlat);
+    
+
+    bool printResultsAndFail = true;
+
+
+    LOG_INFO() << "[TestSparseMatrixVector, TestFasterInBulk] baseline: " << elapsedBaseline << "ms";
+    LOG_INFO() << "[TestSparseMatrixVector, TestFasterInBulk] flat: " << elapsedFlat << "ms";
+
+    //ASSERT_LT(flatDuration, standardDuration) << "Flat hvp is slower than the standard";
+
+    
+
+    std::vector<dvec3> resultStandard;
+    bm->getData(sparseMatrixVectorOperator->GetHVP(), resultStandard);
+    std::vector<dvec3> resultTiled;
+    bm->getData(sparseMatrixVectorOperator->GetHVP(), resultTiled);
+
+    ASSERT_EQ(resultTiled.size(), resultStandard.size());
+
+    for(int i = 0; i < resultStandard.size(); i++){
+        SharedMath::ASSERT_DVEC3(resultTiled[i], resultStandard[i]);
+    }
+
+    if(printResultsAndFail){
+        ASSERT_TRUE(false);
+    }
+    
+}
+
+TEST_F(TestSparseMatrixVector, MatchFlatWithBulk)
+{
+    // Input vector.
+    std::vector<dvec3> v = {
+        dvec3(1.0, 2.0, 3.0),
+        dvec3(4.0, 5.0, 6.0),
+        dvec3(7.0, 8.0, 9.0),
+        dvec3(10.0, 11.0, 12.0)
+    };
+
+    // Construct a sparse block matrix with unique (row, col) pairs.
+    std::vector<idmat3> matrix;
+
+    auto addEntry = [&](unsigned int row, unsigned int col, double scale)
+    {
+        idmat3 entry;
+        entry.r = row;
+        entry.c = col;
+        entry.m = dmat3::identity * scale;
+        matrix.push_back(entry);
+    };
+
+
+    addEntry(0, 0, 2.0);
+    addEntry(1, 1, 4.0);
+    // note: skip row 2, so we expect that hvp to be 0.0
+    //addEntry(2, 0, 6.0);
+    //addEntry(2, 3, 7.0);
+    addEntry(3, 1, 8.0);
+    
+    // note: the implementation zeros out hvp, and that operation is merged
+    // with the initial scatter. that will not work is there are less matrix entries then input vector elements
+    // more precisely, if a row is empty
+    bool printWarning = true;
+    if(!printWarning){
+        addEntry(3, 1, 8.0);
+        addEntry(3, 1, 8.0);
+        addEntry(3, 1, 8.0);
+        addEntry(3, 1, 8.0);
+    }
+
+    std::string VEC = "hvpTestD3Vector";
+    ComputeUtilities::ensureBuffer<dvec3>(VEC, v.size(), solver->BufferManager());
+    solver->BufferManager()->setData(VEC, v);
+
+    std::string MAT = "hvpTestMatrixMatchTest";
+    ComputeUtilities::ensureBuffer<idmat3>(MAT, matrix.size(), solver->BufferManager());
+    solver->BufferManager()->setData(MAT, matrix);
+    
+    // note: set some stale data
+    ComputeUtilities::ensureBuffer<dvec3>(sparseMatrixVectorOperator->GetHVP(), v.size(), solver->BufferManager());
+    std::vector<dvec3> staleOutput(v.size(), dvec3(99999));
+    solver->bufferManager->setData(sparseMatrixVectorOperator->GetHVP(), staleOutput);
+
+    
+    sparseMatrixVectorOperator->SortMatrix(MAT, true);
+    
+        sparseMatrixVectorOperator->Multiply(VEC);
+
+    
+    std::vector<dvec3> referenceResult;
+    solver->BufferManager()->getData(sparseMatrixVectorOperator->GetHVP(), referenceResult);
+
+    solver->bufferManager->setData(sparseMatrixVectorOperator->GetHVP(), staleOutput);
+
+
+        sparseMatrixVectorOperator->MultiplyTiled(VEC);
+
+    std::vector<dvec3> tiledOutput;
+    solver->bufferManager->getData(sparseMatrixVectorOperator->GetHVP(), tiledOutput);
+
+
+    ASSERT_EQ(tiledOutput.size(), referenceResult.size());
+
+    for(int i = 0; i < referenceResult.size(); i++){
+        SharedMath::ASSERT_DVEC3(tiledOutput[i], referenceResult[i]);
+    }
+
+    ASSERT_FALSE(printWarning);
+}
+*/
+
 
 TEST_F(TestSparseMatrixVector, MultiplyLargeDense)
 {

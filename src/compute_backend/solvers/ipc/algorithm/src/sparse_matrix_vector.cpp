@@ -13,7 +13,7 @@
 SparseMatrixVector::SparseMatrixVector(IpcSolver* solver) : BaseAlgorithm(solver){
 }
 
-void SparseMatrixVector::SortMatrix(const std::string& MATRIX){
+void SparseMatrixVector::SortMatrix(const std::string& MATRIX, bool flatten){
     startComputeDuration();
 
 
@@ -44,10 +44,76 @@ void SparseMatrixVector::SortMatrix(const std::string& MATRIX){
     reorderHessianConfig.Uniform("numHessianEntries", (unsigned int)numHessianEntries);
     Dispatcher()->Dispatch("reorder_hessian.comp", reorderHessianConfig);
 
+    if(flatten){
+        FlattenMatrix(REORDERED_HESSIAN);
+    }
+
     endComputeDuration();
 }
 
-void SparseMatrixVector::Multiply(const std::string& VECTOR)
+void SparseMatrixVector::FlattenMatrix(const std::string& MATRIX){
+    startComputeDuration();
+
+    int numhessians = BufferManager()->NumElements(MATRIX);
+
+    ComputeUtilities::ensureBuffer<double>(
+        kFLAT_HESSIAN, numhessians * 9, BufferManager());
+    ComputeUtilities::ensureBuffer<unsigned int>(
+        kFLAT_HESSIAN_COLUMNS, numhessians, BufferManager());
+
+    DispatchConfig flattenHessianConfig(numhessians);
+    flattenHessianConfig.Buffer(MATRIX);
+    flattenHessianConfig.Buffer(kFLAT_HESSIAN);
+    flattenHessianConfig.Buffer(kFLAT_HESSIAN_COLUMNS);
+    flattenHessianConfig.Uniform("numhessians", (unsigned int)numhessians);
+    Dispatcher()->Dispatch("hessian_flatten.comp", flattenHessianConfig);
+    
+    endComputeDuration();
+}
+
+
+void SparseMatrixVector::MultiplyTiled(const std::string& VECTOR, double* elapsed)
+{
+    startComputeDuration();
+
+    ComputeBufferManager* bm = Dispatcher()->GetBufferManager();
+
+    int numVec = bm->NumElements(VECTOR);
+    int numRows = bm->NumElements(GetRowRanges());
+
+    if (numRows <= 0)
+    {
+        endComputeDuration();
+        return;
+    }
+
+    int groupSize = 64;
+    int rowsPerGroup = 100;
+
+    int groupsNeeded = (numRows + rowsPerGroup - 1) / rowsPerGroup;
+    int threadsNeeded = groupsNeeded * groupSize;
+
+    ComputeUtilities::ensureBuffer<dvec3>(GetHVP(), numVec, bm);
+    ComputeUtilities::ZeroDvec3(Dispatcher(), GetHVP());
+
+    DispatchConfig hvpConfig(threadsNeeded);
+
+    hvpConfig.Buffer(GetReorderedHessian());
+    hvpConfig.Buffer(GetRowRanges());
+    hvpConfig.Buffer(VECTOR);
+    hvpConfig.Buffer(GetHVP());
+
+    hvpConfig.Uniform("numVec", static_cast<unsigned int>(numVec));
+    hvpConfig.Uniform("numRows", static_cast<unsigned int>(numRows));
+    hvpConfig.Uniform("rowsPerGroup", static_cast<unsigned int>(rowsPerGroup));
+
+    Dispatcher()->Dispatch("sparse_hvp_tiled.comp", hvpConfig, elapsed);
+
+    endComputeDuration();
+}
+
+
+void SparseMatrixVector::Multiply(const std::string& VECTOR, double* elapsed)
 {
     startComputeDuration();
 
@@ -99,7 +165,7 @@ void SparseMatrixVector::Multiply(const std::string& VECTOR)
     hvpConfig.Uniform("numRows", static_cast<unsigned int>(numRows));
     hvpConfig.Uniform("threadsPerRow", static_cast<unsigned int>(threadsPerRow));
 
-    Dispatcher()->Dispatch("sparse_hvp.comp", hvpConfig);
+    Dispatcher()->Dispatch("sparse_hvp.comp", hvpConfig, elapsed);
 
     endComputeDuration();
 }

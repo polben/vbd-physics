@@ -20,12 +20,12 @@ class EditorWindow;
 class Editor {
 
 public:
-    std::string sceneName = "/home/ben/scenes/scene_polygons.usdc";
+    //std::string sceneName = "/home/ben/scenes/scene_polygons.usdc";
     //std::string sceneName = "/home/ben/scenes/scene_objects.usdc";
     //std::string sceneName = "/home/ben/scenes/duck.usdc";
     //std::string sceneName = "/home/ben/scenes/banana.usdc";
     //std::string sceneName = "/home/ben/scenes/anvil.usdc";
-    //std::string sceneName = "/home/ben/scenes/golfball.usdc";
+    std::string sceneName = "/home/ben/scenes/golfball.usdc";
 
 
     Editor(Application* app, EditorWindow* editorWindow);

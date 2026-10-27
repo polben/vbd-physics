@@ -1,0 +1,60 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numhessianthreads;
+uniform uint numcoords;
+
+layout(std430, binding = 0) readonly buffer InputVector
+{
+    double vector[];
+};
+
+layout(std430, binding = 1) readonly buffer Hessian
+{
+    idmat3 hessian[];
+};
+
+layout(std430, binding = 2) writeonly buffer ScatteredHvp
+{
+    double scatteredhvp[];
+};
+
+// note: zero it out, for correctness
+layout(std430, binding = 3) writeonly buffer HvpDoubleOutput
+{
+    double hvpDouble[];
+};
+
+void main()
+{
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= numhessianthreads)
+    {
+        return;
+    }
+
+    uint entryIdx = idx / 3;
+
+    idmat3 entry = hessian[entryIdx];
+
+    uint col = entry.c;
+
+    double x = vector[col * 3 + 0];
+    double y = vector[col * 3 + 1];
+    double z = vector[col * 3 + 2];
+    
+    uint coord = idx % 3;
+    
+    double hvp = 
+        entry.m[0][coord] * x +
+        entry.m[1][coord] * y +
+        entry.m[2][coord] * z;
+
+    scatteredhvp[idx] = hvp;
+
+    if(idx < numcoords){
+        hvpDouble[idx] = 0.0;
+    }
+}

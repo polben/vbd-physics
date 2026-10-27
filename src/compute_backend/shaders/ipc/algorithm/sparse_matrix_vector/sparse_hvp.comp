@@ -1,5 +1,9 @@
 #version 430
 
+/*
+note:
+    memory access patterns and alignment
+*/
 layout(local_size_x = 64) in;
 
 uniform uint numVec;

@@ -33,6 +33,8 @@ class ComputeUtilities{
 
     inline static std::string UTIL_RANK_1 = "ranksBuffer";
 
+    inline static const std::string kDOUBLE_REDUCTION_BUFFER = "computeUtilsDoubleReductionBuffer";
+
 
 public:
 
@@ -438,6 +440,27 @@ static void ZeroDvec3(
 
 }
 
+static void ZeroDouble(
+    ComputeDispatcher* dispatcher,
+    const std::string& VEC)
+{
+    ComputeBufferManager* bm = dispatcher->GetBufferManager();
+
+    int numElements = bm->NumElements(VEC);
+
+    if(numElements <= 0){
+        std::cerr << "cant zero a zero len buffer\n";
+        return;
+    }
+
+
+    DispatchConfig zeroConfig(numElements);
+    zeroConfig.Buffer(VEC);
+    zeroConfig.Uniform("numElements", (unsigned int)numElements);
+    dispatcher->Dispatch("zero_double.comp", zeroConfig);
+
+}
+
 static void ZeroUint(
     ComputeDispatcher* dispatcher,
     const std::string& DST_UINT)
@@ -649,6 +672,60 @@ static double MaxLengthDvec3(
         0);
 
     return maxLength;
+}
+
+[[nodiscard]]
+static bool ReduceDouble(
+    unsigned int numelements,
+    const std::string& DOUBLE_BUFFER,
+    std::string* RESULT_BUFFER,
+    ComputeDispatcher* dispatcher,
+    int elementsPerThread = 4
+){
+    if (numelements <= 0)
+    {
+        std::cerr << "[ComputeUtilities::DotDouble] Cant reduce 0 elements" << std::endl;
+        return false;
+    }
+
+    ComputeBufferManager* bufferManager = dispatcher->GetBufferManager();
+
+    ensureBuffer<double>(
+        kDOUBLE_REDUCTION_BUFFER,
+        numelements,
+        bufferManager);
+
+
+    std::string ping = DOUBLE_BUFFER;
+    std::string pong = kDOUBLE_REDUCTION_BUFFER;
+
+    int elementsToReduce = numelements;
+    int passNumber = 0;
+
+    while (elementsToReduce > 1)
+    {
+
+        int threadsNeeded =
+            (elementsToReduce + elementsPerThread - 1)
+            / elementsPerThread;
+
+        DispatchConfig reductionConfig(threadsNeeded);
+        reductionConfig.Buffer(ping);
+        reductionConfig.Buffer(pong);
+        reductionConfig.Uniform("elementsToReduce", elementsToReduce);
+        reductionConfig.Uniform("elementsPerThread", elementsPerThread);
+        reductionConfig.Uniform("passNumber", passNumber);
+            int dispatchedNum = 0;
+        dispatcher->Dispatch("reduce_doubles.comp", reductionConfig, nullptr, &dispatchedNum);
+
+        // The output becomes the input of the next pass.
+        std::swap(ping, pong);
+
+        elementsToReduce = dispatchedNum;
+        ++passNumber;
+    }
+
+    return true;
 }
 
 [[nodiscard]]

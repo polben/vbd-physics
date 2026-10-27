@@ -1,0 +1,129 @@
+#version 430
+
+/*
+note:
+    memory access patterns and alignment
+*/
+
+layout(local_size_x = 64) in;
+
+uniform uint numvec;
+uniform uint numrows;
+uniform uint threadsperrow;
+
+// Binding 0: Input vector, three doubles per element.
+layout(std430, binding = 0) readonly buffer Vector
+{
+    packed_dvec3 vector[];
+};
+
+// Binding 1: Input matrix, nine doubles per entry.
+layout(std430, binding = 1) readonly buffer Matrix
+{
+    packed_dmat3 matrix[];
+};
+
+// Binding 2: One column index per matrix entry.
+layout(std430, binding = 2) readonly buffer MatrixColumns
+{
+    uint columns[];
+};
+
+// Binding 3: Row ranges.
+layout(std430, binding = 3) readonly buffer RowRanges
+{
+    range rowRanges[];
+};
+
+// Binding 4: Output vector, three doubles per row.
+layout(std430, binding = 4) writeonly buffer HVP
+{
+    packed_dvec3 hvp[];
+};
+
+// Three double partial sums per thread.
+shared dvec3 partialSums[64];
+
+void main()
+{
+    uint rowIdx = gl_WorkGroupID.x;
+    uint localIdx = gl_LocalInvocationID.x;
+
+    if (rowIdx >= numrows)
+    {
+        return;
+    }
+
+    range r = rowRanges[rowIdx];
+
+    dvec3 sum = dvec3(0);
+
+    // Each thread processes a subset of this row's matrix entries.
+    for (
+        uint i = r.start + localIdx;
+        i < r.end;
+        i += threadsperrow
+    )
+    {
+        uint col = columns[i];
+
+        if (col < numvec)
+        {
+            // Structured reads from the global buffers.
+            packed_dvec3 vec = vector[col];
+            packed_dmat3 mat = matrix[i];
+
+            double vx = vec.v0;
+            double vy = vec.v1;
+            double vz = vec.v2;
+
+            // Explicit 3x3 matrix-vector multiplication.
+            double r0 =
+                mat.m00 * vx +
+                mat.m01 * vy +
+                mat.m02 * vz;
+
+            double r1 =
+                mat.m10 * vx +
+                mat.m11 * vy +
+                mat.m12 * vz;
+
+            double r2 =
+                mat.m20 * vx +
+                mat.m21 * vy +
+                mat.m22 * vz;
+
+            sum += dvec3(r0, r1, r2);
+        }
+    }
+
+    partialSums[localIdx] = sum;
+
+    barrier();
+
+    // Parallel reduction across the workgroup.
+    for (uint stride = threadsperrow / 2; stride > 0; stride /= 2)
+    {
+        if (localIdx < stride)
+        {
+            uint dst = localIdx;
+            uint src = (localIdx + stride);
+
+            partialSums[dst] += partialSums[src];
+        }
+
+        barrier();
+    }
+
+    // Write the final result for this row.
+    if (localIdx == 0)
+    {
+        packed_dvec3 outVec;
+
+        outVec.v0 = partialSums[0].x;
+        outVec.v1 = partialSums[0].y;
+        outVec.v2 = partialSums[0].z;
+
+        hvp[r.key] = outVec;
+    }
+}

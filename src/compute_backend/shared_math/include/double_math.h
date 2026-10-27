@@ -495,3 +495,13 @@ static_assert(sizeof(grabconstraint) == 64);
 
 static_assert(offsetof(grabconstraint, targetPos) == 32);
 static_assert(offsetof(grabconstraint, targetIndex) == 0);
+
+struct packed_dmat3{
+    double m00, m01, m02;
+    double m10, m11, m12;
+    double m20, m21, m22;
+};
+
+struct packed_dvec3{
+    double v0, v1, v2;
+};
