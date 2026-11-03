@@ -42,7 +42,7 @@ void main()
 
     R[idx] = b;
     P[idx] = b;
-    DX[idx] = dvec3(0.0);
+    DX[idx] = dvec3(0); //prevDX[idx] * 0.25;
 
     dotBuffer[idx] = dot(b, b);
 }

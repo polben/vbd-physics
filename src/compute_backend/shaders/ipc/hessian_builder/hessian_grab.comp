@@ -22,11 +22,6 @@ layout(std430, binding = 2) writeonly buffer TempHessianEntries
     idmat3 tmpHessians[];
 };
 
-layout(std430, binding = 3) writeonly buffer HessianHashes
-{
-    uint hessianHashes[];
-};
-
 
 
 void main()
@@ -49,7 +44,8 @@ void main()
     Hgrab.m = grabHessian;
     Hgrab.r = grab.targetIndex;
     Hgrab.c = grab.targetIndex;
+    Hgrab.elementId = idxstart + idx;
+
     tmpHessians[idxstart + idx * 1 + 0] = Hgrab;
 
-    hessianHashes[idxstart + idx * 1 + 0] = hash(Hgrab.r, Hgrab.c);
 }

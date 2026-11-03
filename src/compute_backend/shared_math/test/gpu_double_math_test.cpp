@@ -205,6 +205,7 @@ TEST_F(DoubleMathTest, TestIDmat3Align){
         m[i].m = dmat3::identity * i;
         m[i].r = i;
         m[i].c = i * 2;
+        m[i].elementId = i * 3;
         v[i] = dvec3(i);
     }
 
@@ -231,6 +232,7 @@ TEST_F(DoubleMathTest, TestIDmat3Align){
     bufferManager->getData(ROW_TEST, testInputRows);
     std::vector<unsigned int> testInputColumns;
     bufferManager->getData(COL_TEST, testInputColumns);
+    
 
     for(int i = 0; i < numElements; i++){
         idmat3 mi = testInputMatrices[i];
@@ -262,9 +264,13 @@ TEST_F(DoubleMathTest, TestIDmat3Align){
     std::vector<unsigned int> outputCol;
     bufferManager->getData(COL_TEST, outputCol);
 
+    std::vector<idmat3> testOutputMatrices;
+    bufferManager->getData(M, testOutputMatrices);
+    
     for(int i = 0; i < numElements; i++){
         ASSERT_EQ(outputRow[i], i);
         ASSERT_EQ(outputCol[i], i * 2);
+        ASSERT_EQ(testOutputMatrices[i].elementId, i * 3 + 7);
 
         dmat3 mIn = m[i].m;
         dvec3 vIn = v[i];

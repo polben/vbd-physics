@@ -24,10 +24,6 @@ layout(std430, binding = 2) writeonly buffer TempHessianEntries
     idmat3 tmpH[];
 };
 
-layout(std430, binding = 3) writeonly buffer HessianHashes
-{
-    uint hessianHashes[];
-};
 
 const double kPI = 3.14159265358979323846LF;
 const double kTWO_PI = 6.28318530717958647692LF;
@@ -58,6 +54,10 @@ void main()
 
     // row 1
     idmat3 iHvol00, iHvol01, iHvol02, iHvol03;
+    iHvol00.elementId = idxstart + idx;
+    iHvol01.elementId = idxstart + idx;
+    iHvol02.elementId = idxstart + idx;
+    iHvol03.elementId = idxstart + idx;
 
     iHvol00.m = (volumeBarrierHessian.m00 + volumeHessian.m00) * deltatime * deltatime;
     iHvol00.r = tet.v0;
@@ -78,6 +78,10 @@ void main()
     // row 2
 
     idmat3 iHvol10, iHvol11, iHvol12, iHvol13;
+    iHvol10.elementId = idxstart + idx;
+    iHvol11.elementId = idxstart + idx;
+    iHvol12.elementId = idxstart + idx;
+    iHvol13.elementId = idxstart + idx;
 
     iHvol10.m = (volumeBarrierHessian.m10 + volumeHessian.m10) * deltatime * deltatime;
     iHvol10.r = tet.v1;
@@ -98,6 +102,10 @@ void main()
     // row 3
 
     idmat3 iHvol20, iHvol21, iHvol22, iHvol23;
+    iHvol20.elementId = idxstart + idx;
+    iHvol21.elementId = idxstart + idx;
+    iHvol22.elementId = idxstart + idx;
+    iHvol23.elementId = idxstart + idx;
 
     iHvol20.m = (volumeBarrierHessian.m20 + volumeHessian.m20) * deltatime * deltatime;
     iHvol20.r = tet.v2;
@@ -118,6 +126,10 @@ void main()
     // row 4
     
     idmat3 iHvol30, iHvol31, iHvol32, iHvol33;
+    iHvol30.elementId = idxstart + idx;
+    iHvol31.elementId = idxstart + idx;
+    iHvol32.elementId = idxstart + idx;
+    iHvol33.elementId = idxstart + idx;
 
     iHvol30.m = (volumeBarrierHessian.m30 + volumeHessian.m30) * deltatime * deltatime;
     iHvol30.r = tet.v3;
@@ -157,24 +169,5 @@ void main()
     tmpH[idxstart + idx * 16 + 14] = iHvol32;
     tmpH[idxstart + idx * 16 + 15] = iHvol33;
 
-    hessianHashes[idxstart + idx * 16 + 0] = hash(iHvol00.r, iHvol00.c);
-    hessianHashes[idxstart + idx * 16 + 1] = hash(iHvol01.r, iHvol01.c);
-    hessianHashes[idxstart + idx * 16 + 2] = hash(iHvol02.r, iHvol02.c);
-    hessianHashes[idxstart + idx * 16 + 3] = hash(iHvol03.r, iHvol03.c);
-
-    hessianHashes[idxstart + idx * 16 + 4] = hash(iHvol10.r, iHvol10.c);
-    hessianHashes[idxstart + idx * 16 + 5] = hash(iHvol11.r, iHvol11.c);
-    hessianHashes[idxstart + idx * 16 + 6] = hash(iHvol12.r, iHvol12.c);
-    hessianHashes[idxstart + idx * 16 + 7] = hash(iHvol13.r, iHvol13.c);
-
-    hessianHashes[idxstart + idx * 16 + 8] = hash(iHvol20.r, iHvol20.c);
-    hessianHashes[idxstart + idx * 16 + 9] = hash(iHvol21.r, iHvol21.c);
-    hessianHashes[idxstart + idx * 16 + 10] = hash(iHvol22.r, iHvol22.c);
-    hessianHashes[idxstart + idx * 16 + 11] = hash(iHvol23.r, iHvol23.c);
-
-    hessianHashes[idxstart + idx * 16 + 12] = hash(iHvol30.r, iHvol30.c);
-    hessianHashes[idxstart + idx * 16 + 13] = hash(iHvol31.r, iHvol31.c);
-    hessianHashes[idxstart + idx * 16 + 14] = hash(iHvol32.r, iHvol32.c);
-    hessianHashes[idxstart + idx * 16 + 15] = hash(iHvol33.r, iHvol33.c);
-
+    
 }

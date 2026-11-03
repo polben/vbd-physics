@@ -9,6 +9,19 @@ struct rowrange{
     unsigned int end;
 };
 
+struct SortedMatrixPointer{
+public:
+    SortedMatrixPointer(std::string matrixName){
+        this->matrix = matrixName;
+        this->rowRanges = matrixName + "_ranges";
+        initialized = true;
+    }
+public:
+    std::string matrix;
+    std::string rowRanges;
+    bool initialized = false;
+};
+
 class SparseMatrixVector : public BaseAlgorithm {
 public:
     SparseMatrixVector(IpcSolver* solver);
@@ -16,40 +29,24 @@ public:
     
     // Matrix is array of idmat3
     // vector is dvec3
-    void Multiply(const std::string& VECTOR, double* elapsed = nullptr);
-    void MultiplyTiled(const std::string& VECTOR, double* elapsed = nullptr);
-    void SortMatrix(const std::string& MATRIX, bool flatten = false);
-    void FlattenMatrix(const std::string& MATRIX);
-    void FusedCgSpMV(const std::string& P, const std::string& R, double beta, const std::string& DOT_RESULT, double* elapsed);
-
+    void Multiply(const SortedMatrixPointer& sortedMatrix, const std::string& VECTOR, double* elapsed = nullptr);
+    void SortMatrix(const std::string& MATRIX, SortedMatrixPointer& targetPointer);
+    void FusedCgSpMV(const SortedMatrixPointer& sortedMatrix, const std::string& P, const std::string& R, double beta, const std::string& DOT_RESULT, double* elapsed);
+    std::vector<dvec3> CpuMultiply(
+        const std::vector<idmat3>& M,
+        const std::vector<dvec3>& x
+    );
     const std::string& GetHVP(){ return HVP; }
-    const std::string& GetHVPDouble(){ return HVP_double; }
-    const std::string& GetReorderedHessian(){ return REORDERED_HESSIAN; }
-    const std::string& GetRowRanges(){ return ROW_RANGES; }
-    const std::string& GetFlatHessian(){ return kFLAT_HESSIAN; }
-    const std::string& GetFlatHessianColumns(){ return kFLAT_HESSIAN_COLUMNS; }
-    std::string& GetSortedRowIndices() { return SORTED_ROW_INDICES; }
-    std::string& GetSortingRowIncices(){ return SORTING_INDICES; }
-    std::string& GetRangeFlags(){ return RANGE_FLAGS; }
-    std::string& GetRangeFlagPrefixes(){ return RANGE_FLAG_PREFIXES; }
 
 private:
     void foo(){};
 private:
     std::string HVP = "hvpSparseMatrixVector";
-    std::string HVP_double = "hvpFlatDoubleProduct";
 
-    std::string REORDERED_HESSIAN = "hvpReorderedHessian";
-    std::string ROW_RANGES = "hvpReorderedRowRanges";
 
-    std::string SORTED_ROW_INDICES = "hvpRowSortedIncices";
-    std::string SORTING_INDICES = "hvpRowSortingIncices";
 
-    std::string RANGE_FLAGS = "hvpRowRangeFlags";
-    std::string RANGE_FLAG_PREFIXES = "hvpRowRangeFlagPrefixes";
 
-    const std::string kFLAT_HESSIAN = "hessianModuleFlatHessian";
-    const std::string kFLAT_HESSIAN_COLUMNS = "hessianModuleFlatHessianColumns";
 
+    int numProducedXD = 0;
 
 };

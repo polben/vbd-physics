@@ -4,9 +4,11 @@
 #include "double_math.h"
 #include "hessian_module.h"
 #include "ipc_solver.h"
+#include "logging.h"
 #include "shared_test.h"
 #include "test_context.h"
 #include <gtest/gtest.h>
+#include <unordered_set>
 #include <vector>
 
 
@@ -18,6 +20,87 @@ public:
     std::unique_ptr<IpcSolver> solver; // todo: important: reverse order of destruction! segfault!
 
     HessianModule* hmodule;
+
+    bool MatricesEqual(const std::vector<idmat3>& m1, const std::vector<idmat3>& m2, std::string msg = "unknown callee", bool flagDupes = true)
+    {
+        LOG_INFO() << "M1 size=" << m1.size();
+        LOG_INFO() << "M2 size=" << m2.size();
+
+        if (m1.size() != m2.size()) {
+            LOG_ERROR() << "m1 and m2 differ in size " << msg;
+            return false;
+        }
+
+        std::unordered_set<unsigned int> m1Hashes;
+        for(const auto& ent1 : m1){
+            unsigned int hash = idmat3::hash(ent1.r, ent1.c);
+
+            if (!m1Hashes.insert(hash).second && flagDupes) {
+                LOG_ERROR() << "Duplicate entry in m1 " << msg;
+                return false;
+            }
+
+        }
+
+        std::unordered_set<unsigned int> m2Hashes;
+        for(const auto& ent2 : m2){
+            unsigned int hash = idmat3::hash(ent2.r, ent2.c);
+
+            if (!m2Hashes.insert(hash).second && flagDupes) {
+                LOG_ERROR() << "Duplicate entry in m2 " << msg;
+                return false;
+            }
+
+        }
+
+        int notFound = 0;
+
+        for(const auto& ent1 : m1){
+            bool found = false;
+
+            for(const auto& ent2 : m2){
+                if(ent1.r == ent2.r && ent1.c == ent2.c && ent1.m == ent2.m){
+                    found = true;
+                    break;
+                }
+            }
+
+            if(!found){
+                notFound++;
+            }
+
+        }
+
+        if(notFound > 0){
+            LOG_ERROR() << notFound << " entries from m1 not found in m2 " << msg;
+            return false;
+        }
+
+        notFound = 0;
+
+        for(const auto& ent1 : m2){
+            bool found = false;
+
+            for(const auto& ent2 : m1){
+                if(ent1.r == ent2.r && ent1.c == ent2.c && ent1.m == ent2.m){
+                    found = true;
+                    break;
+                }
+            }
+
+            if(!found){
+                notFound++;
+            }
+
+        }
+
+        if(notFound > 0){
+            LOG_ERROR() << notFound << " entries from m2 not found in m1 " << msg;
+            return false;
+        }
+
+        return true;
+    }
 
 protected:
     void SetUp() override{
@@ -35,6 +118,57 @@ protected:
     }
 
 };
+
+TEST_F(TestHessianModule, MatchCpuCompaction){
+  
+    const auto& bm = solver->BufferManager();
+
+    int numLoops = 100;
+    std::vector<idmat3> cpuHessians;
+    for(int i = 0; i < numLoops; i++){
+        idmat3 ent;
+        ent.r = i + 1;
+        ent.c = i * 5;
+        ent.m = dmat3::identity;
+
+        cpuHessians.push_back(ent);
+        cpuHessians.push_back(ent);
+    }
+
+    // cpu compaction
+    std::vector<idmat3> cpuCompact = hmodule->ContractHessiansCpu(cpuHessians);
+    // check expected cpu result
+    for(int i = 0; i < numLoops; i++){
+        const auto& comapctHess = cpuCompact[i];
+        ASSERT_EQ(comapctHess.r, i + 1);
+        ASSERT_EQ(comapctHess.c, i * 5);
+        SharedMath::ASSERT_DMAT3(comapctHess.m, dmat3::identity * 2);
+    }
+
+    
+    // gpu compaction
+    std::vector<idmat3> gpuCompact;
+    const std::string kCOMPACT_HESSIAN_TEST = "testCompactHessian";
+    const std::string kEXPANDED_HESSIAN_TEST = "testExpandedHessian";
+    ComputeUtilities::ensureBuffer<idmat3>(kEXPANDED_HESSIAN_TEST, cpuHessians.size(), bm);
+    bm->setData(kEXPANDED_HESSIAN_TEST, cpuHessians);
+
+    for(int r = 0; r < 5; r++){
+        hmodule->ContractHessians(kEXPANDED_HESSIAN_TEST, kCOMPACT_HESSIAN_TEST);
+        bm->getData(kCOMPACT_HESSIAN_TEST, gpuCompact);
+
+        ASSERT_TRUE(MatricesEqual(cpuCompact, gpuCompact, "MMathCpuCompaction"));
+        
+        for(int i = 0; i < numLoops; i++){
+            const auto& comapctHess = gpuCompact[i];
+            ASSERT_EQ(comapctHess.r, i + 1);
+            ASSERT_EQ(comapctHess.c, i * 5);
+            SharedMath::ASSERT_DMAT3(comapctHess.m, dmat3::identity * 2);
+        }
+    }
+    
+
+}
 
 TEST_F(TestHessianModule, MatchInvDiagonal){
 
@@ -59,167 +193,413 @@ TEST_F(TestHessianModule, MatchInvDiagonal){
     ComputeUtilities::ensureBuffer<idmat3>(kCOMPACT_HESSIANS, numNodes, bm);
     bm->setData(kCOMPACT_HESSIANS, compactHessians);
 
-    hmodule->CpuInverseDiagonal(numNodes, kCOMPACT_HESSIANS);
-    std::vector<dmat3> cpuInvDiag;
-    bm->getData(hmodule->GrabInverseDiagonal(), cpuInvDiag);
+    std::vector<idmat3> cpuInvDiag = hmodule->CpuInverseDiagonal(compactHessians);
 
-    hmodule->GpuInverseDiagonal(numNodes, kCOMPACT_HESSIANS);
-    std::vector<dmat3> gpuInverseDiagonal;
-    bm->getData(hmodule->GrabInverseDiagonal(), gpuInverseDiagonal);
+    const std::string kGPU_INV_DIAG = "gpuInvDiagTestTempMatchCpu";
+
+    hmodule->GpuInverseDiagonal(numNodes, kCOMPACT_HESSIANS, kGPU_INV_DIAG);
+    std::vector<idmat3> gpuInverseDiagonal;
+    bm->getData(kGPU_INV_DIAG, gpuInverseDiagonal);
 
     ASSERT_EQ(cpuInvDiag.size(), gpuInverseDiagonal.size());
 
-    for(int i = 0; i < cpuInvDiag.size(); i++){
-        SharedMath::ASSERT_DMAT3(cpuInvDiag[i], gpuInverseDiagonal[i]);
+    ASSERT_TRUE(MatricesEqual(cpuInvDiag, gpuInverseDiagonal, "MatchInvDiagonal"));
+
+}
+
+TEST_F(TestHessianModule, MatchLu){
+
+    const auto bm = solver->BufferManager();
+
+    int numNodes = 500;
+
+    std::vector<idmat3> compactHessians;
+
+    for(int i = 0; i < numNodes; i++){
+        dmat3 m = dmat3::identity * (i + 1);
+        idmat3 Hdiag;
+        Hdiag.m = m;
+        Hdiag.r = i;
+        Hdiag.c = i;
+
+        compactHessians.push_back(Hdiag);
+
+        if(i > 0 && i < numNodes - 1){
+            Hdiag.r = i;
+            Hdiag.c = i + 1;
+            Hdiag.m = m * 2;
+
+            compactHessians.push_back(Hdiag);
+
+            Hdiag.r = i;
+            Hdiag.c = i - 1;
+            Hdiag.m = m * 3;
+
+            compactHessians.push_back(Hdiag);
+        }
     }
 
+    std::string kCOMPACT_HESSIANS = "testHessianModuleCompactHessians";
+    
+    ComputeUtilities::ensureBuffer<idmat3>(kCOMPACT_HESSIANS, numNodes, bm);
+    bm->setData(kCOMPACT_HESSIANS, compactHessians);
+
+    std::vector<idmat3> cpuLu = hmodule->CpuLUFactorize(compactHessians);
+
+    const std::string kGPU_LU = "gpuLuTestTempMatchCpu";
+
+    hmodule->GpuLUFactorize(kCOMPACT_HESSIANS, kGPU_LU);
+    std::vector<idmat3> gpuLu;
+    bm->getData(kGPU_LU, gpuLu);
+
+    ASSERT_EQ(gpuLu.size(), cpuLu.size());
+
+    ASSERT_TRUE(MatricesEqual(cpuLu, gpuLu, "MatchLu"));
 
 }
 
 
-TEST_F(TestHessianModule, MatchCpuHessian)
-{
-    // todo: note: important: this seems much less accurate then cpu gradients, and the potentials
+TEST_F(TestHessianModule, MatchExpandedHessians){
     constexpr double kAccuracy = 1e-5;
 
-    auto data = SharedMath::CreateUniformGrid(2, 5.0);
+    auto data = SharedMath::CreateUniformGrid(3, 5.0);
 
     const auto& bm = solver->BufferManager();
 
     SharedMath::SetSystemData(solver.get(), data);
 
-    std::vector<idmat3> cpuHessians;
-    std::vector<idmat3> gpuHessians;
-
-    // all terms
     SimulationSettings settings;
 
-    hmodule->CpuHessians(settings);
-    bm->getData(hmodule->GrabTmpHessian(), cpuHessians);
-    hmodule->GpuHessians(settings);
-    bm->getData(hmodule->GrabTmpHessian(), gpuHessians);
+    const std::string kGPU_EXPANDED_HESSIANS = "matchExpandedExpandedHessians";
+    std::vector<idmat3> cpuExpandedHessians;
+    std::vector<idmat3> gpuExpandedHessians;
 
-    for(int i = 0; i < cpuHessians.size(); i++){
-        idmat3 Hcpu = cpuHessians[i];
-        idmat3 Hgpu = gpuHessians[i];
+    {
+        settings.doGravity = true;
+        settings.doInerta = true;
+        settings.doGroundField = true;
+        settings.doSprings = true;
+        settings.doVolume = true;
 
-        // todo: note: important: if the shader does not even build this passes
-        // SharedMath::ASSERT_DMAT3(Hcpu.m, dmat3::zero, kAccuracy);
+        cpuExpandedHessians = hmodule->CpuHessians(settings);
+        hmodule->GpuHessians(settings, kGPU_EXPANDED_HESSIANS);
+        bm->getData(kGPU_EXPANDED_HESSIANS, gpuExpandedHessians);
 
-        SharedMath::ASSERT_DMAT3(Hcpu.m, Hgpu.m, kAccuracy);
-        ASSERT_EQ(Hcpu.r, Hgpu.r);
-        ASSERT_EQ(Hcpu.c, Hgpu.c);
+        ASSERT_TRUE(MatricesEqual(cpuExpandedHessians, gpuExpandedHessians, "Expanded hessians dont match", false));
+
+        for(int i = 0; i < cpuExpandedHessians.size(); i++){
+            const auto& cpuHess = cpuExpandedHessians[i];
+            const auto& gpuHess = gpuExpandedHessians[i];
+
+            ASSERT_EQ(cpuHess.r, gpuHess.r);
+            ASSERT_EQ(cpuHess.c, gpuHess.c);
+
+            SharedMath::ASSERT_DMAT3(cpuHess.m, gpuHess.m, 1e-5);
+        }
     }
 
+    {
+        settings.doGravity = false;
+        settings.doInerta = true;
+        settings.doGroundField = true;
+        settings.doSprings = true;
+        settings.doVolume = true;
 
-    settings.doVolume = false;
+        cpuExpandedHessians = hmodule->CpuHessians(settings);
+        hmodule->GpuHessians(settings, kGPU_EXPANDED_HESSIANS);
+        bm->getData(kGPU_EXPANDED_HESSIANS, gpuExpandedHessians);
 
-    hmodule->CpuHessians(settings);
-    bm->getData(hmodule->GrabTmpHessian(), cpuHessians);
-    hmodule->GpuHessians(settings);
-    bm->getData(hmodule->GrabTmpHessian(), gpuHessians);
+        ASSERT_TRUE(MatricesEqual(cpuExpandedHessians, gpuExpandedHessians, "Expanded hessians dont match", false));
 
-    for(int i = 0; i < cpuHessians.size(); i++){
-        idmat3 Hcpu = cpuHessians[i];
-        idmat3 Hgpu = gpuHessians[i];
+        for(int i = 0; i < cpuExpandedHessians.size(); i++){
+            const auto& cpuHess = cpuExpandedHessians[i];
+            const auto& gpuHess = gpuExpandedHessians[i];
 
-        SharedMath::ASSERT_DMAT3(Hcpu.m, Hgpu.m, kAccuracy);
-        ASSERT_EQ(Hcpu.r, Hgpu.r);
-        ASSERT_EQ(Hcpu.c, Hgpu.c);
+            ASSERT_EQ(cpuHess.r, gpuHess.r);
+            ASSERT_EQ(cpuHess.c, gpuHess.c);
+
+            SharedMath::ASSERT_DMAT3(cpuHess.m, gpuHess.m, 1e-5);
+        }
     }
 
+    {
+        settings.doGravity = true;
+        settings.doInerta = false;
+        settings.doGroundField = true;
+        settings.doSprings = true;
+        settings.doVolume = true;
 
+        cpuExpandedHessians = hmodule->CpuHessians(settings);
+        hmodule->GpuHessians(settings, kGPU_EXPANDED_HESSIANS);
+        bm->getData(kGPU_EXPANDED_HESSIANS, gpuExpandedHessians);
 
-    settings.doVolume = true;
-    settings.doSprings = false;
+        ASSERT_TRUE(MatricesEqual(cpuExpandedHessians, gpuExpandedHessians, "Expanded hessians dont match", false));
 
-    hmodule->CpuHessians(settings);
-    bm->getData(hmodule->GrabTmpHessian(), cpuHessians);
-    hmodule->GpuHessians(settings);
-    bm->getData(hmodule->GrabTmpHessian(), gpuHessians);
+        for(int i = 0; i < cpuExpandedHessians.size(); i++){
+            const auto& cpuHess = cpuExpandedHessians[i];
+            const auto& gpuHess = gpuExpandedHessians[i];
 
-    for(int i = 0; i < cpuHessians.size(); i++){
-        idmat3 Hcpu = cpuHessians[i];
-        idmat3 Hgpu = gpuHessians[i];
+            ASSERT_EQ(cpuHess.r, gpuHess.r);
+            ASSERT_EQ(cpuHess.c, gpuHess.c);
 
-        SharedMath::ASSERT_DMAT3(Hcpu.m, Hgpu.m, kAccuracy);
-        ASSERT_EQ(Hcpu.r, Hgpu.r);
-        ASSERT_EQ(Hcpu.c, Hgpu.c);
+            SharedMath::ASSERT_DMAT3(cpuHess.m, gpuHess.m, 1e-5);
+        }
     }
 
+    {
+        settings.doGravity = true;
+        settings.doInerta = true;
+        settings.doGroundField = false;
+        settings.doSprings = true;
+        settings.doVolume = true;
 
-    settings.doSprings = true;
-    settings.doGroundField = false;
+        cpuExpandedHessians = hmodule->CpuHessians(settings);
+        hmodule->GpuHessians(settings, kGPU_EXPANDED_HESSIANS);
+        bm->getData(kGPU_EXPANDED_HESSIANS, gpuExpandedHessians);
 
-    hmodule->CpuHessians(settings);
-    bm->getData(hmodule->GrabTmpHessian(), cpuHessians);
-    hmodule->GpuHessians(settings);
-    bm->getData(hmodule->GrabTmpHessian(), gpuHessians);
+        ASSERT_TRUE(MatricesEqual(cpuExpandedHessians, gpuExpandedHessians, "Expanded hessians dont match", false));
 
-    for(int i = 0; i < cpuHessians.size(); i++){
-        idmat3 Hcpu = cpuHessians[i];
-        idmat3 Hgpu = gpuHessians[i];
+        for(int i = 0; i < cpuExpandedHessians.size(); i++){
+            const auto& cpuHess = cpuExpandedHessians[i];
+            const auto& gpuHess = gpuExpandedHessians[i];
 
-        SharedMath::ASSERT_DMAT3(Hcpu.m, Hgpu.m, kAccuracy);
-        ASSERT_EQ(Hcpu.r, Hgpu.r);
-        ASSERT_EQ(Hcpu.c, Hgpu.c);
+            ASSERT_EQ(cpuHess.r, gpuHess.r);
+            ASSERT_EQ(cpuHess.c, gpuHess.c);
+
+            SharedMath::ASSERT_DMAT3(cpuHess.m, gpuHess.m, 1e-5);
+        }
     }
 
+    {
+        settings.doGravity = true;
+        settings.doInerta = true;
+        settings.doGroundField = true;
+        settings.doSprings = false;
+        settings.doVolume = true;
 
-    settings.doGroundField = true;
-    settings.doGravity = false;
+        cpuExpandedHessians = hmodule->CpuHessians(settings);
+        hmodule->GpuHessians(settings, kGPU_EXPANDED_HESSIANS);
+        bm->getData(kGPU_EXPANDED_HESSIANS, gpuExpandedHessians);
 
-    hmodule->CpuHessians(settings);
-    bm->getData(hmodule->GrabTmpHessian(), cpuHessians);
-    hmodule->GpuHessians(settings);
-    bm->getData(hmodule->GrabTmpHessian(), gpuHessians);
+        ASSERT_TRUE(MatricesEqual(cpuExpandedHessians, gpuExpandedHessians, "Expanded hessians dont match", false));
 
-    for(int i = 0; i < cpuHessians.size(); i++){
-        idmat3 Hcpu = cpuHessians[i];
-        idmat3 Hgpu = gpuHessians[i];
+        for(int i = 0; i < cpuExpandedHessians.size(); i++){
+            const auto& cpuHess = cpuExpandedHessians[i];
+            const auto& gpuHess = gpuExpandedHessians[i];
 
-        SharedMath::ASSERT_DMAT3(Hcpu.m, Hgpu.m, kAccuracy);
-        ASSERT_EQ(Hcpu.r, Hgpu.r);
-        ASSERT_EQ(Hcpu.c, Hgpu.c);
+            ASSERT_EQ(cpuHess.r, gpuHess.r);
+            ASSERT_EQ(cpuHess.c, gpuHess.c);
+
+            SharedMath::ASSERT_DMAT3(cpuHess.m, gpuHess.m, 1e-5);
+        }
     }
 
+    {
+        settings.doGravity = true;
+        settings.doInerta = true;
+        settings.doGroundField = true;
+        settings.doSprings = true;
+        settings.doVolume = false;
 
-    settings.doGravity = true;
-    settings.doInerta = false;
+        cpuExpandedHessians = hmodule->CpuHessians(settings);
+        hmodule->GpuHessians(settings, kGPU_EXPANDED_HESSIANS);
+        bm->getData(kGPU_EXPANDED_HESSIANS, gpuExpandedHessians);
 
-    hmodule->CpuHessians(settings);
-    bm->getData(hmodule->GrabTmpHessian(), cpuHessians);
-    hmodule->GpuHessians(settings);
-    bm->getData(hmodule->GrabTmpHessian(), gpuHessians);
+        ASSERT_TRUE(MatricesEqual(cpuExpandedHessians, gpuExpandedHessians, "Expanded hessians dont match", false));
 
-    for(int i = 0; i < cpuHessians.size(); i++){
-        idmat3 Hcpu = cpuHessians[i];
-        idmat3 Hgpu = gpuHessians[i];
+        for(int i = 0; i < cpuExpandedHessians.size(); i++){
+            const auto& cpuHess = cpuExpandedHessians[i];
+            const auto& gpuHess = gpuExpandedHessians[i];
 
-        SharedMath::ASSERT_DMAT3(Hcpu.m, Hgpu.m, kAccuracy);
-        ASSERT_EQ(Hcpu.r, Hgpu.r);
-        ASSERT_EQ(Hcpu.c, Hgpu.c);
+            ASSERT_EQ(cpuHess.r, gpuHess.r);
+            ASSERT_EQ(cpuHess.c, gpuHess.c);
+
+            SharedMath::ASSERT_DMAT3(cpuHess.m, gpuHess.m, 1e-5);
+        }
     }
-
-
-    settings.doInerta = true;
-
-    hmodule->CpuHessians(settings);
-    bm->getData(hmodule->GrabTmpHessian(), cpuHessians);
-    hmodule->GpuHessians(settings);
-    bm->getData(hmodule->GrabTmpHessian(), gpuHessians);
-
-    for(int i = 0; i < cpuHessians.size(); i++){
-        idmat3 Hcpu = cpuHessians[i];
-        idmat3 Hgpu = gpuHessians[i];
-
-        SharedMath::ASSERT_DMAT3(Hcpu.m, Hgpu.m, kAccuracy);
-        ASSERT_EQ(Hcpu.r, Hgpu.r);
-        ASSERT_EQ(Hcpu.c, Hgpu.c);
-    }
-
 }
 
 
 
+
+TEST_F(TestHessianModule, MatchSystemContraction)
+{
+    // todo: note: important: this seems much less accurate then cpu gradients, and the potentials
+    constexpr double kAccuracy = 1e-5;
+
+    auto data = SharedMath::CreateUniformGrid(3, 5.0);
+
+    const auto& bm = solver->BufferManager();
+
+    SharedMath::SetSystemData(solver.get(), data);
+
+    std::vector<idmat3> cpuExpandedHessians;
+    std::vector<idmat3> gpuExpandedHessians;
+    std::vector<idmat3> cpuCompactedHessians;
+    std::vector<idmat3> gpuCompactedHessians;
+
+    // all terms
+    SimulationSettings settings;
+
+    const std::string kCOMPACT_HESSIAN_TEST = "testCompactHessian";
+    const std::string kEXPANDED_HESSIAN_TEST = "testExpandedHessian";
+
+    cpuExpandedHessians = hmodule->CpuHessians(settings);
+    cpuCompactedHessians = hmodule->ContractHessiansCpu(cpuExpandedHessians);
+
+    hmodule->GpuHessians(settings, kEXPANDED_HESSIAN_TEST);
+    hmodule->ContractHessians(kEXPANDED_HESSIAN_TEST, kCOMPACT_HESSIAN_TEST);
+    bm->getData(kEXPANDED_HESSIAN_TEST, gpuExpandedHessians);
+    bm->getData(kCOMPACT_HESSIAN_TEST, gpuCompactedHessians);
+
+    LOG_INFO() << cpuCompactedHessians.size();
+    LOG_INFO() << gpuCompactedHessians.size();
+    ASSERT_TRUE(MatricesEqual(cpuExpandedHessians, gpuExpandedHessians, "Match expansion error", false));
+    ASSERT_TRUE(MatricesEqual(cpuCompactedHessians, gpuCompactedHessians, "Match compaction error", true));
+
+    
+}
+
+
+TEST_F(TestHessianModule, MatchSystemToggles)
+{
+    // todo: note: important: this seems much less accurate then cpu gradients, and the potentials
+    constexpr double kAccuracy = 1e-5;
+
+    auto data = SharedMath::CreateUniformGrid(3, 5.0);
+
+    const auto& bm = solver->BufferManager();
+
+    SharedMath::SetSystemData(solver.get(), data);
+
+    std::vector<idmat3> cpuExpandedHessians;
+    std::vector<idmat3> gpuExpandedHessians;
+    std::vector<idmat3> cpuCompactedHessians;
+    std::vector<idmat3> gpuCompactedHessians;
+
+    // all terms
+    SimulationSettings settings;
+
+    
+
+    const std::string kCOMPACT_HESSIAN_TEST = "testCompactHessian";
+    const std::string kEXPANDED_HESSIAN_TEST = "testExpandedHessian";
+
+    {
+        settings.doGravity = true;
+        settings.doInerta = true;
+        settings.doGroundField = true;
+        settings.doSprings = true;
+        settings.doVolume = true;
+
+        cpuExpandedHessians = hmodule->CpuHessians(settings);
+        cpuCompactedHessians = hmodule->ContractHessiansCpu(cpuExpandedHessians);
+
+        hmodule->GpuHessians(settings, kEXPANDED_HESSIAN_TEST);
+        hmodule->ContractHessians(kEXPANDED_HESSIAN_TEST, kCOMPACT_HESSIAN_TEST);
+        bm->getData(kEXPANDED_HESSIAN_TEST, gpuExpandedHessians);
+        bm->getData(kCOMPACT_HESSIAN_TEST, gpuCompactedHessians);
+
+        ASSERT_TRUE(MatricesEqual(cpuExpandedHessians, gpuExpandedHessians, "Match expansion error", false));
+        ASSERT_TRUE(MatricesEqual(cpuCompactedHessians, gpuCompactedHessians, "Match compaction error", true));
+    }
+
+    
+    {
+        settings.doGravity = false;
+        settings.doInerta = true;
+        settings.doGroundField = true;
+        settings.doSprings = true;
+        settings.doVolume = true;
+
+        cpuExpandedHessians = hmodule->CpuHessians(settings);
+        cpuCompactedHessians = hmodule->ContractHessiansCpu(cpuExpandedHessians);
+
+        hmodule->GpuHessians(settings, kEXPANDED_HESSIAN_TEST);
+        hmodule->ContractHessians(kEXPANDED_HESSIAN_TEST, kCOMPACT_HESSIAN_TEST);
+        bm->getData(kEXPANDED_HESSIAN_TEST, gpuExpandedHessians);
+        bm->getData(kCOMPACT_HESSIAN_TEST, gpuCompactedHessians);
+
+        ASSERT_TRUE(MatricesEqual(cpuExpandedHessians, gpuExpandedHessians, "Match expansion error", false));
+        ASSERT_TRUE(MatricesEqual(cpuCompactedHessians, gpuCompactedHessians, "Match compaction error", true));
+    }
+
+    {
+        settings.doGravity = true;
+        settings.doInerta = false;
+        settings.doGroundField = true;
+        settings.doSprings = true;
+        settings.doVolume = true;
+
+        cpuExpandedHessians = hmodule->CpuHessians(settings);
+        cpuCompactedHessians = hmodule->ContractHessiansCpu(cpuExpandedHessians);
+
+        hmodule->GpuHessians(settings, kEXPANDED_HESSIAN_TEST);
+        hmodule->ContractHessians(kEXPANDED_HESSIAN_TEST, kCOMPACT_HESSIAN_TEST);
+        bm->getData(kEXPANDED_HESSIAN_TEST, gpuExpandedHessians);
+        bm->getData(kCOMPACT_HESSIAN_TEST, gpuCompactedHessians);
+
+        ASSERT_TRUE(MatricesEqual(cpuExpandedHessians, gpuExpandedHessians, "Match expansion error", false));
+        ASSERT_TRUE(MatricesEqual(cpuCompactedHessians, gpuCompactedHessians, "Match compaction error", true));
+    }
+
+    {
+        settings.doGravity = true;
+        settings.doInerta = true;
+        settings.doGroundField = false;
+        settings.doSprings = true;
+        settings.doVolume = true;
+
+        cpuExpandedHessians = hmodule->CpuHessians(settings);
+        cpuCompactedHessians = hmodule->ContractHessiansCpu(cpuExpandedHessians);
+
+        hmodule->GpuHessians(settings, kEXPANDED_HESSIAN_TEST);
+        hmodule->ContractHessians(kEXPANDED_HESSIAN_TEST, kCOMPACT_HESSIAN_TEST);
+        bm->getData(kEXPANDED_HESSIAN_TEST, gpuExpandedHessians);
+        bm->getData(kCOMPACT_HESSIAN_TEST, gpuCompactedHessians);
+
+        ASSERT_TRUE(MatricesEqual(cpuExpandedHessians, gpuExpandedHessians, "Match expansion error", false));
+        ASSERT_TRUE(MatricesEqual(cpuCompactedHessians, gpuCompactedHessians, "Match compaction error", true));
+    }
+
+    {
+        settings.doGravity = true;
+        settings.doInerta = true;
+        settings.doGroundField = true;
+        settings.doSprings = false;
+        settings.doVolume = true;
+
+        cpuExpandedHessians = hmodule->CpuHessians(settings);
+        cpuCompactedHessians = hmodule->ContractHessiansCpu(cpuExpandedHessians);
+
+        hmodule->GpuHessians(settings, kEXPANDED_HESSIAN_TEST);
+        hmodule->ContractHessians(kEXPANDED_HESSIAN_TEST, kCOMPACT_HESSIAN_TEST);
+        bm->getData(kEXPANDED_HESSIAN_TEST, gpuExpandedHessians);
+        bm->getData(kCOMPACT_HESSIAN_TEST, gpuCompactedHessians);
+
+        ASSERT_TRUE(MatricesEqual(cpuExpandedHessians, gpuExpandedHessians, "Match expansion error", false));
+        ASSERT_TRUE(MatricesEqual(cpuCompactedHessians, gpuCompactedHessians, "Match compaction error", true));
+    }
+
+    {
+        settings.doGravity = true;
+        settings.doInerta = true;
+        settings.doGroundField = true;
+        settings.doSprings = true;
+        settings.doVolume = false;
+
+        cpuExpandedHessians = hmodule->CpuHessians(settings);
+        cpuCompactedHessians = hmodule->ContractHessiansCpu(cpuExpandedHessians);
+
+        hmodule->GpuHessians(settings, kEXPANDED_HESSIAN_TEST);
+        hmodule->ContractHessians(kEXPANDED_HESSIAN_TEST, kCOMPACT_HESSIAN_TEST);
+        bm->getData(kEXPANDED_HESSIAN_TEST, gpuExpandedHessians);
+        bm->getData(kCOMPACT_HESSIAN_TEST, gpuCompactedHessians);
+
+        ASSERT_TRUE(MatricesEqual(cpuExpandedHessians, gpuExpandedHessians, "Match expansion error", false));
+        ASSERT_TRUE(MatricesEqual(cpuCompactedHessians, gpuCompactedHessians, "Match compaction error", true));
+    }
+    
+    
+}
 

@@ -51,12 +51,12 @@ bool FemLoader::TransferToSimulation(const FemData* femData, bodyid* outLoadedBo
     std::vector<particleinfo> infos = femData->Infos();
     std::vector<distanceconstraint> distances = femData->Distances();
 
-    bool randomVelicty = false;
+    bool randomVelicty = true;
     if(randomVelicty){
         for(int i = 0; i < initialVelocities.size(); i++){
             initialVelocities[i] = 
-                //float3(0, -99,0) ; 
-                randomVelocity(0.10);
+                float3(0, -1,0) ; 
+                //randomVelocity(0.10);
                 //float3(0);
         }
     }
@@ -85,61 +85,15 @@ bool FemLoader::TransferToSimulation(const FemData* femData, bodyid* outLoadedBo
         }
     }
 
-    const int bodyIndex = solver->GetLoadedBodies().size();
 
-
-    const int particleStart = solver->NumVertices();
-
-    const int distanceStart = solver->NumDistances();
-
-    const int particleCount = static_cast<int>(initialPositions.size());
-    const int distanceCount = static_cast<int>(distances.size());
-
-    const int particleEnd = particleStart + particleCount;
-    const int distanceEnd = distanceStart + distanceCount;
+    int bodyId = solver->GetLoadedBodies().size();
 
     for (particleinfo& info : infos)
     {
         info.SetDynamic(true);
-        info.SetBodyIndex(bodyIndex);
+        info.SetBodyIndex(bodyId);
         info.SetMass(1);
     }
-
-    /*if(bodyIndex == 1){
-        for(int i = 0; i < infos.size(); i++){
-            infos[i].SetDynamic(false);
-        }
-    }*/
-
-    GlobalizeEdgeIndices(distances, particleStart);
-
-    bool error = false;
-    for(const distanceconstraint& dc : distances){
-        if(dc.indexA < 0 || dc.indexA >= particleEnd || dc.indexB < 0 || dc.indexB >= particleEnd){
-            std::cerr << "distance constraint indexing is invalid!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!" << std::endl;
-            error = true;
-        }
-    }
-
-    if(error){
-        std::cerr << "distance constraint indexing is invalid!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!" << std::endl;
-        return false;
-    }
-
-    bodyid result;
-
-    result.particleRange = int2(
-        particleStart,
-        particleEnd
-    );
-
-    result.distanceRange = int2(
-        distanceStart,
-        distanceEnd
-    );
-
-    result.volumeRange = int2(0, 0);
-    result.bodyNumber = bodyIndex;
 
 
     // TRIANGLES
@@ -170,7 +124,6 @@ bool FemLoader::TransferToSimulation(const FemData* femData, bodyid* outLoadedBo
         triangles.push_back(triangle(a,b,c));
     }
 
-    GlobalizeTriangleIndices(triangles, particleStart);
 
     // EDGES
     std::vector<edge> edges;
@@ -179,32 +132,26 @@ bool FemLoader::TransferToSimulation(const FemData* femData, bodyid* outLoadedBo
         edges.push_back(edge(dc.indexA, dc.indexB));
     }
 
-    error = false;
-    for(const edge& e : edges){
-        if(e.a < 0 || e.a >= particleEnd || e.b < 0 || e.b >= particleEnd){
-            std::cerr << "edge indexing is invalid!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!" << std::endl;
-            error = true;
-        }
-    }
-
-    if(error){
-        std::cerr << "edge indexing is invalid!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!" << std::endl;
-        return false;
-    }
-
     std::vector<tetrahedron> tetrahedrons =
         ReconstructTetrahedrons(
             distances,
             initialPositions,
-            particleStart
+            0
         );
 
 
-    solver->AddBody(result, initialPositions, initialVelocities, distances, tetrahedrons, triangles, edges, infos);
+    bodyid bid = solver->AddBody(
+        initialPositions, 
+        initialVelocities, 
+        distances, 
+        tetrahedrons, 
+        triangles,
+        edges, 
+        infos);
 
 
     if(outLoadedBody){
-        *outLoadedBody = result;
+        *outLoadedBody = bid;
     }
 
     return true;

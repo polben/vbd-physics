@@ -152,7 +152,7 @@ add_library(corelibs
     # algorithm
     src/compute_backend/solvers/ipc/algorithm/src/sparse_matrix_vector.cpp
     src/compute_backend/solvers/ipc/algorithm/src/base_algorithm.cpp
-    src/compute_backend/solvers/ipc/algorithm/src/conjugate_minimizer.cpp
+    src/compute_backend/solvers/ipc/algorithm/src/linearizer.cpp
     src/compute_backend/solvers/ipc/algorithm/src/barzilai_borwein_minimizer.cpp
     src/compute_backend/solvers/ipc/algorithm/src/gradient_descent_minimizer.cpp
 
@@ -397,7 +397,7 @@ add_executable(unit_tests
     src/compute_backend/solvers/ipc/core/test/test_ipc_solver.cpp
 
     # algorithm
-    src/compute_backend/solvers/ipc/algorithm/test/test_conjugate_minimizer.cpp
+    src/compute_backend/solvers/ipc/algorithm/test/test_linearizer_minimizer.cpp
     src/compute_backend/solvers/ipc/algorithm/test/test_sparse_matrix_vector.cpp
 )
 

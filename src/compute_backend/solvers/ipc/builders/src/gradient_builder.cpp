@@ -115,10 +115,16 @@ void GradientBuilder::GpuGradients(const SimulationSettings& stepSettings){
         Dispatcher()->Dispatch("gradient_tetrahedral.comp", tetrahedralGradientConfig);
     }
 
-    std::string RANGES;
-    std::string PERMUTATION;
+    std::string RANGES = "gradientBuilderGpuGradientRanges";
+    std::string PERMUTATION = "gradientBuilderGradientPermuation";
     int numRanges;
-    ComputeUtilities::RangeContraction(kNODE_IDX_BUFFER, &RANGES, &numRanges, Dispatcher(), &PERMUTATION);
+    
+    ComputeUtilities::RangeContraction(
+        kNODE_IDX_BUFFER, 
+        RANGES, 
+        PERMUTATION, 
+        &numRanges, 
+        Dispatcher());
 
     ComputeUtilities::ensureBuffer<dvec3>(GrabGradient(), numnodes, BufferManager());
     ContractGradients(GrabTempGradient(), PERMUTATION, RANGES, GrabGradient());

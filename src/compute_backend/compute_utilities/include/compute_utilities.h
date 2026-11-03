@@ -38,9 +38,72 @@ class ComputeUtilities{
 
 public:
 
-static void RangeContraction(std::string& SORT_KEYS, std::string* OUT_RANGES, int* OUT_NUM_RANGES, ComputeDispatcher* dispatcher,
-    std::string* OUT_PERMUTATION = nullptr,
-    std::string* OUT_RANGE_FLAGS = nullptr,
+#include <vector>
+#include <algorithm>
+#include <numeric>
+#include <string>
+
+static void RangeContractionCPU(
+    const std::vector<unsigned int>& keys,
+    std::vector<range>& outRanges,
+    std::vector<unsigned int>& outPermutation
+) {
+    const size_t numKeys = keys.size();
+
+    outRanges.clear();
+    outPermutation.resize(numKeys);
+
+    if (numKeys == 0) {
+        return;
+    }
+
+    // Initialize permutation with original input indices.
+    std::iota(
+        outPermutation.begin(),
+        outPermutation.end(),
+        0u
+    );
+
+    // Stable sort indices based on their corresponding keys.
+    std::stable_sort(
+        outPermutation.begin(),
+        outPermutation.end(),
+        [&keys](unsigned int a, unsigned int b) {
+            return keys[a] < keys[b];
+        }
+    );
+
+    // Construct ranges of consecutive equal keys.
+    unsigned int rangeStart = 0;
+    unsigned int currentKey = keys[outPermutation[0]];
+
+    for (unsigned int i = 1; i < numKeys; ++i) {
+        unsigned int key = keys[outPermutation[i]];
+
+        if (key != currentKey) {
+            outRanges.push_back({
+                currentKey,
+                rangeStart,
+                i
+            });
+
+            currentKey = key;
+            rangeStart = i;
+        }
+    }
+
+    // Append the final range.
+    outRanges.push_back({
+        currentKey,
+        rangeStart,
+        static_cast<unsigned int>(numKeys)
+    });
+}
+
+
+static void RangeContraction(const std::string& SORT_KEYS, const std::string& OUT_RANGES, const std::string& OUT_PERMUTATION, int* OUT_NUM_RANGES, ComputeDispatcher* dispatcher,
+    // note: todo: if you read this make sure to copy it immediately
+    std::string* OUT_RANGE_FLAGS = nullptr, // otherwise it will update on the next range contraction call
     std::string* OUT_RANGE_FLAG_PREFIXES = nullptr,
     std::string* OUT_RANGE_STARTS = nullptr
 ){
@@ -49,15 +112,12 @@ static void RangeContraction(std::string& SORT_KEYS, std::string* OUT_RANGES, in
 
     int numKeys = bm->NumElements(SORT_KEYS);
 
-    std::string PERMUTATION = "rangeContractionOrdering";
-    if(OUT_PERMUTATION){
-        *OUT_PERMUTATION = PERMUTATION;
-    }
+    ComputeUtilities::ensureBuffer<unsigned int>(OUT_PERMUTATION, numKeys, bm);
+    ComputeUtilities::IndexBuffer(OUT_PERMUTATION, dispatcher);
 
-    ComputeUtilities::ensureBuffer<unsigned int>(PERMUTATION, numKeys, bm);
-    ComputeUtilities::IndexBuffer(PERMUTATION, dispatcher);
-
-    ComputeUtilities::Radix(SORT_KEYS, PERMUTATION, dispatcher, numKeys);
+    std::string nonConstKeysApiComp = SORT_KEYS;
+    std::string nonConstPermuationApiComp = OUT_PERMUTATION;
+    ComputeUtilities::Radix(nonConstKeysApiComp, nonConstPermuationApiComp, dispatcher, numKeys);
 
     std::string RANGE_FLAGS = "rangeContractionRangeFlags";
     if(OUT_RANGE_FLAGS){
@@ -123,19 +183,16 @@ static void RangeContraction(std::string& SORT_KEYS, std::string* OUT_RANGES, in
     scatterRowStartsConfig.Uniform("numKeys", (unsigned int)numKeys);
     dispatcher->Dispatch("scatter_ranges.comp", scatterRowStartsConfig);
 
-    std::string RANGES = "rangeContractionRanges";
-    if(OUT_RANGES){
-        *OUT_RANGES = RANGES;
-    }
+    // note: use the input buffer, dont hardcode range buffer
 
     // construct row ranges
     // (0,0,3), (2,3,4), (3,4,5), (9,5,...), ... 
-    ComputeUtilities::ensureBuffer<range>(RANGES, numRanges, bm);
+    ComputeUtilities::ensureBuffer<range>(OUT_RANGES, numRanges, bm);
 
     DispatchConfig constructRangeConfig(numRanges);
     constructRangeConfig.Buffer(RANGE_STARTS);
     constructRangeConfig.Buffer(SORT_KEYS);
-    constructRangeConfig.Buffer(RANGES);
+    constructRangeConfig.Buffer(OUT_RANGES);
     constructRangeConfig.Uniform("numKeys", (unsigned int)numKeys);
     constructRangeConfig.Uniform("numRanges", (unsigned int)numRanges);
     dispatcher->Dispatch("construct_ranges.comp", constructRangeConfig);

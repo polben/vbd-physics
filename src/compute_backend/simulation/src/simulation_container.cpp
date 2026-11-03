@@ -6,12 +6,14 @@
 #include "fem_loader.h"
 #include "fem_loader.h"
 #include "graphics_data.h"
+#include "ipc_potentials.h"
 #include "ipc_solver.h"
 #include "logging.h"
 #include "mesh_binder.h"
 #include "opengl_context.h"
 #include "scalars_math.h"
 #include "simulation_interaction.h"
+#include "simulation_settings.h"
 #include "user_input.h"
 #include <memory>
 #include <vector>
@@ -32,7 +34,7 @@ SimulationContainer::~SimulationContainer(){
 }
 
 // -1 for infinite
-int maxSteps = 20;
+int maxSteps = -1;
 
 
 void SimulationContainer::NextFrame(SimulationSettings& stepSettings, const UserInput* userInput){
@@ -119,6 +121,18 @@ GraphicsData SimulationContainer::GetGraphicsData(){
             float3 v1 = outPositions[tet.v1];
             float3 v2 = outPositions[tet.v2];
             float3 v3 = outPositions[tet.v3];
+
+            double vol = SharedMath::signed_tetrahedron_volume(
+                dvec3(v0.x, v0.y, v0.z),
+                dvec3(v1.x, v1.y, v1.z),
+                dvec3(v2.x, v2.y, v2.z),
+                dvec3(v3.x, v3.y, v3.z)
+            );
+
+
+            if(vol > SimulationSettings::volumebarrierepsilon){
+                continue;
+            }
 
             float3 dx = float3(1.3, 0, 0);
             simulationVisuals.addLine(v0 + dx, v1 + dx, Colors::Blue);

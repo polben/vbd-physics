@@ -21,7 +21,7 @@ public:
     virtual std::vector<dvec3> GrabNodes() const = 0;
     std::vector<spring> GrabSprings() const;
 
-    void AddBody(const bodyid& bodyId, 
+    bodyid AddBody(
         const std::vector<float3> positions, const std::vector<float3> velocities,
         const std::vector<distanceconstraint>& springs, const std::vector<tetrahedron>& tetras,
         const std::vector<triangle>& triangleIndices, const std::vector<edge>& edges,

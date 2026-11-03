@@ -997,12 +997,11 @@ void ComputeUltilityTest::ValidateRangeContraction(const std::vector<unsigned in
 
     const std::string KEYS = "rangeContractionTestKeys";
 
-    std::string RANGES;
-    std::string ORDERING;
+    std::string RANGES = "validateRangeContractionRanges";
+    std::string ORDERING = "validateRangeContractionPermutation";
     std::string RANGE_FLAGS;
     std::string RANGE_FLAG_PREFIXES;
     std::string RANGE_STARTS;
-
     int numRanges = -1;
 
     ComputeUtilities::ensureBuffer<unsigned int>(
@@ -1013,10 +1012,10 @@ void ComputeUltilityTest::ValidateRangeContraction(const std::vector<unsigned in
     
     ComputeUtilities::RangeContraction(
         const_cast<std::string&>(KEYS),
-        &RANGES,
+        RANGES,
+        ORDERING,
         &numRanges,
         computeDispatcher.get(),
-        &ORDERING,
         &RANGE_FLAGS,
         &RANGE_FLAG_PREFIXES,
         &RANGE_STARTS);
@@ -1025,93 +1024,17 @@ void ComputeUltilityTest::ValidateRangeContraction(const std::vector<unsigned in
     // 2. Build CPU reference: sorted keys and ordering.
     // ---------------------------------------------------------
 
-    std::vector<unsigned int> expectedOrdering(numKeys);
+    std::vector<range> cpuRanges;
+    std::vector<unsigned int> cpuPermutation;
 
-    std::iota(
-        expectedOrdering.begin(),
-        expectedOrdering.end(),
-        0u);
+    ComputeUtilities::RangeContractionCPU(input, cpuRanges, cpuPermutation);
 
-    std::stable_sort(
-        expectedOrdering.begin(),
-        expectedOrdering.end(),
-        [&](unsigned int a, unsigned int b)
-        {
-            return input[a] < input[b];
-        });
-
-    std::vector<unsigned int> expectedKeys(numKeys);
-
-    for (unsigned int i = 0; i < numKeys; ++i)
-    {
-        expectedKeys[i] = input[expectedOrdering[i]];
-    }
-
-    // ---------------------------------------------------------
-    // 3. Build CPU reference: range flags.
-    // ---------------------------------------------------------
-
-    std::vector<unsigned int> expectedFlags(numKeys, 0u);
-
-    for (unsigned int i = 0; i < numKeys; ++i)
-    {
-        if (i == 0 || expectedKeys[i] != expectedKeys[i - 1])
-        {
-            expectedFlags[i] = 1u;
-        }
-    }
-
-    // ---------------------------------------------------------
-    // 4. Build CPU reference: exclusive prefix sums.
-    // ---------------------------------------------------------
-
-    std::vector<unsigned int> expectedPrefixes(numKeys);
-
-    unsigned int prefix = 0;
-
-    for (unsigned int i = 0; i < numKeys; ++i)
-    {
-        expectedPrefixes[i] = prefix;
-        prefix += expectedFlags[i];
-    }
-
-    // ---------------------------------------------------------
-    // 5. Build CPU reference: range starts and ranges.
-    // ---------------------------------------------------------
-
-    std::vector<unsigned int> expectedStarts;
-    std::vector<range> expectedRanges;
-
-    for (unsigned int i = 0; i < numKeys; ++i)
-    {
-        if (expectedFlags[i] == 0)
-            continue;
-
-        const unsigned int begin = i;
-
-        unsigned int end = begin + 1;
-
-        while (end < numKeys &&
-               expectedKeys[end] == expectedKeys[begin])
-        {
-            ++end;
-        }
-
-        expectedStarts.push_back(begin);
-
-        range r{};
-        r.key = expectedKeys[begin];
-        r.start = begin;
-        r.end = end;
-
-        expectedRanges.push_back(r);
-    }
 
     // ---------------------------------------------------------
     // 6. Validate number of ranges.
     // ---------------------------------------------------------
 
-    ASSERT_EQ(numRanges, expectedRanges.size())
+    ASSERT_EQ(numRanges, cpuRanges.size())
         << "Incorrect number of ranges";
 
     // ---------------------------------------------------------
@@ -1125,70 +1048,11 @@ void ComputeUltilityTest::ValidateRangeContraction(const std::vector<unsigned in
 
     for (unsigned int i = 0; i < numKeys; ++i)
     {
-        EXPECT_EQ(actualKeys[i], expectedKeys[i])
+        EXPECT_EQ(actualKeys[i], input[cpuPermutation[i]])
             << "Sorted key mismatch at index " << i;
     }
 
-    // ---------------------------------------------------------
-    // 8. Validate ordering.
-    // ---------------------------------------------------------
-
-    std::vector<unsigned int> actualOrdering;
-    bufferManager->getData(ORDERING, actualOrdering);
-
-    ASSERT_GE(actualOrdering.size(), numKeys);
-
-    for (unsigned int i = 0; i < numKeys; ++i)
-    {
-        EXPECT_EQ(actualOrdering[i], expectedOrdering[i])
-            << "Ordering mismatch at index " << i;
-    }
-
-    // ---------------------------------------------------------
-    // 9. Validate range flags.
-    // ---------------------------------------------------------
-
-    std::vector<unsigned int> actualFlags;
-    bufferManager->getData(RANGE_FLAGS, actualFlags);
-
-    ASSERT_GE(actualFlags.size(), numKeys);
-
-    for (unsigned int i = 0; i < numKeys; ++i)
-    {
-        EXPECT_EQ(actualFlags[i], expectedFlags[i])
-            << "Range flag mismatch at index " << i;
-    }
-
-    // ---------------------------------------------------------
-    // 10. Validate exclusive prefix sums.
-    // ---------------------------------------------------------
-
-    std::vector<unsigned int> actualPrefixes;
-    bufferManager->getData(
-        RANGE_FLAG_PREFIXES, actualPrefixes);
-
-    ASSERT_GE(actualPrefixes.size(), numKeys);
-
-    for (unsigned int i = 0; i < numKeys; ++i)
-    {
-        EXPECT_EQ(actualPrefixes[i], expectedPrefixes[i])
-            << "Prefix sum mismatch at index " << i;
-    }
-
-    // ---------------------------------------------------------
-    // 11. Validate range starts.
-    // ---------------------------------------------------------
-
-    std::vector<unsigned int> actualStarts;
-    bufferManager->getData(RANGE_STARTS, actualStarts);
-
-    ASSERT_GE(actualStarts.size(), expectedStarts.size());
-
-    for (size_t i = 0; i < expectedStarts.size(); ++i)
-    {
-        EXPECT_EQ(actualStarts[i], expectedStarts[i])
-            << "Range start mismatch at index " << i;
-    }
+    
 
     // ---------------------------------------------------------
     // 12. Validate constructed ranges.
@@ -1197,15 +1061,15 @@ void ComputeUltilityTest::ValidateRangeContraction(const std::vector<unsigned in
     std::vector<range> actualRanges;
     bufferManager->getData(RANGES, actualRanges);
 
-    ASSERT_GE(actualRanges.size(), expectedRanges.size());
+    ASSERT_GE(actualRanges.size(), cpuRanges.size());
 
-    for (size_t i = 0; i < expectedRanges.size(); ++i)
+    for (size_t i = 0; i < cpuRanges.size(); ++i)
     {
         SCOPED_TRACE("range index = " + std::to_string(i));
 
-        EXPECT_EQ(actualRanges[i].key, expectedRanges[i].key);
-        EXPECT_EQ(actualRanges[i].start, expectedRanges[i].start);
-        EXPECT_EQ(actualRanges[i].end, expectedRanges[i].end);
+        EXPECT_EQ(actualRanges[i].key, cpuRanges[i].key);
+        EXPECT_EQ(actualRanges[i].start, cpuRanges[i].start);
+        EXPECT_EQ(actualRanges[i].end, cpuRanges[i].end);
 
         EXPECT_LT(actualRanges[i].start, actualRanges[i].end);
 

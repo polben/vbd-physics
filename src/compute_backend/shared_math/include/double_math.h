@@ -125,7 +125,6 @@ public:
         );
     }
 
-
     static bool isPD(const dmat3& m, double eps = 1e-12)
     {
         // Check for finite entries.
@@ -213,6 +212,8 @@ public:
     dmat3 operator-(const dmat3& mOther);
     dmat3 operator+(const dmat3& mOther);
 
+    
+
     dmat3 operator*(const dmat3& mOther) {
         dmat3 result(dvec3(0.0, 0.0, 0.0),
                     dvec3(0.0, 0.0, 0.0),
@@ -229,7 +230,41 @@ public:
         return result;
     }
 
+    dmat3 operator*(const dmat3& mOther) const{
+        dmat3 result(dvec3(0.0, 0.0, 0.0),
+                    dvec3(0.0, 0.0, 0.0),
+                    dvec3(0.0, 0.0, 0.0));
+
+        for (std::size_t r = 0; r < 3; ++r) {
+            for (std::size_t c = 0; c < 3; ++c) {
+                for (std::size_t k = 0; k < 3; ++k) {
+                    result(r, c) += (*this)(r, k) * mOther(k, c);
+                }
+            }
+        }
+
+        return result;
+    }
+
+    
+
 };
+
+inline bool operator==(dmat3 m1, dmat3 m2){
+    double kTol = 1e-4;
+    
+    for(int i = 0; i < 3; i++){
+        for(int j = 0; j < 3; j++){
+            double diff = std::abs(m1[i][j] - m2[i][j]);
+            if(diff > kTol){
+                return false;
+            }
+        }
+    }
+
+
+    return true;
+}
 
 dmat3 operator*(const dmat3& m, const double& scalar);
 dmat3 operator*(const double& scalar, const dmat3& m);
@@ -419,6 +454,7 @@ struct alignas(32) idmat3 {
     dmat3 m;
     unsigned int r;
     unsigned int c;
+    unsigned int elementId;
 
     static unsigned int hash(unsigned int row, unsigned int column) {
         const unsigned int maxval = 65534; // note: max number of nodes is 65k...
@@ -438,6 +474,7 @@ static_assert(sizeof(idmat3) == 128);
 static_assert(offsetof(idmat3, m) == 0);
 static_assert(offsetof(idmat3, r) == 96);
 static_assert(offsetof(idmat3, c) == 100);
+static_assert(offsetof(idmat3, elementId) == 104);
 
 struct dvec3x2{
     dvec3 e0;

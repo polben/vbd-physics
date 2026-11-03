@@ -11,7 +11,7 @@ layout(std430, binding = 0) readonly buffer Residual
 
 layout(std430, binding = 1) readonly buffer Direction
 {
-    dmat3 inverseDiagonal[];
+    idmat3 inverseDiagonal[];
 };
 
 layout(std430, binding = 2) writeonly buffer Gradient
@@ -29,7 +29,7 @@ void main()
     }
 
     dvec3 dir = direction[idx];
-    dmat3 invM = inverseDiagonal[idx];
+    dmat3 invM = inverseDiagonal[idx].m;
 
     transformedDirection[idx] = invM * dir; 
 }

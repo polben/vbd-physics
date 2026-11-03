@@ -9,30 +9,17 @@ layout(std430, binding = 0) readonly buffer RHS
     dvec3 rhs[];
 };
 
-layout(std430, binding = 1) readonly buffer InvDiag
-{
-    dmat3 invDiag[];
-};
-
-layout(std430, binding = 2) writeonly buffer DX
+layout(std430, binding = 1) writeonly buffer DX
 {
     dvec3 dx[];
 };
 
-layout(std430, binding = 3) writeonly buffer Z
-{
-    dvec3 z[];
-};
-
-layout(std430, binding = 4) writeonly buffer P
-{
-    dvec3 p[];
-};
-
-layout(std430, binding = 5) writeonly buffer R
+layout(std430, binding = 2) writeonly buffer Z
 {
     dvec3 r[];
 };
+
+
 
 void main()
 {
@@ -47,7 +34,5 @@ void main()
     dx[idx] = dvec3(0);
     r[idx] = rh;
 
-    dvec3 zInv = invDiag[idx] * rh;
-    z[idx] = zInv;  
-    p[idx] = zInv;
+
 }

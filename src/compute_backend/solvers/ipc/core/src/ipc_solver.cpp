@@ -3,7 +3,7 @@
 #include "barzilai_borwein_minimizer.h"
 #include "compute_buffer_manager.h"
 #include "compute_utilities.h"
-#include "conjugate_minimizer.h"
+#include "linearizer.h"
 #include "double_math.h"
 #include "gradient_builder.h"
 #include "gradient_descent_minimizer.h"
@@ -16,10 +16,12 @@
 #include <iomanip>
 #include <limits>
 #include <memory>
+#include <stdexcept>
 #include <vector>
 #include "logging.h"
 #include "simulation_settings.h"
 #include "solver_module.h"
+#include "sparse_matrix_vector.h"
 #include "time_of_inversion.h"
 
 
@@ -57,13 +59,19 @@ IpcSolver::IpcSolver(OpenglContext* ctx) : SolverBase(ctx){
     std::cerr << std::fixed << std::setprecision(32);
 
 
+    bool loadMesh = false;
+    if(loadMesh){
+        bodyid bodyId;
+        loadTetMesh(SimulationContainer::kTestMeshName, bodyId, 
+            float3(0, 2, 0), quaternion::fromAxisAngle(float3::Z, 0.0));
+    }
 }
 
-double minVolume = 99999.0;
-double maxFrameDur = 0.0;
 
 void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugData){
    
+    // todo: reorder nodes for hessian, pipelined cg, spd projection, Ax=b
+
     const auto start = std::chrono::steady_clock::now();
 
     if(currentStatus != SolverStatus::SUCCESS){
@@ -103,7 +111,39 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
         const std::string DESCENT_DIRECTION = "ipcSolverNegativeIpcGradient";
         gradientBuilder->Negate(GRADIENT, DESCENT_DIRECTION);
 
-        hessianModule->GpuHessians(stepSettings);
+        const std::string kTMP_COMPACT_PRECONDITIONER = "ipcSolverTmpCompactPreconditioner";
+        const std::string kTMP_LU = "ipcSolverTmpLu";
+        const std::string kCOMPACT_HESSIANS = "ipcSolverCompactHessians";
+        const std::string kEXPANDED_HESSIANS = "ipcSolverExpandedHessians";
+
+        bool gpuHessians = true;
+        
+        if(gpuHessians){
+            hessianModule->GpuHessians(stepSettings, kEXPANDED_HESSIANS);
+            hessianModule->ContractHessians(kEXPANDED_HESSIANS, kCOMPACT_HESSIANS);
+            hessianModule->GpuInverseDiagonal(numElements, kCOMPACT_HESSIANS, kTMP_COMPACT_PRECONDITIONER);
+            hessianModule->GpuLUFactorize(kCOMPACT_HESSIANS, kTMP_LU);
+        }else{
+            auto elementHessians = hessianModule->CpuHessians(stepSettings);
+            ComputeUtilities::ensureBuffer<idmat3>(kEXPANDED_HESSIANS, elementHessians.size(), BufferManager());
+            BufferManager()->setData(kEXPANDED_HESSIANS, elementHessians);
+
+            const auto& compactHessian = hessianModule->ContractHessiansCpu(elementHessians);
+
+            // note: todo: unified buffer type for cpu and gpu buffers
+            ComputeUtilities::ensureBuffer<idmat3>(kCOMPACT_HESSIANS, compactHessian.size(), BufferManager());
+            BufferManager()->setData(kCOMPACT_HESSIANS, compactHessian);
+            
+        }
+
+        static bool snapshot = false;
+        if(!snapshot){
+            snapshot = true;
+            std::vector<idmat3> hessians;
+            BufferManager()->getData(kEXPANDED_HESSIANS, hessians);
+            LOG_WARN() << "[IpcSolver::Integrate] created sparsity snapshot";
+            hessianModule->CreateHessianImage(hessians);
+        }
 
         // Hdx = -g, conjugate gradients
         std::string NEWTON_DIRECTION = conjugateGradientMinimizer->GetDX();
@@ -111,14 +151,86 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
         SolutionStatus solutionStatus;
         unsigned int cgIterations = 0;
         
-        if(usePCG){
-            hessianModule->GpuInverseDiagonal(numElements, hessianModule->GrabCompactHessian());
-            solutionStatus = conjugateGradientMinimizer->SolvePCG(hessianModule->GrabCompactHessian(), 
-                hessianModule->GrabInverseDiagonal(), DESCENT_DIRECTION,
-                1e-8, 2000, &cgIterations);
-        }else{
-            solutionStatus = conjugateGradientMinimizer->SolveFused(hessianModule->GrabCompactHessian(), DESCENT_DIRECTION,
-                1e-8, 3000, &cgIterations);
+        switch(cgStrategy){
+            case CGStrategy::CG: {
+
+                solutionStatus = conjugateGradientMinimizer->Solve(
+                    kCOMPACT_HESSIANS, 
+                    DESCENT_DIRECTION,
+                    1e-8, 3000, &cgIterations);
+
+                break;
+            }
+
+            case CGStrategy::PCG: {
+                
+
+                bool pseudoInverse = false;
+
+                if(pseudoInverse){
+                    std::vector<idmat3> expandedElementHessians;
+                    BufferManager()->getData(kEXPANDED_HESSIANS, expandedElementHessians);
+
+                    const auto& compactHessians = hessianModule->ContractHessiansCpu(expandedElementHessians);
+                    const auto& compactInvDiag = hessianModule->CpuInverseDiagonal(compactHessians);
+
+                    LOG_DEBUG() << "performing pseudo inverse";
+                    std::vector<idmat3> compactPreconditioner = compactInvDiag;
+
+                    
+
+                    ComputeUtilities::ensureBuffer<idmat3>(kTMP_COMPACT_PRECONDITIONER, compactPreconditioner.size(), BufferManager());
+                    BufferManager()->setData(kTMP_COMPACT_PRECONDITIONER, compactPreconditioner);
+
+                }
+
+
+                SortedMatrixPointer sortedPreconditioner("ipcSortedPreconditioner");
+                conjugateGradientMinimizer->GetSparseMVOperator()->SortMatrix(kTMP_COMPACT_PRECONDITIONER, sortedPreconditioner);
+
+
+                solutionStatus = conjugateGradientMinimizer->SolvePCG(
+                    kCOMPACT_HESSIANS, 
+                    sortedPreconditioner, 
+                    DESCENT_DIRECTION,
+                    1e-8, 2000, &cgIterations);
+
+                break;
+            }
+
+            case CGStrategy::JPCG: {
+
+                solutionStatus = conjugateGradientMinimizer->SolveJPCG(
+                    kCOMPACT_HESSIANS,
+                    kTMP_COMPACT_PRECONDITIONER,
+                    kTMP_LU,
+                    DESCENT_DIRECTION,
+                    1e-8, 2000, &cgIterations);
+
+                
+                break;
+            }
+
+            case CGStrategy::J: {
+                
+                solutionStatus = conjugateGradientMinimizer->SolveJacobi(
+                    kCOMPACT_HESSIANS,
+                    kTMP_COMPACT_PRECONDITIONER,
+                    kTMP_LU,
+                    DESCENT_DIRECTION,
+                    1e-8, 3000, &cgIterations, false);
+
+                
+                break;
+            }
+
+            default: {
+
+                LOG_ERROR() << "Unknown CG strategy";
+                currentStatus = SolverStatus::FINISHED;
+
+                return;
+            }
         }
          
         if(cgIterations > maxCGs){
@@ -265,6 +377,7 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
     const auto duration =
         std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
 
+    static double maxFrameDur = 0.0;
     double frameDur = duration.count() / 1000.0;
     if(frameDur > maxFrameDur){
         maxFrameDur = frameDur;
@@ -539,4 +652,3 @@ void IpcSolver::printModuleInformation(bool force){
 
     LOG_INFO() << " |    inactive modules [" << inactiveString << "]";
 }
-

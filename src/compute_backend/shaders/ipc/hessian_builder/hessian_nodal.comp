@@ -37,11 +37,6 @@ layout(std430, binding = 4) writeonly buffer TmpHessians
     idmat3 tmpHessians[];
 };
 
-layout(std430, binding = 5) writeonly buffer HessianHashes
-{
-    uint hessianHashes[];
-};
-
 
 
 
@@ -80,11 +75,11 @@ void main()
     Hnode.m = sum;
     Hnode.r = idx;
     Hnode.c = idx;
-
+    Hnode.elementId = idxstart + idx;
+    
     tmpHessians[idxstart + idx * 1 + 0] = Hnode;
 
     uint row = Hnode.r;
     uint col = Hnode.c;
-    hessianHashes[idxstart + idx * 1 + 0] = hash(row, col);
 
 }

@@ -1,0 +1,38 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numElements;
+
+layout(std430, binding = 0) buffer JX
+{
+    dvec3 jx[];
+};
+
+layout(std430, binding = 1) readonly buffer SpMV
+{
+    dvec3 spmv[];
+};
+
+layout(std430, binding = 2) readonly buffer RHS
+{
+    dvec3 rhs[];
+};
+
+layout(std430, binding = 3) readonly buffer InvDiag
+{
+    idmat3 invDiag[];
+};
+
+
+void main()
+{
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= numElements)
+    {
+        return;
+    }
+
+    jx[idx] = 1.0 * invDiag[idx].m * (rhs[idx] - spmv[idx]);
+}

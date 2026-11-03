@@ -1414,6 +1414,7 @@ inline const mat4 mat4::Zero = mat4::zero();
         int2 particleRange;
         int2 distanceRange;
         int2 volumeRange;
+        int2 edgeRange;
 
         float rigidness = 0.0f;
         float distanceStiffness = 0.0f;
@@ -1429,6 +1430,7 @@ inline const mat4 mat4::Zero = mat4::zero();
             particleRange = int2(-1,-1);
             distanceRange = int2(-1,-1);
             volumeRange = int2(-1,-1);
+            edgeRange = int2(-1,-1);
         }
 
         [[nodiscard]] bool IsNull()
@@ -1454,6 +1456,11 @@ inline const mat4 mat4::Zero = mat4::zero();
         [[nodiscard]] constexpr int VolumeCount() const
         {
             return volumeRange.y - volumeRange.x;
+        }
+
+        [[nodiscard]] constexpr int EdgeCount() const
+        {
+            return edgeRange.y - edgeRange.x;
         }
 
         [[nodiscard]] bool TryGetParticleIndex(int id, int& index) const

@@ -26,48 +26,111 @@ SolverBase::SolverBase(OpenglContext* computeContext){
     bufferManager->addBuffer(INFO);
     bufferManager->addBuffer(GRAB_CONSTRAINTS);
 
-    bool loadMesh = true;
-    if(loadMesh){
-        bodyid bodyId;
-        loadTetMesh(SimulationContainer::kTestMeshName, bodyId, 
-            float3(0, 2, 0), quaternion::fromAxisAngle(float3::Z, 0.0));
-    }
 }
 
 
-void SolverBase::AddBody(
-    const bodyid& bodyId, const std::vector<float3> positions,
+bodyid SolverBase::AddBody(
+    const std::vector<float3> positions,
     const std::vector<float3> velocities, const std::vector<distanceconstraint>& distances, 
     const std::vector<tetrahedron>& tetras, const std::vector<triangle>& triangles, 
     const std::vector<edge>& edges, const std::vector<particleinfo>& positionInfos)
 {
     if(positions.empty()){
         LOG_ERROR() << "Cannot upload body with no positions" << std::endl;
-        return;
+        return bodyid::nullbody;
     }
 
     if(velocities.size() != positions.size()){
         std::cerr << "Position velocity mismatch" << std::endl;
-        return;
+        return bodyid::nullbody;
     }
 
     std::vector<dvec3> positionDouble(positions.size());
     std::vector<dvec3> velocityDouble(positions.size());
+    
     for(int i = 0; i < positions.size(); i++){
         positionDouble[i] = dvec3(positions[i].x, positions[i].y, positions[i].z);
         velocityDouble[i] = dvec3(velocities[i].x, velocities[i].y, velocities[i].z);
     }
 
+    int numPositions = bufferManager->NumElements(POSITION);
+    int numDistances = bufferManager->NumElements(DISTANCE);
+    int numEdges = bufferManager->NumElements(EDGES);
+    int numTetras = bufferManager->NumElements(TETRAS);
+
+    std::vector<triangle> trianglesTransformed(triangles.size());
+    std::vector<tetrahedron> transformedTetrahedrons(tetras.size());
+    std::vector<edge> transformedEdges(edges.size());
+    std::vector<distanceconstraint> transformedSprings(distances.size());
+    
+
+    for (int i = 0; i < triangles.size(); i++)
+    {
+        triangle t = triangles[i];
+        t.a += numPositions;
+        t.b += numPositions;
+        t.c += numPositions;
+        trianglesTransformed[i] = t;
+    }
+
+    for(int i = 0; i < edges.size(); i++){
+        edge e = edges[i];
+        e.a += numPositions;
+        e.b += numPositions;
+        transformedEdges[i] = e;
+    }
+
+
+    for(int i = 0; i < distances.size(); i++){
+        distanceconstraint d = distances[i];
+        d.indexA += numPositions;
+        d.indexB += numPositions;
+        transformedSprings[i] = d;
+    }
+
+    for(int i = 0; i < tetras.size(); i++){
+        tetrahedron t = tetras[i];
+        t.v0 += numPositions;
+        t.v1 += numPositions;
+        t.v2 += numPositions;
+        t.v3 += numPositions;
+        transformedTetrahedrons[i] = t;
+    }
+
+    bodyid result;
+
+    result.particleRange = int2(
+        numPositions,
+        numPositions + positions.size()
+    );
+
+    result.distanceRange = int2(
+        numDistances,
+        numDistances + distances.size()
+    );
+
+    result.volumeRange = int2(
+        numTetras,
+        numTetras + tetras.size()
+    );
+
+    result.edgeRange = int2(
+        numEdges,
+        numEdges + edges.size()
+    );
+
+    result.bodyNumber = loadedBodies.size();
+
     bufferManager->AppendData(POSITION, positionDouble);
     bufferManager->AppendData(VELOCITY, velocityDouble);
     bufferManager->AppendData(INFO, positionInfos);
 
-    bufferManager->AppendData(DISTANCE, distances);
-    bufferManager->AppendData(TRIANGLES, triangles);
-    bufferManager->AppendData(EDGES, edges);
+    bufferManager->AppendData(DISTANCE, transformedSprings);
+    bufferManager->AppendData(TRIANGLES, trianglesTransformed);
+    bufferManager->AppendData(EDGES, transformedEdges);
 
-    LOG_INFO() << "FOUND: " << tetras.size() << " TETRAHEDRONS";
-    bufferManager->AppendData(TETRAS, tetras);
+    LOG_INFO() << "FOUND: " << transformedTetrahedrons.size() << " TETRAHEDRONS";
+    bufferManager->AppendData(TETRAS, transformedTetrahedrons);
 
     bool error = false;
     for(const edge& e : edges){
@@ -79,16 +142,19 @@ void SolverBase::AddBody(
 
     if(error){
         std::cerr << "edge indexing is invalid solver!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!" << std::endl;
-        return;
+        return bodyid::nullbody;
     }else{
         std::cout << "edges valdiated\n";
     }
 
-    loadedBodies.push_back(bodyId);
+    
+
+    loadedBodies.push_back(result);
     // tetras, edges, triangles are unused for now
 
     std::cout << "Distances: " << NumDistances() << std::endl;
         
+    return result;
 }
 
 void SolverBase::GetPositions(std::vector<float3>& outPositions){
@@ -544,8 +610,7 @@ void SolverBase::loadTetMesh(
         std::cout << "Exterior triangles: "
                   << triangles.size() << '\n';
 
-        AddBody(
-            bodyId,
+        bodyid bid = AddBody(
             positions,
             velocities,
             distances,

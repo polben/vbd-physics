@@ -1,0 +1,38 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+uniform uint numElements;
+
+layout(std430, binding = 0) readonly buffer CompactHessians
+{
+    idmat3 compactHessians[];
+};
+
+layout(std430, binding = 1) readonly buffer IsOffDiagonal
+{
+    uint offDiagPrefix[];
+};
+
+layout(std430, binding = 2) writeonly buffer LUMatrix
+{
+    idmat3 luOut[];
+};
+
+void main()
+{
+    uint idx = gl_GlobalInvocationID.x;
+
+    if (idx >= numElements){
+        return;
+    }
+
+    idmat3 Hentry = compactHessians[idx];
+
+    if(Hentry.r != Hentry.c){
+        uint id = offDiagPrefix[idx];
+        luOut[id] = Hentry;     
+    }
+
+
+}

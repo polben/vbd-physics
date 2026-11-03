@@ -4,11 +4,6 @@ layout(local_size_x = 64) in;
 
 uniform uint numElements;
 
-struct idmat3{
-    dmat3 m;
-    uint r;
-    uint c;
-};
 
 layout(std430, binding = 0) buffer Matrices
 {
@@ -44,5 +39,9 @@ void main(){
     v[idx] = imatrix.m * iv;
     rows[idx] = imatrix.r;
     cols[idx] = imatrix.c;
+
+    imatrix.elementId += 7;
+
+    m[idx] = imatrix;
 
 }

@@ -1,21 +1,10 @@
 #version 430
 
-/*
-note:
-    memory access patterns and alignment
-*/
 layout(local_size_x = 64) in;
 
 uniform uint numVec;
 uniform uint numRows;
 uniform uint threadsPerRow;
-
-struct rowrange
-{
-    uint row;
-    uint begin;
-    uint end;
-};
 
 layout(std430, binding = 0) readonly buffer Matrix
 {
@@ -24,7 +13,7 @@ layout(std430, binding = 0) readonly buffer Matrix
 
 layout(std430, binding = 1) readonly buffer RowRanges
 {
-    rowrange rowRanges[];
+    range rowRanges[];
 };
 
 layout(std430, binding = 2) readonly buffer Vector
@@ -49,13 +38,13 @@ void main()
         return;
     }
 
-    rowrange range = rowRanges[rowIdx];
+    range r = rowRanges[rowIdx];
 
     dvec3 sum = dvec3(0.0);
 
     for (
-        uint i = range.begin + localIdx;
-        i < range.end;
+        uint i = r.start + localIdx;
+        i < r.end;
         i += threadsPerRow
     )
     {
@@ -85,6 +74,6 @@ void main()
 
     if (localIdx == 0)
     {
-        hvp[range.row] = partialSums[0];
+        hvp[r.key] = partialSums[0];
     }
 }

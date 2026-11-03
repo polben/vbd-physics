@@ -2,7 +2,7 @@
 
 
 #include "barzilai_borwein_minimizer.h"
-#include "conjugate_minimizer.h"
+#include "linearizer.h"
 #include "gradient_builder.h"
 #include "gradient_descent_minimizer.h"
 #include "hessian_module.h"
@@ -25,6 +25,13 @@ enum SolverStatus{
     FINISHED
 };
 
+enum CGStrategy{
+    CG,
+    PCG,
+    JPCG,
+    J
+};
+
 class IpcSolver : public SolverBase{
 public:
     IpcSolver(OpenglContext* ctx);
@@ -41,9 +48,8 @@ public:
     static constexpr double kProgressAccuracy = 1e-5;
     static constexpr bool kPerformLineSearch = true;
 
-    // note: todo: does not seem to improve convergence of CG
-    // note: correction: it does improve convergence but only on bigger meshes apparently?
-    static constexpr bool usePCG = false;
+    // note: correction: it does improve convergence but only on bigger meshes apparently
+    static constexpr CGStrategy cgStrategy = CGStrategy::CG;
 
 
 public:
@@ -53,8 +59,8 @@ public:
     HessianModule* GrabHessianModule(){ return hessianModule.get(); }
 
 private:
-    const bool kPrintDispatchInfo = true;
-    const bool kPrintModuleInfo = true;
+    const bool kPrintDispatchInfo = false;
+    const bool kPrintModuleInfo = false;
     const double kPrintInfoIntervalSec = 10.0;
 
     bool isDescent(const std::string gradient, const std::string step, double* firstOrderGain = nullptr);

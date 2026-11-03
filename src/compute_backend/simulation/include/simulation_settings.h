@@ -9,7 +9,7 @@ public:
 
     double deltaTime = 0.01;
 
-    inline static double volumebarrierepsilon = 0.001;
+    inline static double volumebarrierepsilon = 0.0001;
     double groundHeight = 0.0;
 
     double grabstiffness = 100000.0;

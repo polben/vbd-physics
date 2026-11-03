@@ -11,7 +11,7 @@ layout(std430, binding = 0) readonly buffer CompactHessians
 
 layout(std430, binding = 1) writeonly buffer InverseDiagonalBuffer
 {
-    dmat3 invDiagBlock[];
+    idmat3 invDiagBlock[];
 };
 
 void main()
@@ -29,7 +29,8 @@ void main()
 
         dmat3 invDiag = dmat3inverse(diag);
 
-        invDiagBlock[Hentry.r] = invDiag;
+        Hentry.m = invDiag;
+        invDiagBlock[Hentry.r] = Hentry;
         
     }
 

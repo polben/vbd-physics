@@ -47,6 +47,7 @@ void main()
         sumIHessian.m += Hsrc.m;
         sumIHessian.r = Hsrc.r;
         sumIHessian.c = Hsrc.c;
+        sumIHessian.elementId = Hsrc.elementId;
     }
 
     dstIHessians[idx] = sumIHessian;
