@@ -29,8 +29,8 @@ public:
         this->debugGraphics.Add(debugData);
     }
 
-    //inline static const std::string kTestMeshName = "/home/ben/IPC-main/input/tetMeshes/alien.msh";
-    inline static const std::string kTestMeshName = "/home/ben/IPC-main/input/tetMeshes/sphere1K.msh";
+    inline static const std::string kTestMeshName = "/home/ben/IPC-main/input/tetMeshes/alien.msh";
+    //inline static const std::string kTestMeshName = "/home/ben/IPC-main/input/tetMeshes/sphere1K.msh";
     //inline static const std::string kTestMeshName = "/home/ben/IPC-main/input/tetMeshes/bar-651.msh";
     //inline static const std::string kTestMeshName = "/home/ben/IPC-main/input/tetMeshes/cow_head.msh";
     //inline static const std::string kTestMeshName = "/home/ben/IPC-main/input/tetMeshes/ANSYS1e-3Corner_coarse.msh";

@@ -308,6 +308,8 @@ void HessianModule::CreateHessianImage(
 
 void HessianModule::ProjectToPsdGpu(const std::string& ELEMENT_HESSIANS){
 
+    startComputeDuration();
+
     int numHessians = BufferManager()->NumElements(ELEMENT_HESSIANS);
 
     const std::string kTMP_ELEMENT_IDS = "psdProjectionElementIds";
@@ -331,6 +333,14 @@ void HessianModule::ProjectToPsdGpu(const std::string& ELEMENT_HESSIANS){
         Dispatcher()
     );
 
+    std::vector<unsigned int> permutation;
+    BufferManager()->getData(kTMP_ELEMENT_PERMUTATION, permutation);
+    for(int i = 0; i < permutation.size(); i++){
+        if(permutation[i] != i){
+            throw std::runtime_error("this should be already in order");
+        }
+    }
+
     DispatchConfig psdProjectConfig(numElements);
     psdProjectConfig.Buffer(ELEMENT_HESSIANS);
     psdProjectConfig.Buffer(kTMP_ELEMENT_RANGES);
@@ -338,6 +348,7 @@ void HessianModule::ProjectToPsdGpu(const std::string& ELEMENT_HESSIANS){
     psdProjectConfig.Uniform("numElements", (unsigned int)numElements);
     Dispatcher()->Dispatch("hessian_psd_project.comp", psdProjectConfig);
     
+    endComputeDuration();
 }
 
 void HessianModule::ProjectToPSDCpuEigen(
@@ -565,10 +576,13 @@ void HessianModule::ProjectToPSDCpuShared(
                 SharedMath::unflatten_dmat3(flatM);
         }
 
+        
+
         // ---------------------------------------------------------
         // 2x2 block matrix (6x6 scalar matrix).
         // ---------------------------------------------------------
 
+        
         else if (blockSize == 2)
         {
             dmat3x2x2 blockMat;
@@ -626,6 +640,7 @@ void HessianModule::ProjectToPSDCpuShared(
             projectedHessians[sortedIndex[3]].m = blockMat.m11;
         }
 
+        
         // ---------------------------------------------------------
         // 4x4 block matrix (12x12 scalar matrix).
         // ---------------------------------------------------------
@@ -699,7 +714,9 @@ void HessianModule::ProjectToPSDCpuShared(
             projectedHessians[sortedIndex[14]].m = blockMat.m32;
             projectedHessians[sortedIndex[15]].m = blockMat.m33;
         }
+        
     }
+    
 
     // Replace original data.
     elementHessians.swap(projectedHessians);

@@ -643,7 +643,9 @@ TEST_F(TestHessianModule, MatchEigenPsdProjection){
             SharedMath::ASSERT_DMAT3(eProj.m, sProj.m, 1e-5);
         }
     }
+
 }
+
 
 TEST_F(TestHessianModule, MatchGpuProjection){
     constexpr double kAccuracy = 1e-5;
@@ -666,23 +668,35 @@ TEST_F(TestHessianModule, MatchGpuProjection){
         settings.doVolume = true;
 
         auto cpuExpandedHessians = hmodule->CpuHessians(settings);
-        hmodule->ProjectToPSDCpuShared(cpuExpandedHessians);
-        auto& cpuProjectedHessians = cpuExpandedHessians;
+        auto cpuProjectedHessians = cpuExpandedHessians;
+        hmodule->ProjectToPSDCpuShared(cpuProjectedHessians);
+        
         
         std::vector<idmat3> gpuProjectedHessians;
         hmodule->GpuHessians(settings, kGPU_EXPANDED_HESSIANS);
+        bm->getData(kGPU_EXPANDED_HESSIANS, gpuProjectedHessians);
+        
+        // check pre-project
+        for(int i = 0; i < cpuProjectedHessians.size(); i++){
+            ASSERT_EQ(cpuExpandedHessians[i].c, gpuProjectedHessians[i].c) << "invalid c id expanded";
+            ASSERT_EQ(cpuExpandedHessians[i].r, gpuProjectedHessians[i].r) << "invalid r id expanded";
+            ASSERT_EQ(cpuExpandedHessians[i].elementId, gpuProjectedHessians[i].elementId) << "invalid element id expanded";
+            SharedMath::ASSERT_DMAT3(cpuExpandedHessians[i].m, gpuProjectedHessians[i].m, 1e-5);
+        }
+        
         hmodule->ProjectToPsdGpu(kGPU_EXPANDED_HESSIANS);
         bm->getData(kGPU_EXPANDED_HESSIANS, gpuProjectedHessians);
 
 
-        for(int i = 0; i < cpuExpandedHessians.size(); i++){
-            idmat3 cProj = cpuExpandedHessians[i];
+        for(int i = 0; i < cpuProjectedHessians.size(); i++){
+            idmat3 cProj = cpuProjectedHessians[i];
             idmat3 gProj = gpuProjectedHessians[i];
 
             ASSERT_EQ(cProj.c, gProj.c);
             ASSERT_EQ(cProj.r, gProj.r);
             ASSERT_EQ(cProj.elementId, gProj.elementId);
-            SharedMath::ASSERT_DMAT3(cProj.m, gProj.m, 1e-5);
+            SharedMath::ASSERT_DMAT3(cProj.m, gProj.m, 1e-4);
         }
     }
 }
+

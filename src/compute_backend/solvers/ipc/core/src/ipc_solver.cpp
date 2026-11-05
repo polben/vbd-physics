@@ -117,11 +117,14 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
         const std::string kCOMPACT_HESSIANS = "ipcSolverCompactHessians";
         const std::string kEXPANDED_HESSIANS = "ipcSolverExpandedHessians";
 
-        bool gpuHessians = true;
         
-        if(gpuHessians){
+        if(!cpuHessians){
             hessianModule->GpuHessians(stepSettings, kEXPANDED_HESSIANS);
-            hessianModule->ProjectToPsdGpu(kEXPANDED_HESSIANS);
+
+            if(performPsdProjection){
+                hessianModule->ProjectToPsdGpu(kEXPANDED_HESSIANS);
+            }
+            
             hessianModule->ContractHessians(kEXPANDED_HESSIANS, kCOMPACT_HESSIANS);
             hessianModule->GpuInverseDiagonal(numElements, kCOMPACT_HESSIANS, kTMP_COMPACT_PRECONDITIONER);
             hessianModule->GpuLUFactorize(kCOMPACT_HESSIANS, kTMP_LU);
@@ -130,9 +133,8 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
             ComputeUtilities::ensureBuffer<idmat3>(kEXPANDED_HESSIANS, elementHessians.size(), BufferManager());
             BufferManager()->setData(kEXPANDED_HESSIANS, elementHessians);
 
-            bool performPsd = true;
-            if(performPsd){
-                // note: this is pretty close to eigen varient
+            if(performPsdProjection){
+                // note: this is pretty close to eigen variant
                 hessianModule->ProjectToPSDCpuShared(elementHessians);
             }
 

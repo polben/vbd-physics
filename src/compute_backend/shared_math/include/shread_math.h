@@ -432,103 +432,93 @@ namespace SharedMath {
 
     
 
-    static inline void flatten_dmat3(dmat3 mat, std::array<double, 9>& flatM)
+    static inline void flatten_dmat3(
+        dmat3 mat,
+        std::array<double, 9>& flatM)
     {
         flatM[0] = mat[0][0];
-        flatM[1] = mat[0][1];
-        flatM[2] = mat[0][2];
+        flatM[1] = mat[1][0];
+        flatM[2] = mat[2][0];
 
-        flatM[3] = mat[1][0];
+        flatM[3] = mat[0][1];
         flatM[4] = mat[1][1];
-        flatM[5] = mat[1][2];
+        flatM[5] = mat[2][1];
 
-        flatM[6] = mat[2][0];
-        flatM[7] = mat[2][1];
+        flatM[6] = mat[0][2];
+        flatM[7] = mat[1][2];
         flatM[8] = mat[2][2];
     }
 
-    static inline dmat3 unflatten_dmat3(std::array<double, 9>& flatM)
+
+    static inline dmat3 unflatten_dmat3(
+        std::array<double, 9>& flatM)
     {
-        /*
-        //todo: note: indexing error, this cannot be done on gpu, check
-        for (int row = 0; row < 3; ++row)
-        {
-            for (int col = 0; col < 3; ++col)
-            {
-                mat[col][row] = flatM[row * 3 + col];
-            }
-        }
-        */
         return dmat3(
-            dvec3(flatM[0], flatM[1], flatM[2]),
-            dvec3(flatM[3], flatM[4], flatM[5]),
-            dvec3(flatM[6], flatM[7], flatM[8])
+            dvec3(flatM[0], flatM[3], flatM[6]),
+            dvec3(flatM[1], flatM[4], flatM[7]),
+            dvec3(flatM[2], flatM[5], flatM[8])
         );
     }
 
 
 
+
     static inline void flatten_dmat3x2x2(
         dmat3x2x2 mat,
-        std::array<double, 36>& flatM) // note: todo: literal 36 is needed, 4*9 wont work :)
+        std::array<double, 36>& flatM)
     {
-        dmat3 blocks[2][2] = {
-            {mat.m00, mat.m01},
-            {mat.m10, mat.m11}
-        };
+        // Block m00
+        flatM[0]  = mat.m00[0][0];
+        flatM[1]  = mat.m00[1][0];
+        flatM[2]  = mat.m00[2][0];
 
-        for (int blockRow = 0; blockRow < 2; ++blockRow)
-        {
-            for (int row = 0; row < 3; ++row)
-            {
-                for (int blockCol = 0; blockCol < 2; ++blockCol)
-                {
-                    for (int col = 0; col < 3; ++col)
-                    {
-                        int index =
-                            (blockRow * 3 + row) * 6 +
-                            blockCol * 3 + col;
+        flatM[6]  = mat.m00[0][1];
+        flatM[7]  = mat.m00[1][1];
+        flatM[8]  = mat.m00[2][1];
 
-                        flatM[index] = blocks[blockRow][blockCol][col][row];
-                    }
-                }
-            }
-        }
+        flatM[12] = mat.m00[0][2];
+        flatM[13] = mat.m00[1][2];
+        flatM[14] = mat.m00[2][2];
+
+        // Block m01
+        flatM[3]  = mat.m01[0][0];
+        flatM[4]  = mat.m01[1][0];
+        flatM[5]  = mat.m01[2][0];
+
+        flatM[9]  = mat.m01[0][1];
+        flatM[10] = mat.m01[1][1];
+        flatM[11] = mat.m01[2][1];
+
+        flatM[15] = mat.m01[0][2];
+        flatM[16] = mat.m01[1][2];
+        flatM[17] = mat.m01[2][2];
+
+        // Block m10
+        flatM[18] = mat.m10[0][0];
+        flatM[19] = mat.m10[1][0];
+        flatM[20] = mat.m10[2][0];
+
+        flatM[24] = mat.m10[0][1];
+        flatM[25] = mat.m10[1][1];
+        flatM[26] = mat.m10[2][1];
+
+        flatM[30] = mat.m10[0][2];
+        flatM[31] = mat.m10[1][2];
+        flatM[32] = mat.m10[2][2];
+
+        // Block m11
+        flatM[21] = mat.m11[0][0];
+        flatM[22] = mat.m11[1][0];
+        flatM[23] = mat.m11[2][0];
+
+        flatM[27] = mat.m11[0][1];
+        flatM[28] = mat.m11[1][1];
+        flatM[29] = mat.m11[2][1];
+
+        flatM[33] = mat.m11[0][2];
+        flatM[34] = mat.m11[1][2];
+        flatM[35] = mat.m11[2][2];
     }
-
-
-
-    static inline void flatten_dmat3x4x4(
-        dmat3x4x4 mat,
-        std::array<double, 144>& flatM)
-    {
-        dmat3 blocks[4][4] = {
-            {mat.m00, mat.m01, mat.m02, mat.m03},
-            {mat.m10, mat.m11, mat.m12, mat.m13},
-            {mat.m20, mat.m21, mat.m22, mat.m23},
-            {mat.m30, mat.m31, mat.m32, mat.m33}
-        };
-
-        for (int blockRow = 0; blockRow < 4; ++blockRow)
-        {
-            for (int row = 0; row < 3; ++row)
-            {
-                for (int blockCol = 0; blockCol < 4; ++blockCol)
-                {
-                    for (int col = 0; col < 3; ++col)
-                    {
-                        int index =
-                            (blockRow * 3 + row) * 12 +
-                            blockCol * 3 + col;
-
-                        flatM[index] = blocks[blockRow][blockCol][col][row];
-                    }
-                }
-            }
-        }
-    }
-
-    
 
 
     static inline dmat3x2x2 unflatten_dmat3x2x2(
@@ -536,19 +526,279 @@ namespace SharedMath {
     {
         dmat3x2x2 mat;
 
-        for (int row = 0; row < 3; ++row)
-        {
-            for (int col = 0; col < 3; ++col)
-            {
-                mat.m00[col][row] = flatM[row * 6 + col];
-                mat.m01[col][row] = flatM[row * 6 + 3 + col];
+        // Block m00
+        mat.m00[0][0] = flatM[0];
+        mat.m00[1][0] = flatM[1];
+        mat.m00[2][0] = flatM[2];
 
-                mat.m10[col][row] = flatM[(row + 3) * 6 + col];
-                mat.m11[col][row] = flatM[(row + 3) * 6 + 3 + col];
-            }
-        }
+        mat.m00[0][1] = flatM[6];
+        mat.m00[1][1] = flatM[7];
+        mat.m00[2][1] = flatM[8];
+
+        mat.m00[0][2] = flatM[12];
+        mat.m00[1][2] = flatM[13];
+        mat.m00[2][2] = flatM[14];
+
+        // Block m01
+        mat.m01[0][0] = flatM[3];
+        mat.m01[1][0] = flatM[4];
+        mat.m01[2][0] = flatM[5];
+
+        mat.m01[0][1] = flatM[9];
+        mat.m01[1][1] = flatM[10];
+        mat.m01[2][1] = flatM[11];
+
+        mat.m01[0][2] = flatM[15];
+        mat.m01[1][2] = flatM[16];
+        mat.m01[2][2] = flatM[17];
+
+        // Block m10
+        mat.m10[0][0] = flatM[18];
+        mat.m10[1][0] = flatM[19];
+        mat.m10[2][0] = flatM[20];
+
+        mat.m10[0][1] = flatM[24];
+        mat.m10[1][1] = flatM[25];
+        mat.m10[2][1] = flatM[26];
+
+        mat.m10[0][2] = flatM[30];
+        mat.m10[1][2] = flatM[31];
+        mat.m10[2][2] = flatM[32];
+
+        // Block m11
+        mat.m11[0][0] = flatM[21];
+        mat.m11[1][0] = flatM[22];
+        mat.m11[2][0] = flatM[23];
+
+        mat.m11[0][1] = flatM[27];
+        mat.m11[1][1] = flatM[28];
+        mat.m11[2][1] = flatM[29];
+
+        mat.m11[0][2] = flatM[33];
+        mat.m11[1][2] = flatM[34];
+        mat.m11[2][2] = flatM[35];
 
         return mat;
+    }
+
+    static inline void flatten_dmat3x4x4(
+        dmat3x4x4 mat,
+        std::array<double, 144>& flatM)
+    {
+        // Block row 0
+        // m00
+        flatM[0]  = mat.m00[0][0];
+        flatM[1]  = mat.m00[1][0];
+        flatM[2]  = mat.m00[2][0];
+
+        flatM[12] = mat.m00[0][1];
+        flatM[13] = mat.m00[1][1];
+        flatM[14] = mat.m00[2][1];
+
+        flatM[24] = mat.m00[0][2];
+        flatM[25] = mat.m00[1][2];
+        flatM[26] = mat.m00[2][2];
+
+        // m01
+        flatM[3]  = mat.m01[0][0];
+        flatM[4]  = mat.m01[1][0];
+        flatM[5]  = mat.m01[2][0];
+
+        flatM[15] = mat.m01[0][1];
+        flatM[16] = mat.m01[1][1];
+        flatM[17] = mat.m01[2][1];
+
+        flatM[27] = mat.m01[0][2];
+        flatM[28] = mat.m01[1][2];
+        flatM[29] = mat.m01[2][2];
+
+        // m02
+        flatM[6]  = mat.m02[0][0];
+        flatM[7]  = mat.m02[1][0];
+        flatM[8]  = mat.m02[2][0];
+
+        flatM[18] = mat.m02[0][1];
+        flatM[19] = mat.m02[1][1];
+        flatM[20] = mat.m02[2][1];
+
+        flatM[30] = mat.m02[0][2];
+        flatM[31] = mat.m02[1][2];
+        flatM[32] = mat.m02[2][2];
+
+        // m03
+        flatM[9]  = mat.m03[0][0];
+        flatM[10] = mat.m03[1][0];
+        flatM[11] = mat.m03[2][0];
+
+        flatM[21] = mat.m03[0][1];
+        flatM[22] = mat.m03[1][1];
+        flatM[23] = mat.m03[2][1];
+
+        flatM[33] = mat.m03[0][2];
+        flatM[34] = mat.m03[1][2];
+        flatM[35] = mat.m03[2][2];
+
+
+        // Block row 1
+        // m10
+        flatM[36] = mat.m10[0][0];
+        flatM[37] = mat.m10[1][0];
+        flatM[38] = mat.m10[2][0];
+
+        flatM[48] = mat.m10[0][1];
+        flatM[49] = mat.m10[1][1];
+        flatM[50] = mat.m10[2][1];
+
+        flatM[60] = mat.m10[0][2];
+        flatM[61] = mat.m10[1][2];
+        flatM[62] = mat.m10[2][2];
+
+        // m11
+        flatM[39] = mat.m11[0][0];
+        flatM[40] = mat.m11[1][0];
+        flatM[41] = mat.m11[2][0];
+
+        flatM[51] = mat.m11[0][1];
+        flatM[52] = mat.m11[1][1];
+        flatM[53] = mat.m11[2][1];
+
+        flatM[63] = mat.m11[0][2];
+        flatM[64] = mat.m11[1][2];
+        flatM[65] = mat.m11[2][2];
+
+        // m12
+        flatM[42] = mat.m12[0][0];
+        flatM[43] = mat.m12[1][0];
+        flatM[44] = mat.m12[2][0];
+
+        flatM[54] = mat.m12[0][1];
+        flatM[55] = mat.m12[1][1];
+        flatM[56] = mat.m12[2][1];
+
+        flatM[66] = mat.m12[0][2];
+        flatM[67] = mat.m12[1][2];
+        flatM[68] = mat.m12[2][2];
+
+        // m13
+        flatM[45] = mat.m13[0][0];
+        flatM[46] = mat.m13[1][0];
+        flatM[47] = mat.m13[2][0];
+
+        flatM[57] = mat.m13[0][1];
+        flatM[58] = mat.m13[1][1];
+        flatM[59] = mat.m13[2][1];
+
+        flatM[69] = mat.m13[0][2];
+        flatM[70] = mat.m13[1][2];
+        flatM[71] = mat.m13[2][2];
+
+
+        // Block row 2
+        // m20
+        flatM[72] = mat.m20[0][0];
+        flatM[73] = mat.m20[1][0];
+        flatM[74] = mat.m20[2][0];
+
+        flatM[84] = mat.m20[0][1];
+        flatM[85] = mat.m20[1][1];
+        flatM[86] = mat.m20[2][1];
+
+        flatM[96] = mat.m20[0][2];
+        flatM[97] = mat.m20[1][2];
+        flatM[98] = mat.m20[2][2];
+
+        // m21
+        flatM[75] = mat.m21[0][0];
+        flatM[76] = mat.m21[1][0];
+        flatM[77] = mat.m21[2][0];
+
+        flatM[87] = mat.m21[0][1];
+        flatM[88] = mat.m21[1][1];
+        flatM[89] = mat.m21[2][1];
+
+        flatM[99] = mat.m21[0][2];
+        flatM[100] = mat.m21[1][2];
+        flatM[101] = mat.m21[2][2];
+
+        // m22
+        flatM[78] = mat.m22[0][0];
+        flatM[79] = mat.m22[1][0];
+        flatM[80] = mat.m22[2][0];
+
+        flatM[90] = mat.m22[0][1];
+        flatM[91] = mat.m22[1][1];
+        flatM[92] = mat.m22[2][1];
+
+        flatM[102] = mat.m22[0][2];
+        flatM[103] = mat.m22[1][2];
+        flatM[104] = mat.m22[2][2];
+
+        // m23
+        flatM[81] = mat.m23[0][0];
+        flatM[82] = mat.m23[1][0];
+        flatM[83] = mat.m23[2][0];
+
+        flatM[93] = mat.m23[0][1];
+        flatM[94] = mat.m23[1][1];
+        flatM[95] = mat.m23[2][1];
+
+        flatM[105] = mat.m23[0][2];
+        flatM[106] = mat.m23[1][2];
+        flatM[107] = mat.m23[2][2];
+
+
+        // Block row 3
+        // m30
+        flatM[108] = mat.m30[0][0];
+        flatM[109] = mat.m30[1][0];
+        flatM[110] = mat.m30[2][0];
+
+        flatM[120] = mat.m30[0][1];
+        flatM[121] = mat.m30[1][1];
+        flatM[122] = mat.m30[2][1];
+
+        flatM[132] = mat.m30[0][2];
+        flatM[133] = mat.m30[1][2];
+        flatM[134] = mat.m30[2][2];
+
+        // m31
+        flatM[111] = mat.m31[0][0];
+        flatM[112] = mat.m31[1][0];
+        flatM[113] = mat.m31[2][0];
+
+        flatM[123] = mat.m31[0][1];
+        flatM[124] = mat.m31[1][1];
+        flatM[125] = mat.m31[2][1];
+
+        flatM[135] = mat.m31[0][2];
+        flatM[136] = mat.m31[1][2];
+        flatM[137] = mat.m31[2][2];
+
+        // m32
+        flatM[114] = mat.m32[0][0];
+        flatM[115] = mat.m32[1][0];
+        flatM[116] = mat.m32[2][0];
+
+        flatM[126] = mat.m32[0][1];
+        flatM[127] = mat.m32[1][1];
+        flatM[128] = mat.m32[2][1];
+
+        flatM[138] = mat.m32[0][2];
+        flatM[139] = mat.m32[1][2];
+        flatM[140] = mat.m32[2][2];
+
+        // m33
+        flatM[117] = mat.m33[0][0];
+        flatM[118] = mat.m33[1][0];
+        flatM[119] = mat.m33[2][0];
+
+        flatM[129] = mat.m33[0][1];
+        flatM[130] = mat.m33[1][1];
+        flatM[131] = mat.m33[2][1];
+
+        flatM[141] = mat.m33[0][2];
+        flatM[142] = mat.m33[1][2];
+        flatM[143] = mat.m33[2][2];
     }
 
 
@@ -557,43 +807,119 @@ namespace SharedMath {
     {
         dmat3x4x4 mat;
 
-        for (int row = 0; row < 3; ++row)
-        {
-            for (int col = 0; col < 3; ++col)
-            {
-                mat.m00[col][row] = flatM[row * 12 + col];
-                mat.m01[col][row] = flatM[row * 12 + 3 + col];
-                mat.m02[col][row] = flatM[row * 12 + 6 + col];
-                mat.m03[col][row] = flatM[row * 12 + 9 + col];
+        // Block row 0
+        mat.m00 = dmat3(
+            dvec3(flatM[0], flatM[12], flatM[24]),
+            dvec3(flatM[1], flatM[13], flatM[25]),
+            dvec3(flatM[2], flatM[14], flatM[26])
+        );
 
-                mat.m10[col][row] = flatM[(row + 3) * 12 + col];
-                mat.m11[col][row] = flatM[(row + 3) * 12 + 3 + col];
-                mat.m12[col][row] = flatM[(row + 3) * 12 + 6 + col];
-                mat.m13[col][row] = flatM[(row + 3) * 12 + 9 + col];
+        mat.m01 = dmat3(
+            dvec3(flatM[3], flatM[15], flatM[27]),
+            dvec3(flatM[4], flatM[16], flatM[28]),
+            dvec3(flatM[5], flatM[17], flatM[29])
+        );
 
-                mat.m20[col][row] = flatM[(row + 6) * 12 + col];
-                mat.m21[col][row] = flatM[(row + 6) * 12 + 3 + col];
-                mat.m22[col][row] = flatM[(row + 6) * 12 + 6 + col];
-                mat.m23[col][row] = flatM[(row + 6) * 12 + 9 + col];
+        mat.m02 = dmat3(
+            dvec3(flatM[6], flatM[18], flatM[30]),
+            dvec3(flatM[7], flatM[19], flatM[31]),
+            dvec3(flatM[8], flatM[20], flatM[32])
+        );
 
-                mat.m30[col][row] = flatM[(row + 9) * 12 + col];
-                mat.m31[col][row] = flatM[(row + 9) * 12 + 3 + col];
-                mat.m32[col][row] = flatM[(row + 9) * 12 + 6 + col];
-                mat.m33[col][row] = flatM[(row + 9) * 12 + 9 + col];
-            }
-        }
+        mat.m03 = dmat3(
+            dvec3(flatM[9], flatM[21], flatM[33]),
+            dvec3(flatM[10], flatM[22], flatM[34]),
+            dvec3(flatM[11], flatM[23], flatM[35])
+        );
+
+
+        // Block row 1
+        mat.m10 = dmat3(
+            dvec3(flatM[36], flatM[48], flatM[60]),
+            dvec3(flatM[37], flatM[49], flatM[61]),
+            dvec3(flatM[38], flatM[50], flatM[62])
+        );
+
+        mat.m11 = dmat3(
+            dvec3(flatM[39], flatM[51], flatM[63]),
+            dvec3(flatM[40], flatM[52], flatM[64]),
+            dvec3(flatM[41], flatM[53], flatM[65])
+        );
+
+        mat.m12 = dmat3(
+            dvec3(flatM[42], flatM[54], flatM[66]),
+            dvec3(flatM[43], flatM[55], flatM[67]),
+            dvec3(flatM[44], flatM[56], flatM[68])
+        );
+
+        mat.m13 = dmat3(
+            dvec3(flatM[45], flatM[57], flatM[69]),
+            dvec3(flatM[46], flatM[58], flatM[70]),
+            dvec3(flatM[47], flatM[59], flatM[71])
+        );
+
+
+        // Block row 2
+        mat.m20 = dmat3(
+            dvec3(flatM[72], flatM[84], flatM[96]),
+            dvec3(flatM[73], flatM[85], flatM[97]),
+            dvec3(flatM[74], flatM[86], flatM[98])
+        );
+
+        mat.m21 = dmat3(
+            dvec3(flatM[75], flatM[87], flatM[99]),
+            dvec3(flatM[76], flatM[88], flatM[100]),
+            dvec3(flatM[77], flatM[89], flatM[101])
+        );
+
+        mat.m22 = dmat3(
+            dvec3(flatM[78], flatM[90], flatM[102]),
+            dvec3(flatM[79], flatM[91], flatM[103]),
+            dvec3(flatM[80], flatM[92], flatM[104])
+        );
+
+        mat.m23 = dmat3(
+            dvec3(flatM[81], flatM[93], flatM[105]),
+            dvec3(flatM[82], flatM[94], flatM[106]),
+            dvec3(flatM[83], flatM[95], flatM[107])
+        );
+
+
+        // Block row 3
+        mat.m30 = dmat3(
+            dvec3(flatM[108], flatM[120], flatM[132]),
+            dvec3(flatM[109], flatM[121], flatM[133]),
+            dvec3(flatM[110], flatM[122], flatM[134])
+        );
+
+        mat.m31 = dmat3(
+            dvec3(flatM[111], flatM[123], flatM[135]),
+            dvec3(flatM[112], flatM[124], flatM[136]),
+            dvec3(flatM[113], flatM[125], flatM[137])
+        );
+
+        mat.m32 = dmat3(
+            dvec3(flatM[114], flatM[126], flatM[138]),
+            dvec3(flatM[115], flatM[127], flatM[139]),
+            dvec3(flatM[116], flatM[128], flatM[140])
+        );
+
+        mat.m33 = dmat3(
+            dvec3(flatM[117], flatM[129], flatM[141]),
+            dvec3(flatM[118], flatM[130], flatM[142]),
+            dvec3(flatM[119], flatM[131], flatM[143])
+        );
 
         return mat;
     }
+
 
     /*
     0(217) : error C5025: lvalue in array access too complex
     0(217) : error C1068: ... or possible array index out of bounds
     */
-    static inline void project_to_psd_3x3(
-        std::array<double, 9>& A)
+    static inline void project_to_psd_3x3(std::array<double, 9>& A)
     {
-        // note: todo: this pulls in some other struct dependency too if not handled explicitly in the linker (hash)
         const int N = 3;
 
         double Q[9];
@@ -605,14 +931,23 @@ namespace SharedMath {
         // Initialize Q to identity.
         for (int i = 0; i < N; ++i)
         {
-            for (int j = 0; j < N; ++j){
-                Q[i * N + j] = (i == j) ? 1.0 : 0.0;
+            for (int j = 0; j < N; ++j)
+            {
+                int index = i * N + j;
+
+                if (i == j)
+                {
+                    Q[index] = 1.0;
+                }
+                else
+                {
+                    Q[index] = 0.0;
+                }
             }
         }
 
         // ---------------------------------------------------------
         // Householder tridiagonalization.
-        // T = Q^T * A * Q
         // ---------------------------------------------------------
 
         for (int k = 0; k < N - 2; ++k)
@@ -620,28 +955,55 @@ namespace SharedMath {
             double norm2 = 0.0;
 
             for (int i = k + 1; i < N; ++i)
-                norm2 += A[i * N + k] * A[i * N + k];
+            {
+                int index = i * N + k;
+                norm2 += A[index] * A[index];
+            }
 
             double norm = sqrt(norm2);
 
             if (norm == 0.0)
+            {
                 continue;
+            }
+            else
+            {
+                // Continue.
+            }
 
-            double x0 = A[(k + 1) * N + k];
-            double alpha = (x0 >= 0.0) ? -norm : norm;
+            int x0Index = (k + 1) * N + k;
+
+            double x0 = A[x0Index];
+            double alpha;
+
+            if (x0 >= 0.0)
+            {
+                alpha = -norm;
+            }
+            else
+            {
+                alpha = norm;
+            }
 
             for (int i = 0; i < N; ++i)
+            {
                 v[i] = 0.0;
+            }
 
             v[k + 1] = x0 - alpha;
 
             for (int i = k + 2; i < N; ++i)
-                v[i] = A[i * N + k];
+            {
+                int index = i * N + k;
+                v[i] = A[index];
+            }
 
             double vnorm2 = 0.0;
 
             for (int i = k + 1; i < N; ++i)
+            {
                 vnorm2 += v[i] * v[i];
+            }
 
             double beta = 2.0 / vnorm2;
 
@@ -651,7 +1013,10 @@ namespace SharedMath {
                 double sum = 0.0;
 
                 for (int j = k + 1; j < N; ++j)
-                    sum += A[i * N + j] * v[j];
+                {
+                    int index = i * N + j;
+                    sum += A[index] * v[j];
+                }
 
                 w[i] = beta * sum;
             }
@@ -660,25 +1025,32 @@ namespace SharedMath {
             double vAw = 0.0;
 
             for (int i = k + 1; i < N; ++i)
+            {
                 vAw += v[i] * w[i];
+            }
 
             double gamma = -0.5 * beta * vAw;
 
             for (int i = k + 1; i < N; ++i)
+            {
                 w[i] += gamma * v[i];
+            }
 
             // A = A - v*w^T - w*v^T.
             for (int i = k + 1; i < N; ++i)
             {
                 for (int j = i; j < N; ++j)
                 {
+                    int ij = i * N + j;
+                    int ji = j * N + i;
+
                     double value =
-                        A[i * N + j]
+                        A[ij]
                         - v[i] * w[j]
                         - w[i] * v[j];
 
-                    A[i * N + j] = value;
-                    A[j * N + i] = value;
+                    A[ij] = value;
+                    A[ji] = value;
                 }
             }
 
@@ -688,22 +1060,34 @@ namespace SharedMath {
                 double dot = 0.0;
 
                 for (int j = k + 1; j < N; ++j)
-                    dot += Q[i * N + j] * v[j];
+                {
+                    int index = i * N + j;
+                    dot += Q[index] * v[j];
+                }
 
                 dot *= beta;
 
                 for (int j = k + 1; j < N; ++j)
-                    Q[i * N + j] -= dot * v[j];
+                {
+                    int index = i * N + j;
+                    Q[index] -= dot * v[j];
+                }
             }
 
             // Restore tridiagonal structure.
-            A[(k + 1) * N + k] = alpha;
-            A[k * N + (k + 1)] = alpha;
+            int lowerIndex = (k + 1) * N + k;
+            int upperIndex = k * N + (k + 1);
+
+            A[lowerIndex] = alpha;
+            A[upperIndex] = alpha;
 
             for (int i = k + 2; i < N; ++i)
             {
-                A[i * N + k] = 0.0;
-                A[k * N + i] = 0.0;
+                int lower = i * N + k;
+                int upper = k * N + i;
+
+                A[lower] = 0.0;
+                A[upper] = 0.0;
             }
         }
 
@@ -712,19 +1096,24 @@ namespace SharedMath {
         // ---------------------------------------------------------
 
         for (int i = 0; i < N; ++i)
-            d[i] = A[i * N + i];
+        {
+            int index = i * N + i;
+            d[i] = A[index];
+        }
 
         for (int i = 0; i < N - 1; ++i)
-            e[i] = A[i * N + i + 1];
+        {
+            int index = i * N + i + 1;
+            e[i] = A[index];
+        }
 
         e[N - 1] = 0.0;
 
         // ---------------------------------------------------------
         // Implicit shifted QL algorithm.
-        // Eigenvectors are accumulated directly into Q.
         // ---------------------------------------------------------
 
-        for (int l = 0; l < N; ++l)
+        for (int l = 0; l < N - 1; ++l)
         {
             int iter = 0;
 
@@ -735,13 +1124,21 @@ namespace SharedMath {
                 while (m < N - 1)
                 {
                     double threshold =
-                        1e-14 * (sqrt(d[m] * d[m]) +
-                                sqrt(d[m + 1] * d[m + 1]));
+                        1e-14 * (
+                            sqrt(d[m] * d[m]) +
+                            sqrt(d[m + 1] * d[m + 1])
+                        );
 
-                    if (sqrt(e[m] * e[m]) <= threshold)
+                    double eSquared = e[m] * e[m];
+
+                    if (sqrt(eSquared) <= threshold)
+                    {
                         break;
-
-                    ++m;
+                    }
+                    else
+                    {
+                        ++m;
+                    }
                 }
 
                 if (m == l)
@@ -749,19 +1146,42 @@ namespace SharedMath {
                     e[l] = 0.0;
                     break;
                 }
+                else
+                {
+                    // Continue.
+                }
 
-                if (iter++ >= 64)
+                if (iter >= 64)
+                {
                     break;
+                }
+                else
+                {
+                    ++iter;
+                }
 
                 e[m] = 0.0;
 
-                double g =
-                    (d[l + 1] - d[l]) / (2.0 * e[l]);
+                double dl = d[l];
+                double dl1 = d[l + 1];
+                double el = e[l];
+
+                double g = (dl1 - dl) / (2.0 * el);
+
 
                 double r = sqrt(g * g + 1.0);
+                double denominator;
 
-                g = d[m] - d[l] +
-                    e[l] / (g + ((g >= 0.0) ? r : -r));
+                if (g >= 0.0)
+                {
+                    denominator = g + r;
+                }
+                else
+                {
+                    denominator = g - r;
+                }
+
+                g = d[m] - d[l] + e[l] / denominator;
 
                 double s = 1.0;
                 double c = 1.0;
@@ -782,9 +1202,11 @@ namespace SharedMath {
                         e[m] = 0.0;
                         break;
                     }
-
-                    s = f / r;
-                    c = g / r;
+                    else
+                    {
+                        s = f / r;
+                        c = g / r;
+                    }
 
                     g = d[i + 1] - p;
 
@@ -798,13 +1220,14 @@ namespace SharedMath {
                     // Accumulate eigenvector rotation.
                     for (int j = 0; j < N; ++j)
                     {
-                        double z = Q[j * N + i];
+                        int qi = j * N + i;
+                        int qi1 = j * N + i + 1;
 
-                        Q[j * N + i] =
-                            c * z - s * Q[j * N + i + 1];
+                        double z = Q[qi];
+                        double z1 = Q[qi1];
 
-                        Q[j * N + i + 1] =
-                            s * z + c * Q[j * N + i + 1];
+                        Q[qi] = c * z - s * z1;
+                        Q[qi1] = s * z + c * z1;
                     }
                 }
 
@@ -827,22 +1250,35 @@ namespace SharedMath {
 
                 for (int k = 0; k < N; ++k)
                 {
-                    double lambda = (d[k] > 0.0) ? d[k] : 0.0;
+                    double lambda;
 
-                    sum += Q[i * N + k] *
-                        lambda *
-                        Q[j * N + k];
+                    if (d[k] > 0.0)
+                    {
+                        lambda = d[k];
+                    }
+                    else
+                    {
+                        lambda = 0.0;
+                    }
+
+                    int ik = i * N + k;
+                    int jk = j * N + k;
+
+                    sum += Q[ik] * lambda * Q[jk];
                 }
 
-                A[i * N + j] = sum;
-                A[j * N + i] = sum;
+                int ij = i * N + j;
+                int ji = j * N + i;
+
+                A[ij] = sum;
+                A[ji] = sum;
             }
         }
     }
 
 
-    static inline void project_to_psd_3x3x2x2(
-        std::array<double, 36>& A)
+
+    static inline void project_to_psd_3x3x2x2(std::array<double, 36>& A)
     {
         const int N = 6;
 
@@ -856,37 +1292,78 @@ namespace SharedMath {
         for (int i = 0; i < N; ++i)
         {
             for (int j = 0; j < N; ++j)
-                Q[i * N + j] = (i == j) ? 1.0 : 0.0;
+            {
+                int index = i * N + j;
+
+                if (i == j)
+                {
+                    Q[index] = 1.0;
+                }
+                else
+                {
+                    Q[index] = 0.0;
+                }
+            }
         }
 
+        // ---------------------------------------------------------
         // Householder tridiagonalization.
+        // ---------------------------------------------------------
+
         for (int k = 0; k < N - 2; ++k)
         {
             double norm2 = 0.0;
 
             for (int i = k + 1; i < N; ++i)
-                norm2 += A[i * N + k] * A[i * N + k];
+            {
+                int index = i * N + k;
+                norm2 += A[index] * A[index];
+            }
 
             double norm = sqrt(norm2);
 
             if (norm == 0.0)
+            {
                 continue;
+            }
+            else
+            {
+                // Continue.
+            }
 
-            double x0 = A[(k + 1) * N + k];
-            double alpha = (x0 >= 0.0) ? -norm : norm;
+            int x0Index = (k + 1) * N + k;
+
+            double x0 = A[x0Index];
+            double alpha;
+
+            if (x0 >= 0.0)
+            {
+                alpha = -norm;
+            }
+            else
+            {
+                alpha = norm;
+            }
 
             for (int i = 0; i < N; ++i)
+            {
                 v[i] = 0.0;
+            }
 
             v[k + 1] = x0 - alpha;
 
             for (int i = k + 2; i < N; ++i)
-                v[i] = A[i * N + k];
+            {
+                int index = i * N + k;
+                v[i] = A[index];
+            }
 
             double vnorm2 = 0.0;
 
             for (int i = k + 1; i < N; ++i)
+            {
                 vnorm2 += v[i] * v[i];
+            }
 
             double beta = 2.0 / vnorm2;
 
@@ -896,7 +1373,10 @@ namespace SharedMath {
                 double sum = 0.0;
 
                 for (int j = k + 1; j < N; ++j)
-                    sum += A[i * N + j] * v[j];
+                {
+                    int index = i * N + j;
+                    sum += A[index] * v[j];
+                }
 
                 w[i] = beta * sum;
             }
@@ -904,25 +1384,32 @@ namespace SharedMath {
             double vAw = 0.0;
 
             for (int i = k + 1; i < N; ++i)
+            {
                 vAw += v[i] * w[i];
+            }
 
             double gamma = -0.5 * beta * vAw;
 
             for (int i = k + 1; i < N; ++i)
+            {
                 w[i] += gamma * v[i];
+            }
 
             // Symmetric rank-two update.
             for (int i = k + 1; i < N; ++i)
             {
                 for (int j = i; j < N; ++j)
                 {
+                    int ij = i * N + j;
+                    int ji = j * N + i;
+
                     double value =
-                        A[i * N + j]
+                        A[ij]
                         - v[i] * w[j]
                         - w[i] * v[j];
 
-                    A[i * N + j] = value;
-                    A[j * N + i] = value;
+                    A[ij] = value;
+                    A[ji] = value;
                 }
             }
 
@@ -932,35 +1419,59 @@ namespace SharedMath {
                 double dot = 0.0;
 
                 for (int j = k + 1; j < N; ++j)
-                    dot += Q[i * N + j] * v[j];
+                {
+                    int index = i * N + j;
+                    dot += Q[index] * v[j];
+                }
 
                 dot *= beta;
 
                 for (int j = k + 1; j < N; ++j)
-                    Q[i * N + j] -= dot * v[j];
+                {
+                    int index = i * N + j;
+                    Q[index] -= dot * v[j];
+                }
             }
 
-            A[(k + 1) * N + k] = alpha;
-            A[k * N + (k + 1)] = alpha;
+            int lowerIndex = (k + 1) * N + k;
+            int upperIndex = k * N + (k + 1);
+
+            A[lowerIndex] = alpha;
+            A[upperIndex] = alpha;
 
             for (int i = k + 2; i < N; ++i)
             {
-                A[i * N + k] = 0.0;
-                A[k * N + i] = 0.0;
+                int lower = i * N + k;
+                int upper = k * N + i;
+
+                A[lower] = 0.0;
+                A[upper] = 0.0;
             }
         }
 
-        // Extract tridiagonal matrix.
+        // ---------------------------------------------------------
+        // Extract diagonal and subdiagonal.
+        // ---------------------------------------------------------
+
         for (int i = 0; i < N; ++i)
-            d[i] = A[i * N + i];
+        {
+            int index = i * N + i;
+            d[i] = A[index];
+        }
 
         for (int i = 0; i < N - 1; ++i)
-            e[i] = A[i * N + i + 1];
+        {
+            int index = i * N + i + 1;
+            e[i] = A[index];
+        }
 
         e[N - 1] = 0.0;
 
+        // ---------------------------------------------------------
         // Implicit shifted QL algorithm.
-        for (int l = 0; l < N; ++l)
+        // ---------------------------------------------------------
+
+        for (int l = 0; l < N - 1; ++l)
         {
             int iter = 0;
 
@@ -971,13 +1482,21 @@ namespace SharedMath {
                 while (m < N - 1)
                 {
                     double threshold =
-                        1e-14 * (sqrt(d[m] * d[m]) +
-                                sqrt(d[m + 1] * d[m + 1]));
+                        1e-14 * (
+                            sqrt(d[m] * d[m]) +
+                            sqrt(d[m + 1] * d[m + 1])
+                        );
 
-                    if (sqrt(e[m] * e[m]) <= threshold)
+                    double eSquared = e[m] * e[m];
+
+                    if (sqrt(eSquared) <= threshold)
+                    {
                         break;
-
-                    ++m;
+                    }
+                    else
+                    {
+                        ++m;
+                    }
                 }
 
                 if (m == l)
@@ -985,9 +1504,19 @@ namespace SharedMath {
                     e[l] = 0.0;
                     break;
                 }
+                else
+                {
+                    // Continue.
+                }
 
-                if (iter++ >= 64)
+                if (iter >= 64)
+                {
                     break;
+                }
+                else
+                {
+                    ++iter;
+                }
 
                 e[m] = 0.0;
 
@@ -995,9 +1524,18 @@ namespace SharedMath {
                     (d[l + 1] - d[l]) / (2.0 * e[l]);
 
                 double r = sqrt(g * g + 1.0);
+                double denominator;
 
-                g = d[m] - d[l] +
-                    e[l] / (g + ((g >= 0.0) ? r : -r));
+                if (g >= 0.0)
+                {
+                    denominator = g + r;
+                }
+                else
+                {
+                    denominator = g - r;
+                }
+
+                g = d[m] - d[l] + e[l] / denominator;
 
                 double s = 1.0;
                 double c = 1.0;
@@ -1018,9 +1556,11 @@ namespace SharedMath {
                         e[m] = 0.0;
                         break;
                     }
-
-                    s = f / r;
-                    c = g / r;
+                    else
+                    {
+                        s = f / r;
+                        c = g / r;
+                    }
 
                     g = d[i + 1] - p;
 
@@ -1034,13 +1574,14 @@ namespace SharedMath {
                     // Accumulate eigenvector rotation.
                     for (int j = 0; j < N; ++j)
                     {
-                        double z = Q[j * N + i];
+                        int qi = j * N + i;
+                        int qi1 = j * N + i + 1;
 
-                        Q[j * N + i] =
-                            c * z - s * Q[j * N + i + 1];
+                        double z = Q[qi];
+                        double z1 = Q[qi1];
 
-                        Q[j * N + i + 1] =
-                            s * z + c * Q[j * N + i + 1];
+                        Q[qi] = c * z - s * z1;
+                        Q[qi1] = s * z + c * z1;
                     }
                 }
 
@@ -1050,7 +1591,11 @@ namespace SharedMath {
             }
         }
 
-        // Clamp eigenvalues and reconstruct.
+        // ---------------------------------------------------------
+        // PSD projection and reconstruction.
+        // A = Q * max(D, 0) * Q^T
+        // ---------------------------------------------------------
+
         for (int i = 0; i < N; ++i)
         {
             for (int j = i; j < N; ++j)
@@ -1059,22 +1604,35 @@ namespace SharedMath {
 
                 for (int k = 0; k < N; ++k)
                 {
-                    double lambda = (d[k] > 0.0) ? d[k] : 0.0;
+                    double lambda;
 
-                    sum += Q[i * N + k] *
-                        lambda *
-                        Q[j * N + k];
+                    if (d[k] > 0.0)
+                    {
+                        lambda = d[k];
+                    }
+                    else
+                    {
+                        lambda = 0.0;
+                    }
+
+                    int ik = i * N + k;
+                    int jk = j * N + k;
+
+                    sum += Q[ik] * lambda * Q[jk];
                 }
 
-                A[i * N + j] = sum;
-                A[j * N + i] = sum;
+                int ij = i * N + j;
+                int ji = j * N + i;
+
+                A[ij] = sum;
+                A[ji] = sum;
             }
         }
     }
 
 
-    static inline void project_to_psd_3x3x4x4(
-        std::array<double, 144>& A)
+
+    static inline void project_to_psd_3x3x4x4(std::array<double, 144>& A)
     {
         const int N = 12;
 
@@ -1088,37 +1646,78 @@ namespace SharedMath {
         for (int i = 0; i < N; ++i)
         {
             for (int j = 0; j < N; ++j)
-                Q[i * N + j] = (i == j) ? 1.0 : 0.0;
+            {
+                int index = i * N + j;
+
+                if (i == j)
+                {
+                    Q[index] = 1.0;
+                }
+                else
+                {
+                    Q[index] = 0.0;
+                }
+            }
         }
 
+        // ---------------------------------------------------------
         // Householder tridiagonalization.
+        // ---------------------------------------------------------
+
         for (int k = 0; k < N - 2; ++k)
         {
             double norm2 = 0.0;
 
             for (int i = k + 1; i < N; ++i)
-                norm2 += A[i * N + k] * A[i * N + k];
+            {
+                int index = i * N + k;
+                norm2 += A[index] * A[index];
+            }
 
             double norm = sqrt(norm2);
 
             if (norm == 0.0)
+            {
                 continue;
+            }
+            else
+            {
+                // Continue.
+            }
 
-            double x0 = A[(k + 1) * N + k];
-            double alpha = (x0 >= 0.0) ? -norm : norm;
+            int x0Index = (k + 1) * N + k;
+
+            double x0 = A[x0Index];
+            double alpha;
+
+            if (x0 >= 0.0)
+            {
+                alpha = -norm;
+            }
+            else
+            {
+                alpha = norm;
+            }
 
             for (int i = 0; i < N; ++i)
+            {
                 v[i] = 0.0;
+            }
 
             v[k + 1] = x0 - alpha;
 
             for (int i = k + 2; i < N; ++i)
-                v[i] = A[i * N + k];
+            {
+                int index = i * N + k;
+                v[i] = A[index];
+            }
 
             double vnorm2 = 0.0;
 
             for (int i = k + 1; i < N; ++i)
+            {
                 vnorm2 += v[i] * v[i];
+            }
 
             double beta = 2.0 / vnorm2;
 
@@ -1128,7 +1727,10 @@ namespace SharedMath {
                 double sum = 0.0;
 
                 for (int j = k + 1; j < N; ++j)
-                    sum += A[i * N + j] * v[j];
+                {
+                    int index = i * N + j;
+                    sum += A[index] * v[j];
+                }
 
                 w[i] = beta * sum;
             }
@@ -1136,25 +1738,32 @@ namespace SharedMath {
             double vAw = 0.0;
 
             for (int i = k + 1; i < N; ++i)
+            {
                 vAw += v[i] * w[i];
+            }
 
             double gamma = -0.5 * beta * vAw;
 
             for (int i = k + 1; i < N; ++i)
+            {
                 w[i] += gamma * v[i];
+            }
 
             // Symmetric rank-two update.
             for (int i = k + 1; i < N; ++i)
             {
                 for (int j = i; j < N; ++j)
                 {
+                    int ij = i * N + j;
+                    int ji = j * N + i;
+
                     double value =
-                        A[i * N + j]
+                        A[ij]
                         - v[i] * w[j]
                         - w[i] * v[j];
 
-                    A[i * N + j] = value;
-                    A[j * N + i] = value;
+                    A[ij] = value;
+                    A[ji] = value;
                 }
             }
 
@@ -1164,35 +1773,59 @@ namespace SharedMath {
                 double dot = 0.0;
 
                 for (int j = k + 1; j < N; ++j)
-                    dot += Q[i * N + j] * v[j];
+                {
+                    int index = i * N + j;
+                    dot += Q[index] * v[j];
+                }
 
                 dot *= beta;
 
                 for (int j = k + 1; j < N; ++j)
-                    Q[i * N + j] -= dot * v[j];
+                {
+                    int index = i * N + j;
+                    Q[index] -= dot * v[j];
+                }
             }
 
-            A[(k + 1) * N + k] = alpha;
-            A[k * N + (k + 1)] = alpha;
+            int lowerIndex = (k + 1) * N + k;
+            int upperIndex = k * N + (k + 1);
+
+            A[lowerIndex] = alpha;
+            A[upperIndex] = alpha;
 
             for (int i = k + 2; i < N; ++i)
             {
-                A[i * N + k] = 0.0;
-                A[k * N + i] = 0.0;
+                int lower = i * N + k;
+                int upper = k * N + i;
+
+                A[lower] = 0.0;
+                A[upper] = 0.0;
             }
         }
 
-        // Extract tridiagonal matrix.
+        // ---------------------------------------------------------
+        // Extract diagonal and subdiagonal.
+        // ---------------------------------------------------------
+
         for (int i = 0; i < N; ++i)
-            d[i] = A[i * N + i];
+        {
+            int index = i * N + i;
+            d[i] = A[index];
+        }
 
         for (int i = 0; i < N - 1; ++i)
-            e[i] = A[i * N + i + 1];
+        {
+            int index = i * N + i + 1;
+            e[i] = A[index];
+        }
 
         e[N - 1] = 0.0;
 
+        // ---------------------------------------------------------
         // Implicit shifted QL algorithm.
-        for (int l = 0; l < N; ++l)
+        // ---------------------------------------------------------
+
+        for (int l = 0; l < N - 1; ++l)
         {
             int iter = 0;
 
@@ -1203,13 +1836,21 @@ namespace SharedMath {
                 while (m < N - 1)
                 {
                     double threshold =
-                        1e-14 * (sqrt(d[m] * d[m]) +
-                                sqrt(d[m + 1] * d[m + 1]));
+                        1e-14 * (
+                            sqrt(d[m] * d[m]) +
+                            sqrt(d[m + 1] * d[m + 1])
+                        );
 
-                    if (sqrt(e[m] * e[m]) <= threshold)
+                    double eSquared = e[m] * e[m];
+
+                    if (sqrt(eSquared) <= threshold)
+                    {
                         break;
-
-                    ++m;
+                    }
+                    else
+                    {
+                        ++m;
+                    }
                 }
 
                 if (m == l)
@@ -1217,9 +1858,19 @@ namespace SharedMath {
                     e[l] = 0.0;
                     break;
                 }
+                else
+                {
+                    // Continue.
+                }
 
-                if (iter++ >= 64)
+                if (iter >= 64)
+                {
                     break;
+                }
+                else
+                {
+                    ++iter;
+                }
 
                 e[m] = 0.0;
 
@@ -1227,9 +1878,18 @@ namespace SharedMath {
                     (d[l + 1] - d[l]) / (2.0 * e[l]);
 
                 double r = sqrt(g * g + 1.0);
+                double denominator;
 
-                g = d[m] - d[l] +
-                    e[l] / (g + ((g >= 0.0) ? r : -r));
+                if (g >= 0.0)
+                {
+                    denominator = g + r;
+                }
+                else
+                {
+                    denominator = g - r;
+                }
+
+                g = d[m] - d[l] + e[l] / denominator;
 
                 double s = 1.0;
                 double c = 1.0;
@@ -1250,9 +1910,11 @@ namespace SharedMath {
                         e[m] = 0.0;
                         break;
                     }
-
-                    s = f / r;
-                    c = g / r;
+                    else
+                    {
+                        s = f / r;
+                        c = g / r;
+                    }
 
                     g = d[i + 1] - p;
 
@@ -1266,13 +1928,14 @@ namespace SharedMath {
                     // Accumulate eigenvector rotation.
                     for (int j = 0; j < N; ++j)
                     {
-                        double z = Q[j * N + i];
+                        int qi = j * N + i;
+                        int qi1 = j * N + i + 1;
 
-                        Q[j * N + i] =
-                            c * z - s * Q[j * N + i + 1];
+                        double z = Q[qi];
+                        double z1 = Q[qi1];
 
-                        Q[j * N + i + 1] =
-                            s * z + c * Q[j * N + i + 1];
+                        Q[qi] = c * z - s * z1;
+                        Q[qi1] = s * z + c * z1;
                     }
                 }
 
@@ -1282,7 +1945,11 @@ namespace SharedMath {
             }
         }
 
-        // Clamp eigenvalues and reconstruct.
+        // ---------------------------------------------------------
+        // PSD projection and reconstruction.
+        // A = Q * max(D, 0) * Q^T
+        // ---------------------------------------------------------
+
         for (int i = 0; i < N; ++i)
         {
             for (int j = i; j < N; ++j)
@@ -1291,19 +1958,31 @@ namespace SharedMath {
 
                 for (int k = 0; k < N; ++k)
                 {
-                    double lambda = (d[k] > 0.0) ? d[k] : 0.0;
+                    double lambda;
 
-                    sum += Q[i * N + k] *
-                        lambda *
-                        Q[j * N + k];
+                    if (d[k] > 0.0)
+                    {
+                        lambda = d[k];
+                    }
+                    else
+                    {
+                        lambda = 0.0;
+                    }
+
+                    int ik = i * N + k;
+                    int jk = j * N + k;
+
+                    sum += Q[ik] * lambda * Q[jk];
                 }
 
-                A[i * N + j] = sum;
-                A[j * N + i] = sum;
+                int ij = i * N + j;
+                int ji = j * N + i;
+
+                A[ij] = sum;
+                A[ji] = sum;
             }
         }
     }
-
 
 
 }

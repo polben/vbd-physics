@@ -55,7 +55,8 @@ bool ComputeDispatcher::Dispatch(const std::string& shaderFileName, const Dispat
         {
             std::cerr << bindingBufferName
                         << " does not exist." << std::endl;
-            std::cerr << generatedCode << std::endl;
+            printLineNumberedShader(generatedCode);
+
             throw std::runtime_error("binding buffer does not exist");
             return false;
         }
@@ -79,7 +80,7 @@ bool ComputeDispatcher::Dispatch(const std::string& shaderFileName, const Dispat
 
         if(location == -1){
             std::cerr << "uniform: " << uniform.name << " was not found in shader code: " << shaderFileName << std::endl;
-            std::cerr << generatedCode << std::endl;
+            printLineNumberedShader(generatedCode);
             glUseProgram(0);
             throw std::runtime_error("uniform does not exist");
             return false;
@@ -132,6 +133,7 @@ bool ComputeDispatcher::Dispatch(const std::string& shaderFileName, const Dispat
 
             default:
                 std::cerr << "Unkown uniform type" << std::endl;
+                printLineNumberedShader(generatedCode);
                 glUseProgram(0);
                 return false;
         }
@@ -209,7 +211,8 @@ bool ComputeDispatcher::loadShaderByName(const std::string& shaderFileName, GLui
     const auto& deps = computeLinker->SearchDependencies(shaderCode);
     if(!computeLinker->LinkShader(&shaderCode, &deps)){
         std::cout << "Failed to link: " << shaderFileName << std::endl;
-        std::cout << "shader code: " << shaderCode << std::endl;
+        std::cout << "shader code" << std::endl;
+        printLineNumberedShader(shaderCode);
         return false;
     }
 
@@ -222,7 +225,8 @@ bool ComputeDispatcher::loadShaderByName(const std::string& shaderFileName, GLui
     if (!checkShader(shader, operatorShaderName))
     {
         glDeleteShader(shader);
-        std::cerr << "Compile failed: " << shaderCode << std::endl;
+        std::cerr << "Compile failed" << std::endl;
+        printLineNumberedShader(shaderCode);
         return false;
     }
 
@@ -234,7 +238,8 @@ bool ComputeDispatcher::loadShaderByName(const std::string& shaderFileName, GLui
 
     if (!checkProgram(program, operatorShaderName))
     {
-        std::cerr << "Internal link failed: " << shaderCode << std::endl;
+        std::cerr << "Internal link failed" << std::endl;
+        printLineNumberedShader(shaderCode);
         if (program != 0)
         {
             glDeleteProgram(program);
@@ -296,4 +301,22 @@ bool ComputeDispatcher::checkProgram(GLuint program, const std::string& path)
     std::cerr << log << std::endl;
 
     return false;
+}
+
+void ComputeDispatcher::printLineNumberedShader(const std::string& shaderCode)
+{
+    std::istringstream stream(shaderCode);
+    std::string line;
+    int lineNumber = 1;
+
+    while (std::getline(stream, line))
+    {
+        std::cout
+            << std::setw(4) << lineNumber
+            << " | "
+            << line
+            << '\n';
+
+        ++lineNumber;
+    }
 }

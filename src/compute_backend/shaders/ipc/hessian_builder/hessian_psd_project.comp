@@ -19,7 +19,8 @@ void main()
 {
     uint idx = gl_GlobalInvocationID.x;
 
-    if (idx >= numElements){
+    if (idx >= numElements)
+    {
         return;
     }
 
@@ -28,24 +29,119 @@ void main()
     uint elementStart = elementRange.start;
     uint elementEnd = elementRange.end;
 
-    uint blockSize = uint(sqrt(float(elementEnd - elementStart)));
+    uint elementSize = elementEnd - elementStart;
+    uint blockSize = uint(sqrt(float(elementSize)));
 
-    if(blockSize == 1){
-        dmat3 elementHessian3x3;
+    // ---------------------------------------------------------
+    // 1x1 block matrix (3x3 scalar matrix).
+    // ---------------------------------------------------------
 
-        elementHessian3x3 = elementHessians[elementStart + 0].m;
+    if (blockSize == 1)
+    {
+        dmat3 elementHessian3x3 =
+            elementHessians[elementStart + 0].m;
 
         double flatElementHessian3x3[9] = double[9](0.0);
 
-        flatten_dmat3(elementHessian3x3, flatElementHessian3x3 );
+        flatten_dmat3(
+            elementHessian3x3,
+            flatElementHessian3x3
+        );
 
-        //project_to_psd_3x3(flatElementHessian3x3);
+        project_to_psd_3x3(flatElementHessian3x3);
 
-        dmat3 projectedElementHessian3x3 = unflatten_dmat3(flatElementHessian3x3);
+        dmat3 projectedElementHessian3x3 =
+            unflatten_dmat3(flatElementHessian3x3);
 
-        elementHessians[elementStart + 0].m = projectedElementHessian3x3;
+        elementHessians[elementStart + 0].m =
+            projectedElementHessian3x3;
+    }
 
 
+    // ---------------------------------------------------------
+    // 2x2 block matrix (6x6 scalar matrix).
+    // ---------------------------------------------------------
+
+
+    else if (blockSize == 2)
+    {
+        dmat3x2x2 blockMat;
+
+        blockMat.m00 = elementHessians[elementStart + 0].m;
+        blockMat.m01 = elementHessians[elementStart + 1].m;
+        blockMat.m10 = elementHessians[elementStart + 2].m;
+        blockMat.m11 = elementHessians[elementStart + 3].m;
+
+        double flatM[36] = double[36](0.0);
+
+        flatten_dmat3x2x2(blockMat, flatM);
+
+        project_to_psd_3x3x2x2(flatM);
+
+        blockMat = unflatten_dmat3x2x2(flatM);
+
+        elementHessians[elementStart + 0].m = blockMat.m00;
+        elementHessians[elementStart + 1].m = blockMat.m01;
+        elementHessians[elementStart + 2].m = blockMat.m10;
+        elementHessians[elementStart + 3].m = blockMat.m11;
+    }
+
+
+    // ---------------------------------------------------------
+    // 4x4 block matrix (12x12 scalar matrix).
+    // ---------------------------------------------------------
+    
+    else if (blockSize == 4)
+    {
+        dmat3x4x4 blockMat;
+
+        blockMat.m00 = elementHessians[elementStart +  0].m;
+        blockMat.m01 = elementHessians[elementStart +  1].m;
+        blockMat.m02 = elementHessians[elementStart +  2].m;
+        blockMat.m03 = elementHessians[elementStart +  3].m;
+
+        blockMat.m10 = elementHessians[elementStart +  4].m;
+        blockMat.m11 = elementHessians[elementStart +  5].m;
+        blockMat.m12 = elementHessians[elementStart +  6].m;
+        blockMat.m13 = elementHessians[elementStart +  7].m;
+
+        blockMat.m20 = elementHessians[elementStart +  8].m;
+        blockMat.m21 = elementHessians[elementStart +  9].m;
+        blockMat.m22 = elementHessians[elementStart + 10].m;
+        blockMat.m23 = elementHessians[elementStart + 11].m;
+
+        blockMat.m30 = elementHessians[elementStart + 12].m;
+        blockMat.m31 = elementHessians[elementStart + 13].m;
+        blockMat.m32 = elementHessians[elementStart + 14].m;
+        blockMat.m33 = elementHessians[elementStart + 15].m;
+
+        double flatM[144] = double[144](0.0);
+
+        flatten_dmat3x4x4(blockMat, flatM);
+
+        project_to_psd_3x3x4x4(flatM);
+
+        blockMat = unflatten_dmat3x4x4(flatM);
+
+        elementHessians[elementStart +  0].m = blockMat.m00;
+        elementHessians[elementStart +  1].m = blockMat.m01;
+        elementHessians[elementStart +  2].m = blockMat.m02;
+        elementHessians[elementStart +  3].m = blockMat.m03;
+
+        elementHessians[elementStart +  4].m = blockMat.m10;
+        elementHessians[elementStart +  5].m = blockMat.m11;
+        elementHessians[elementStart +  6].m = blockMat.m12;
+        elementHessians[elementStart +  7].m = blockMat.m13;
+
+        elementHessians[elementStart +  8].m = blockMat.m20;
+        elementHessians[elementStart +  9].m = blockMat.m21;
+        elementHessians[elementStart + 10].m = blockMat.m22;
+        elementHessians[elementStart + 11].m = blockMat.m23;
+
+        elementHessians[elementStart + 12].m = blockMat.m30;
+        elementHessians[elementStart + 13].m = blockMat.m31;
+        elementHessians[elementStart + 14].m = blockMat.m32;
+        elementHessians[elementStart + 15].m = blockMat.m33;
     }
 
 

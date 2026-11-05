@@ -49,7 +49,9 @@ public:
     static constexpr bool kPerformLineSearch = true;
 
     // note: correction: it does improve convergence but only on bigger meshes apparently
-    static constexpr CGStrategy cgStrategy = CGStrategy::CG;
+    static constexpr CGStrategy cgStrategy = CGStrategy::PCG;
+    static constexpr bool performPsdProjection = true;
+    static constexpr bool cpuHessians = false;
 
 
 public:

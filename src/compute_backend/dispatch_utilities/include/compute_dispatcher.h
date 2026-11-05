@@ -43,7 +43,7 @@ private:
     bool loadShaderByName(const std::string& shaderFileName, GLuint& outProgramId, std::string* generatedCode);
     bool checkShader(GLuint shader, const std::string& path);
     bool checkProgram(GLuint program, const std::string& path);
-
+    void printLineNumberedShader(const std::string& shaderCode);
 
 
     ComputeShaderParser shaderParser;
