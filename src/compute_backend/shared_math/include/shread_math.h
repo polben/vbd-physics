@@ -1,6 +1,7 @@
 #pragma once
 
 #include "double_math.h"
+#include <array>
 
 namespace SharedMath {
 
@@ -426,5 +427,883 @@ namespace SharedMath {
 
         return toi;
     }
+
+    
+
+    
+
+    static inline void flatten_dmat3(dmat3 mat, std::array<double, 9>& flatM)
+    {
+        flatM[0] = mat[0][0];
+        flatM[1] = mat[0][1];
+        flatM[2] = mat[0][2];
+
+        flatM[3] = mat[1][0];
+        flatM[4] = mat[1][1];
+        flatM[5] = mat[1][2];
+
+        flatM[6] = mat[2][0];
+        flatM[7] = mat[2][1];
+        flatM[8] = mat[2][2];
+    }
+
+    static inline dmat3 unflatten_dmat3(std::array<double, 9>& flatM)
+    {
+        /*
+        //todo: note: indexing error, this cannot be done on gpu, check
+        for (int row = 0; row < 3; ++row)
+        {
+            for (int col = 0; col < 3; ++col)
+            {
+                mat[col][row] = flatM[row * 3 + col];
+            }
+        }
+        */
+        return dmat3(
+            dvec3(flatM[0], flatM[1], flatM[2]),
+            dvec3(flatM[3], flatM[4], flatM[5]),
+            dvec3(flatM[6], flatM[7], flatM[8])
+        );
+    }
+
+
+
+    static inline void flatten_dmat3x2x2(
+        dmat3x2x2 mat,
+        std::array<double, 36>& flatM) // note: todo: literal 36 is needed, 4*9 wont work :)
+    {
+        dmat3 blocks[2][2] = {
+            {mat.m00, mat.m01},
+            {mat.m10, mat.m11}
+        };
+
+        for (int blockRow = 0; blockRow < 2; ++blockRow)
+        {
+            for (int row = 0; row < 3; ++row)
+            {
+                for (int blockCol = 0; blockCol < 2; ++blockCol)
+                {
+                    for (int col = 0; col < 3; ++col)
+                    {
+                        int index =
+                            (blockRow * 3 + row) * 6 +
+                            blockCol * 3 + col;
+
+                        flatM[index] = blocks[blockRow][blockCol][col][row];
+                    }
+                }
+            }
+        }
+    }
+
+
+
+    static inline void flatten_dmat3x4x4(
+        dmat3x4x4 mat,
+        std::array<double, 144>& flatM)
+    {
+        dmat3 blocks[4][4] = {
+            {mat.m00, mat.m01, mat.m02, mat.m03},
+            {mat.m10, mat.m11, mat.m12, mat.m13},
+            {mat.m20, mat.m21, mat.m22, mat.m23},
+            {mat.m30, mat.m31, mat.m32, mat.m33}
+        };
+
+        for (int blockRow = 0; blockRow < 4; ++blockRow)
+        {
+            for (int row = 0; row < 3; ++row)
+            {
+                for (int blockCol = 0; blockCol < 4; ++blockCol)
+                {
+                    for (int col = 0; col < 3; ++col)
+                    {
+                        int index =
+                            (blockRow * 3 + row) * 12 +
+                            blockCol * 3 + col;
+
+                        flatM[index] = blocks[blockRow][blockCol][col][row];
+                    }
+                }
+            }
+        }
+    }
+
+    
+
+
+    static inline dmat3x2x2 unflatten_dmat3x2x2(
+        std::array<double, 36>& flatM)
+    {
+        dmat3x2x2 mat;
+
+        for (int row = 0; row < 3; ++row)
+        {
+            for (int col = 0; col < 3; ++col)
+            {
+                mat.m00[col][row] = flatM[row * 6 + col];
+                mat.m01[col][row] = flatM[row * 6 + 3 + col];
+
+                mat.m10[col][row] = flatM[(row + 3) * 6 + col];
+                mat.m11[col][row] = flatM[(row + 3) * 6 + 3 + col];
+            }
+        }
+
+        return mat;
+    }
+
+
+    static inline dmat3x4x4 unflatten_dmat3x4x4(
+        std::array<double, 144>& flatM)
+    {
+        dmat3x4x4 mat;
+
+        for (int row = 0; row < 3; ++row)
+        {
+            for (int col = 0; col < 3; ++col)
+            {
+                mat.m00[col][row] = flatM[row * 12 + col];
+                mat.m01[col][row] = flatM[row * 12 + 3 + col];
+                mat.m02[col][row] = flatM[row * 12 + 6 + col];
+                mat.m03[col][row] = flatM[row * 12 + 9 + col];
+
+                mat.m10[col][row] = flatM[(row + 3) * 12 + col];
+                mat.m11[col][row] = flatM[(row + 3) * 12 + 3 + col];
+                mat.m12[col][row] = flatM[(row + 3) * 12 + 6 + col];
+                mat.m13[col][row] = flatM[(row + 3) * 12 + 9 + col];
+
+                mat.m20[col][row] = flatM[(row + 6) * 12 + col];
+                mat.m21[col][row] = flatM[(row + 6) * 12 + 3 + col];
+                mat.m22[col][row] = flatM[(row + 6) * 12 + 6 + col];
+                mat.m23[col][row] = flatM[(row + 6) * 12 + 9 + col];
+
+                mat.m30[col][row] = flatM[(row + 9) * 12 + col];
+                mat.m31[col][row] = flatM[(row + 9) * 12 + 3 + col];
+                mat.m32[col][row] = flatM[(row + 9) * 12 + 6 + col];
+                mat.m33[col][row] = flatM[(row + 9) * 12 + 9 + col];
+            }
+        }
+
+        return mat;
+    }
+
+    /*
+    0(217) : error C5025: lvalue in array access too complex
+    0(217) : error C1068: ... or possible array index out of bounds
+    */
+    static inline void project_to_psd_3x3(
+        std::array<double, 9>& A)
+    {
+        // note: todo: this pulls in some other struct dependency too if not handled explicitly in the linker (hash)
+        const int N = 3;
+
+        double Q[9];
+        double v[3];
+        double w[3];
+        double d[3];
+        double e[3];
+
+        // Initialize Q to identity.
+        for (int i = 0; i < N; ++i)
+        {
+            for (int j = 0; j < N; ++j){
+                Q[i * N + j] = (i == j) ? 1.0 : 0.0;
+            }
+        }
+
+        // ---------------------------------------------------------
+        // Householder tridiagonalization.
+        // T = Q^T * A * Q
+        // ---------------------------------------------------------
+
+        for (int k = 0; k < N - 2; ++k)
+        {
+            double norm2 = 0.0;
+
+            for (int i = k + 1; i < N; ++i)
+                norm2 += A[i * N + k] * A[i * N + k];
+
+            double norm = sqrt(norm2);
+
+            if (norm == 0.0)
+                continue;
+
+            double x0 = A[(k + 1) * N + k];
+            double alpha = (x0 >= 0.0) ? -norm : norm;
+
+            for (int i = 0; i < N; ++i)
+                v[i] = 0.0;
+
+            v[k + 1] = x0 - alpha;
+
+            for (int i = k + 2; i < N; ++i)
+                v[i] = A[i * N + k];
+
+            double vnorm2 = 0.0;
+
+            for (int i = k + 1; i < N; ++i)
+                vnorm2 += v[i] * v[i];
+
+            double beta = 2.0 / vnorm2;
+
+            // w = beta * A * v.
+            for (int i = k + 1; i < N; ++i)
+            {
+                double sum = 0.0;
+
+                for (int j = k + 1; j < N; ++j)
+                    sum += A[i * N + j] * v[j];
+
+                w[i] = beta * sum;
+            }
+
+            // w = beta*A*v - 0.5*beta*(v^T*A*v)*v.
+            double vAw = 0.0;
+
+            for (int i = k + 1; i < N; ++i)
+                vAw += v[i] * w[i];
+
+            double gamma = -0.5 * beta * vAw;
+
+            for (int i = k + 1; i < N; ++i)
+                w[i] += gamma * v[i];
+
+            // A = A - v*w^T - w*v^T.
+            for (int i = k + 1; i < N; ++i)
+            {
+                for (int j = i; j < N; ++j)
+                {
+                    double value =
+                        A[i * N + j]
+                        - v[i] * w[j]
+                        - w[i] * v[j];
+
+                    A[i * N + j] = value;
+                    A[j * N + i] = value;
+                }
+            }
+
+            // Accumulate Q = Q * H.
+            for (int i = 0; i < N; ++i)
+            {
+                double dot = 0.0;
+
+                for (int j = k + 1; j < N; ++j)
+                    dot += Q[i * N + j] * v[j];
+
+                dot *= beta;
+
+                for (int j = k + 1; j < N; ++j)
+                    Q[i * N + j] -= dot * v[j];
+            }
+
+            // Restore tridiagonal structure.
+            A[(k + 1) * N + k] = alpha;
+            A[k * N + (k + 1)] = alpha;
+
+            for (int i = k + 2; i < N; ++i)
+            {
+                A[i * N + k] = 0.0;
+                A[k * N + i] = 0.0;
+            }
+        }
+
+        // ---------------------------------------------------------
+        // Extract diagonal and subdiagonal.
+        // ---------------------------------------------------------
+
+        for (int i = 0; i < N; ++i)
+            d[i] = A[i * N + i];
+
+        for (int i = 0; i < N - 1; ++i)
+            e[i] = A[i * N + i + 1];
+
+        e[N - 1] = 0.0;
+
+        // ---------------------------------------------------------
+        // Implicit shifted QL algorithm.
+        // Eigenvectors are accumulated directly into Q.
+        // ---------------------------------------------------------
+
+        for (int l = 0; l < N; ++l)
+        {
+            int iter = 0;
+
+            while (true)
+            {
+                int m = l;
+
+                while (m < N - 1)
+                {
+                    double threshold =
+                        1e-14 * (sqrt(d[m] * d[m]) +
+                                sqrt(d[m + 1] * d[m + 1]));
+
+                    if (sqrt(e[m] * e[m]) <= threshold)
+                        break;
+
+                    ++m;
+                }
+
+                if (m == l)
+                {
+                    e[l] = 0.0;
+                    break;
+                }
+
+                if (iter++ >= 64)
+                    break;
+
+                e[m] = 0.0;
+
+                double g =
+                    (d[l + 1] - d[l]) / (2.0 * e[l]);
+
+                double r = sqrt(g * g + 1.0);
+
+                g = d[m] - d[l] +
+                    e[l] / (g + ((g >= 0.0) ? r : -r));
+
+                double s = 1.0;
+                double c = 1.0;
+                double p = 0.0;
+
+                for (int i = m - 1; i >= l; --i)
+                {
+                    double f = s * e[i];
+                    double b = c * e[i];
+
+                    r = sqrt(f * f + g * g);
+
+                    e[i + 1] = r;
+
+                    if (r == 0.0)
+                    {
+                        d[i + 1] -= p;
+                        e[m] = 0.0;
+                        break;
+                    }
+
+                    s = f / r;
+                    c = g / r;
+
+                    g = d[i + 1] - p;
+
+                    r = (d[i] - g) * s + 2.0 * c * b;
+
+                    p = s * r;
+
+                    d[i + 1] = g + p;
+                    g = c * r - b;
+
+                    // Accumulate eigenvector rotation.
+                    for (int j = 0; j < N; ++j)
+                    {
+                        double z = Q[j * N + i];
+
+                        Q[j * N + i] =
+                            c * z - s * Q[j * N + i + 1];
+
+                        Q[j * N + i + 1] =
+                            s * z + c * Q[j * N + i + 1];
+                    }
+                }
+
+                d[l] -= p;
+                e[l] = g;
+                e[m] = 0.0;
+            }
+        }
+
+        // ---------------------------------------------------------
+        // PSD projection and reconstruction.
+        // A = Q * max(D, 0) * Q^T
+        // ---------------------------------------------------------
+
+        for (int i = 0; i < N; ++i)
+        {
+            for (int j = i; j < N; ++j)
+            {
+                double sum = 0.0;
+
+                for (int k = 0; k < N; ++k)
+                {
+                    double lambda = (d[k] > 0.0) ? d[k] : 0.0;
+
+                    sum += Q[i * N + k] *
+                        lambda *
+                        Q[j * N + k];
+                }
+
+                A[i * N + j] = sum;
+                A[j * N + i] = sum;
+            }
+        }
+    }
+
+
+    static inline void project_to_psd_3x3x2x2(
+        std::array<double, 36>& A)
+    {
+        const int N = 6;
+
+        double Q[36];
+        double v[6];
+        double w[6];
+        double d[6];
+        double e[6];
+
+        // Initialize Q to identity.
+        for (int i = 0; i < N; ++i)
+        {
+            for (int j = 0; j < N; ++j)
+                Q[i * N + j] = (i == j) ? 1.0 : 0.0;
+        }
+
+        // Householder tridiagonalization.
+        for (int k = 0; k < N - 2; ++k)
+        {
+            double norm2 = 0.0;
+
+            for (int i = k + 1; i < N; ++i)
+                norm2 += A[i * N + k] * A[i * N + k];
+
+            double norm = sqrt(norm2);
+
+            if (norm == 0.0)
+                continue;
+
+            double x0 = A[(k + 1) * N + k];
+            double alpha = (x0 >= 0.0) ? -norm : norm;
+
+            for (int i = 0; i < N; ++i)
+                v[i] = 0.0;
+
+            v[k + 1] = x0 - alpha;
+
+            for (int i = k + 2; i < N; ++i)
+                v[i] = A[i * N + k];
+
+            double vnorm2 = 0.0;
+
+            for (int i = k + 1; i < N; ++i)
+                vnorm2 += v[i] * v[i];
+
+            double beta = 2.0 / vnorm2;
+
+            // Calculate w.
+            for (int i = k + 1; i < N; ++i)
+            {
+                double sum = 0.0;
+
+                for (int j = k + 1; j < N; ++j)
+                    sum += A[i * N + j] * v[j];
+
+                w[i] = beta * sum;
+            }
+
+            double vAw = 0.0;
+
+            for (int i = k + 1; i < N; ++i)
+                vAw += v[i] * w[i];
+
+            double gamma = -0.5 * beta * vAw;
+
+            for (int i = k + 1; i < N; ++i)
+                w[i] += gamma * v[i];
+
+            // Symmetric rank-two update.
+            for (int i = k + 1; i < N; ++i)
+            {
+                for (int j = i; j < N; ++j)
+                {
+                    double value =
+                        A[i * N + j]
+                        - v[i] * w[j]
+                        - w[i] * v[j];
+
+                    A[i * N + j] = value;
+                    A[j * N + i] = value;
+                }
+            }
+
+            // Accumulate Q.
+            for (int i = 0; i < N; ++i)
+            {
+                double dot = 0.0;
+
+                for (int j = k + 1; j < N; ++j)
+                    dot += Q[i * N + j] * v[j];
+
+                dot *= beta;
+
+                for (int j = k + 1; j < N; ++j)
+                    Q[i * N + j] -= dot * v[j];
+            }
+
+            A[(k + 1) * N + k] = alpha;
+            A[k * N + (k + 1)] = alpha;
+
+            for (int i = k + 2; i < N; ++i)
+            {
+                A[i * N + k] = 0.0;
+                A[k * N + i] = 0.0;
+            }
+        }
+
+        // Extract tridiagonal matrix.
+        for (int i = 0; i < N; ++i)
+            d[i] = A[i * N + i];
+
+        for (int i = 0; i < N - 1; ++i)
+            e[i] = A[i * N + i + 1];
+
+        e[N - 1] = 0.0;
+
+        // Implicit shifted QL algorithm.
+        for (int l = 0; l < N; ++l)
+        {
+            int iter = 0;
+
+            while (true)
+            {
+                int m = l;
+
+                while (m < N - 1)
+                {
+                    double threshold =
+                        1e-14 * (sqrt(d[m] * d[m]) +
+                                sqrt(d[m + 1] * d[m + 1]));
+
+                    if (sqrt(e[m] * e[m]) <= threshold)
+                        break;
+
+                    ++m;
+                }
+
+                if (m == l)
+                {
+                    e[l] = 0.0;
+                    break;
+                }
+
+                if (iter++ >= 64)
+                    break;
+
+                e[m] = 0.0;
+
+                double g =
+                    (d[l + 1] - d[l]) / (2.0 * e[l]);
+
+                double r = sqrt(g * g + 1.0);
+
+                g = d[m] - d[l] +
+                    e[l] / (g + ((g >= 0.0) ? r : -r));
+
+                double s = 1.0;
+                double c = 1.0;
+                double p = 0.0;
+
+                for (int i = m - 1; i >= l; --i)
+                {
+                    double f = s * e[i];
+                    double b = c * e[i];
+
+                    r = sqrt(f * f + g * g);
+
+                    e[i + 1] = r;
+
+                    if (r == 0.0)
+                    {
+                        d[i + 1] -= p;
+                        e[m] = 0.0;
+                        break;
+                    }
+
+                    s = f / r;
+                    c = g / r;
+
+                    g = d[i + 1] - p;
+
+                    r = (d[i] - g) * s + 2.0 * c * b;
+
+                    p = s * r;
+
+                    d[i + 1] = g + p;
+                    g = c * r - b;
+
+                    // Accumulate eigenvector rotation.
+                    for (int j = 0; j < N; ++j)
+                    {
+                        double z = Q[j * N + i];
+
+                        Q[j * N + i] =
+                            c * z - s * Q[j * N + i + 1];
+
+                        Q[j * N + i + 1] =
+                            s * z + c * Q[j * N + i + 1];
+                    }
+                }
+
+                d[l] -= p;
+                e[l] = g;
+                e[m] = 0.0;
+            }
+        }
+
+        // Clamp eigenvalues and reconstruct.
+        for (int i = 0; i < N; ++i)
+        {
+            for (int j = i; j < N; ++j)
+            {
+                double sum = 0.0;
+
+                for (int k = 0; k < N; ++k)
+                {
+                    double lambda = (d[k] > 0.0) ? d[k] : 0.0;
+
+                    sum += Q[i * N + k] *
+                        lambda *
+                        Q[j * N + k];
+                }
+
+                A[i * N + j] = sum;
+                A[j * N + i] = sum;
+            }
+        }
+    }
+
+
+    static inline void project_to_psd_3x3x4x4(
+        std::array<double, 144>& A)
+    {
+        const int N = 12;
+
+        double Q[144];
+        double v[12];
+        double w[12];
+        double d[12];
+        double e[12];
+
+        // Initialize Q to identity.
+        for (int i = 0; i < N; ++i)
+        {
+            for (int j = 0; j < N; ++j)
+                Q[i * N + j] = (i == j) ? 1.0 : 0.0;
+        }
+
+        // Householder tridiagonalization.
+        for (int k = 0; k < N - 2; ++k)
+        {
+            double norm2 = 0.0;
+
+            for (int i = k + 1; i < N; ++i)
+                norm2 += A[i * N + k] * A[i * N + k];
+
+            double norm = sqrt(norm2);
+
+            if (norm == 0.0)
+                continue;
+
+            double x0 = A[(k + 1) * N + k];
+            double alpha = (x0 >= 0.0) ? -norm : norm;
+
+            for (int i = 0; i < N; ++i)
+                v[i] = 0.0;
+
+            v[k + 1] = x0 - alpha;
+
+            for (int i = k + 2; i < N; ++i)
+                v[i] = A[i * N + k];
+
+            double vnorm2 = 0.0;
+
+            for (int i = k + 1; i < N; ++i)
+                vnorm2 += v[i] * v[i];
+
+            double beta = 2.0 / vnorm2;
+
+            // Calculate w.
+            for (int i = k + 1; i < N; ++i)
+            {
+                double sum = 0.0;
+
+                for (int j = k + 1; j < N; ++j)
+                    sum += A[i * N + j] * v[j];
+
+                w[i] = beta * sum;
+            }
+
+            double vAw = 0.0;
+
+            for (int i = k + 1; i < N; ++i)
+                vAw += v[i] * w[i];
+
+            double gamma = -0.5 * beta * vAw;
+
+            for (int i = k + 1; i < N; ++i)
+                w[i] += gamma * v[i];
+
+            // Symmetric rank-two update.
+            for (int i = k + 1; i < N; ++i)
+            {
+                for (int j = i; j < N; ++j)
+                {
+                    double value =
+                        A[i * N + j]
+                        - v[i] * w[j]
+                        - w[i] * v[j];
+
+                    A[i * N + j] = value;
+                    A[j * N + i] = value;
+                }
+            }
+
+            // Accumulate Q.
+            for (int i = 0; i < N; ++i)
+            {
+                double dot = 0.0;
+
+                for (int j = k + 1; j < N; ++j)
+                    dot += Q[i * N + j] * v[j];
+
+                dot *= beta;
+
+                for (int j = k + 1; j < N; ++j)
+                    Q[i * N + j] -= dot * v[j];
+            }
+
+            A[(k + 1) * N + k] = alpha;
+            A[k * N + (k + 1)] = alpha;
+
+            for (int i = k + 2; i < N; ++i)
+            {
+                A[i * N + k] = 0.0;
+                A[k * N + i] = 0.0;
+            }
+        }
+
+        // Extract tridiagonal matrix.
+        for (int i = 0; i < N; ++i)
+            d[i] = A[i * N + i];
+
+        for (int i = 0; i < N - 1; ++i)
+            e[i] = A[i * N + i + 1];
+
+        e[N - 1] = 0.0;
+
+        // Implicit shifted QL algorithm.
+        for (int l = 0; l < N; ++l)
+        {
+            int iter = 0;
+
+            while (true)
+            {
+                int m = l;
+
+                while (m < N - 1)
+                {
+                    double threshold =
+                        1e-14 * (sqrt(d[m] * d[m]) +
+                                sqrt(d[m + 1] * d[m + 1]));
+
+                    if (sqrt(e[m] * e[m]) <= threshold)
+                        break;
+
+                    ++m;
+                }
+
+                if (m == l)
+                {
+                    e[l] = 0.0;
+                    break;
+                }
+
+                if (iter++ >= 64)
+                    break;
+
+                e[m] = 0.0;
+
+                double g =
+                    (d[l + 1] - d[l]) / (2.0 * e[l]);
+
+                double r = sqrt(g * g + 1.0);
+
+                g = d[m] - d[l] +
+                    e[l] / (g + ((g >= 0.0) ? r : -r));
+
+                double s = 1.0;
+                double c = 1.0;
+                double p = 0.0;
+
+                for (int i = m - 1; i >= l; --i)
+                {
+                    double f = s * e[i];
+                    double b = c * e[i];
+
+                    r = sqrt(f * f + g * g);
+
+                    e[i + 1] = r;
+
+                    if (r == 0.0)
+                    {
+                        d[i + 1] -= p;
+                        e[m] = 0.0;
+                        break;
+                    }
+
+                    s = f / r;
+                    c = g / r;
+
+                    g = d[i + 1] - p;
+
+                    r = (d[i] - g) * s + 2.0 * c * b;
+
+                    p = s * r;
+
+                    d[i + 1] = g + p;
+                    g = c * r - b;
+
+                    // Accumulate eigenvector rotation.
+                    for (int j = 0; j < N; ++j)
+                    {
+                        double z = Q[j * N + i];
+
+                        Q[j * N + i] =
+                            c * z - s * Q[j * N + i + 1];
+
+                        Q[j * N + i + 1] =
+                            s * z + c * Q[j * N + i + 1];
+                    }
+                }
+
+                d[l] -= p;
+                e[l] = g;
+                e[m] = 0.0;
+            }
+        }
+
+        // Clamp eigenvalues and reconstruct.
+        for (int i = 0; i < N; ++i)
+        {
+            for (int j = i; j < N; ++j)
+            {
+                double sum = 0.0;
+
+                for (int k = 0; k < N; ++k)
+                {
+                    double lambda = (d[k] > 0.0) ? d[k] : 0.0;
+
+                    sum += Q[i * N + k] *
+                        lambda *
+                        Q[j * N + k];
+                }
+
+                A[i * N + j] = sum;
+                A[j * N + i] = sum;
+            }
+        }
+    }
+
+
 
 }

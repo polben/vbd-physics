@@ -7,6 +7,7 @@
 #include "ipc_solver.h"
 #include "ipc_utils.h"
 #include "logging.h"
+#include "shread_math.h"
 #include "simulation_settings.h"
 #include "solver_module.h"
 #include <cmath>
@@ -305,8 +306,41 @@ void HessianModule::CreateHessianImage(
 
 
 
+void HessianModule::ProjectToPsdGpu(const std::string& ELEMENT_HESSIANS){
 
-void HessianModule::ProjectToPSDCpu(
+    int numHessians = BufferManager()->NumElements(ELEMENT_HESSIANS);
+
+    const std::string kTMP_ELEMENT_IDS = "psdProjectionElementIds";
+    ComputeUtilities::ensureBuffer<unsigned int>(kTMP_ELEMENT_IDS, numHessians, BufferManager());
+    
+    DispatchConfig copyElementIdConfig(numHessians);
+    copyElementIdConfig.Buffer(ELEMENT_HESSIANS);
+    copyElementIdConfig.Buffer(kTMP_ELEMENT_IDS);
+    copyElementIdConfig.Uniform("numHessians", (unsigned int)numHessians);
+    Dispatcher()->Dispatch("hessian_copy_element_id.comp", copyElementIdConfig);
+
+    const std::string kTMP_ELEMENT_RANGES = "psdProjectionElementRanges";
+    const std::string kTMP_ELEMENT_PERMUTATION = "psdProjectionElementPermuation";
+    int numElements = -1;
+
+    ComputeUtilities::RangeContraction(
+        kTMP_ELEMENT_IDS, 
+        kTMP_ELEMENT_RANGES,
+        kTMP_ELEMENT_PERMUTATION,
+        &numElements,
+        Dispatcher()
+    );
+
+    DispatchConfig psdProjectConfig(numElements);
+    psdProjectConfig.Buffer(ELEMENT_HESSIANS);
+    psdProjectConfig.Buffer(kTMP_ELEMENT_RANGES);
+    // note: bind permutation if not sorted
+    psdProjectConfig.Uniform("numElements", (unsigned int)numElements);
+    Dispatcher()->Dispatch("hessian_psd_project.comp", psdProjectConfig);
+    
+}
+
+void HessianModule::ProjectToPSDCpuEigen(
     std::vector<idmat3>& elementHessians
 ) {
 
@@ -464,6 +498,214 @@ void HessianModule::ProjectToPSDCpu(
     }
 
 }
+
+void HessianModule::ProjectToPSDCpuShared(
+    std::vector<idmat3>& elementHessians
+) {
+    if (elementHessians.empty()) {
+        LOG_ERROR() << "project matrices cpu invalid input";
+        return;
+    }
+
+    // Generate element ranges.
+    std::vector<unsigned int> elementIds(elementHessians.size());
+
+    for (size_t i = 0; i < elementHessians.size(); ++i) {
+        elementIds[i] = elementHessians[i].elementId;
+    }
+
+    std::vector<range> elementRanges;
+    std::vector<unsigned int> permutation;
+
+    ComputeUtilities::RangeContractionCPU(
+        elementIds,
+        elementRanges,
+        permutation
+    );
+
+    std::vector<idmat3> projectedHessians(elementHessians.size());
+
+    for (const auto& r : elementRanges)
+    {
+        const unsigned int elementSize = r.end - r.start;
+
+        const int blockSize = static_cast<int>(
+            std::sqrt(static_cast<double>(elementSize))
+        );
+
+        if (blockSize * blockSize != elementSize || blockSize > 4) {
+            throw std::runtime_error(
+                "Invalid element Hessian dimensions"
+            );
+        }
+
+        // ---------------------------------------------------------
+        // 1x1 block matrix (3x3 scalar matrix).
+        // ---------------------------------------------------------
+
+        if (blockSize == 1)
+        {
+            const unsigned int originalIndex = permutation[r.start];
+
+            std::array<double, 9> flatM;
+
+            SharedMath::flatten_dmat3(
+                elementHessians[originalIndex].m,
+                flatM
+            );
+
+            
+
+            SharedMath::project_to_psd_3x3(flatM);
+
+            projectedHessians[r.start] =
+                elementHessians[originalIndex];
+
+            projectedHessians[r.start].m =
+                SharedMath::unflatten_dmat3(flatM);
+        }
+
+        // ---------------------------------------------------------
+        // 2x2 block matrix (6x6 scalar matrix).
+        // ---------------------------------------------------------
+
+        else if (blockSize == 2)
+        {
+            dmat3x2x2 blockMat;
+
+            blockMat.m00 =
+                elementHessians[permutation[r.start + 0]].m;
+
+            blockMat.m01 =
+                elementHessians[permutation[r.start + 1]].m;
+
+            blockMat.m10 =
+                elementHessians[permutation[r.start + 2]].m;
+
+            blockMat.m11 =
+                elementHessians[permutation[r.start + 3]].m;
+
+            std::array<double, 36> flatM;
+
+            SharedMath::flatten_dmat3x2x2(blockMat, flatM);
+
+            SharedMath::project_to_psd_3x3x2x2(flatM);
+
+            blockMat = SharedMath::unflatten_dmat3x2x2(flatM);
+
+            // Scatter projected blocks.
+            const unsigned int sortedIndex[4] = {
+                r.start + 0,
+                r.start + 1,
+                r.start + 2,
+                r.start + 3
+            };
+
+            const unsigned int originalIndex[4] = {
+                permutation[sortedIndex[0]],
+                permutation[sortedIndex[1]],
+                permutation[sortedIndex[2]],
+                permutation[sortedIndex[3]]
+            };
+
+            projectedHessians[sortedIndex[0]] =
+                elementHessians[originalIndex[0]];
+
+            projectedHessians[sortedIndex[1]] =
+                elementHessians[originalIndex[1]];
+
+            projectedHessians[sortedIndex[2]] =
+                elementHessians[originalIndex[2]];
+
+            projectedHessians[sortedIndex[3]] =
+                elementHessians[originalIndex[3]];
+
+            projectedHessians[sortedIndex[0]].m = blockMat.m00;
+            projectedHessians[sortedIndex[1]].m = blockMat.m01;
+            projectedHessians[sortedIndex[2]].m = blockMat.m10;
+            projectedHessians[sortedIndex[3]].m = blockMat.m11;
+        }
+
+        // ---------------------------------------------------------
+        // 4x4 block matrix (12x12 scalar matrix).
+        // ---------------------------------------------------------
+
+        else if (blockSize == 4)
+        {
+            dmat3x4x4 blockMat;
+
+            blockMat.m00 = elementHessians[permutation[r.start +  0]].m;
+            blockMat.m01 = elementHessians[permutation[r.start +  1]].m;
+            blockMat.m02 = elementHessians[permutation[r.start +  2]].m;
+            blockMat.m03 = elementHessians[permutation[r.start +  3]].m;
+
+            blockMat.m10 = elementHessians[permutation[r.start +  4]].m;
+            blockMat.m11 = elementHessians[permutation[r.start +  5]].m;
+            blockMat.m12 = elementHessians[permutation[r.start +  6]].m;
+            blockMat.m13 = elementHessians[permutation[r.start +  7]].m;
+
+            blockMat.m20 = elementHessians[permutation[r.start +  8]].m;
+            blockMat.m21 = elementHessians[permutation[r.start +  9]].m;
+            blockMat.m22 = elementHessians[permutation[r.start + 10]].m;
+            blockMat.m23 = elementHessians[permutation[r.start + 11]].m;
+
+            blockMat.m30 = elementHessians[permutation[r.start + 12]].m;
+            blockMat.m31 = elementHessians[permutation[r.start + 13]].m;
+            blockMat.m32 = elementHessians[permutation[r.start + 14]].m;
+            blockMat.m33 = elementHessians[permutation[r.start + 15]].m;
+
+            std::array<double, 144> flatM;
+
+            SharedMath::flatten_dmat3x4x4(blockMat, flatM);
+
+            SharedMath::project_to_psd_3x3x4x4(flatM);
+
+            blockMat = SharedMath::unflatten_dmat3x4x4(flatM);
+
+            // Scatter projected blocks.
+            const unsigned int sortedIndex[16] = {
+                r.start +  0, r.start +  1, r.start +  2, r.start +  3,
+                r.start +  4, r.start +  5, r.start +  6, r.start +  7,
+                r.start +  8, r.start +  9, r.start + 10, r.start + 11,
+                r.start + 12, r.start + 13, r.start + 14, r.start + 15
+            };
+
+            for (int i = 0; i < 16; ++i)
+            {
+                const unsigned int originalIndex =
+                    permutation[sortedIndex[i]];
+
+                projectedHessians[sortedIndex[i]] =
+                    elementHessians[originalIndex];
+            }
+
+            projectedHessians[sortedIndex[ 0]].m = blockMat.m00;
+            projectedHessians[sortedIndex[ 1]].m = blockMat.m01;
+            projectedHessians[sortedIndex[ 2]].m = blockMat.m02;
+            projectedHessians[sortedIndex[ 3]].m = blockMat.m03;
+
+            projectedHessians[sortedIndex[ 4]].m = blockMat.m10;
+            projectedHessians[sortedIndex[ 5]].m = blockMat.m11;
+            projectedHessians[sortedIndex[ 6]].m = blockMat.m12;
+            projectedHessians[sortedIndex[ 7]].m = blockMat.m13;
+
+            projectedHessians[sortedIndex[ 8]].m = blockMat.m20;
+            projectedHessians[sortedIndex[ 9]].m = blockMat.m21;
+            projectedHessians[sortedIndex[10]].m = blockMat.m22;
+            projectedHessians[sortedIndex[11]].m = blockMat.m23;
+
+            projectedHessians[sortedIndex[12]].m = blockMat.m30;
+            projectedHessians[sortedIndex[13]].m = blockMat.m31;
+            projectedHessians[sortedIndex[14]].m = blockMat.m32;
+            projectedHessians[sortedIndex[15]].m = blockMat.m33;
+        }
+    }
+
+    // Replace original data.
+    elementHessians.swap(projectedHessians);
+}
+
+
 
 void HessianModule::InvertCpu(
     std::vector<idmat3>& elementHessians

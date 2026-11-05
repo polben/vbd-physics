@@ -13,6 +13,7 @@
 #include "potential_builder.h"
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <iomanip>
 #include <limits>
 #include <memory>
@@ -120,6 +121,7 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
         
         if(gpuHessians){
             hessianModule->GpuHessians(stepSettings, kEXPANDED_HESSIANS);
+            hessianModule->ProjectToPsdGpu(kEXPANDED_HESSIANS);
             hessianModule->ContractHessians(kEXPANDED_HESSIANS, kCOMPACT_HESSIANS);
             hessianModule->GpuInverseDiagonal(numElements, kCOMPACT_HESSIANS, kTMP_COMPACT_PRECONDITIONER);
             hessianModule->GpuLUFactorize(kCOMPACT_HESSIANS, kTMP_LU);
@@ -128,12 +130,25 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
             ComputeUtilities::ensureBuffer<idmat3>(kEXPANDED_HESSIANS, elementHessians.size(), BufferManager());
             BufferManager()->setData(kEXPANDED_HESSIANS, elementHessians);
 
+            bool performPsd = true;
+            if(performPsd){
+                // note: this is pretty close to eigen varient
+                hessianModule->ProjectToPSDCpuShared(elementHessians);
+            }
+
             const auto& compactHessian = hessianModule->ContractHessiansCpu(elementHessians);
 
             // note: todo: unified buffer type for cpu and gpu buffers
             ComputeUtilities::ensureBuffer<idmat3>(kCOMPACT_HESSIANS, compactHessian.size(), BufferManager());
             BufferManager()->setData(kCOMPACT_HESSIANS, compactHessian);
+
+            const auto& invDiagCpu = hessianModule->CpuInverseDiagonal(compactHessian);
+            const auto& luCpu = hessianModule->CpuInverseDiagonal(compactHessian);
             
+            ComputeUtilities::ensureBuffer<idmat3>(kTMP_COMPACT_PRECONDITIONER, invDiagCpu.size(), BufferManager());
+            ComputeUtilities::ensureBuffer<idmat3>(kTMP_LU, luCpu.size(), BufferManager());
+            BufferManager()->setData(kTMP_COMPACT_PRECONDITIONER, invDiagCpu);
+            BufferManager()->setData(kTMP_LU, luCpu);
         }
 
         static bool snapshot = false;

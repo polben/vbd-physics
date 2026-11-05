@@ -603,3 +603,86 @@ TEST_F(TestHessianModule, MatchSystemToggles)
     
 }
 
+TEST_F(TestHessianModule, MatchEigenPsdProjection){
+    constexpr double kAccuracy = 1e-5;
+
+    auto data = SharedMath::CreateUniformGrid(3, 5.0);
+
+    const auto& bm = solver->BufferManager();
+
+    SharedMath::SetSystemData(solver.get(), data);
+
+    SimulationSettings settings;
+
+    const std::string kGPU_EXPANDED_HESSIANS = "matchExpandedExpandedHessians";
+    std::vector<idmat3> cpuExpandedHessians;
+    std::vector<idmat3> gpuExpandedHessians;
+
+    {
+        settings.doGravity = true;
+        settings.doInerta = true;
+        settings.doGroundField = true;
+        settings.doSprings = true;
+        settings.doVolume = true;
+
+        cpuExpandedHessians = hmodule->CpuHessians(settings);
+
+        auto& eigenProjection = cpuExpandedHessians;
+        auto& sharedProjection = cpuExpandedHessians;
+
+        hmodule->ProjectToPSDCpuEigen(eigenProjection);
+        hmodule->ProjectToPSDCpuShared(sharedProjection);
+
+        for(int i = 0; i < eigenProjection.size(); i++){
+            idmat3 eProj = eigenProjection[i];
+            idmat3 sProj = sharedProjection[i];
+
+            ASSERT_EQ(eProj.c, sProj.c);
+            ASSERT_EQ(eProj.r, sProj.r);
+            ASSERT_EQ(eProj.elementId, sProj.elementId);
+            SharedMath::ASSERT_DMAT3(eProj.m, sProj.m, 1e-5);
+        }
+    }
+}
+
+TEST_F(TestHessianModule, MatchGpuProjection){
+    constexpr double kAccuracy = 1e-5;
+
+    auto data = SharedMath::CreateUniformGrid(2, 5.0);
+
+    const auto& bm = solver->BufferManager();
+
+    SharedMath::SetSystemData(solver.get(), data);
+
+    SimulationSettings settings;
+
+    const std::string kGPU_EXPANDED_HESSIANS = "matchExpandedExpandedHessians";
+
+    {
+        settings.doGravity = true;
+        settings.doInerta = true;
+        settings.doGroundField = true;
+        settings.doSprings = true;
+        settings.doVolume = true;
+
+        auto cpuExpandedHessians = hmodule->CpuHessians(settings);
+        hmodule->ProjectToPSDCpuShared(cpuExpandedHessians);
+        auto& cpuProjectedHessians = cpuExpandedHessians;
+        
+        std::vector<idmat3> gpuProjectedHessians;
+        hmodule->GpuHessians(settings, kGPU_EXPANDED_HESSIANS);
+        hmodule->ProjectToPsdGpu(kGPU_EXPANDED_HESSIANS);
+        bm->getData(kGPU_EXPANDED_HESSIANS, gpuProjectedHessians);
+
+
+        for(int i = 0; i < cpuExpandedHessians.size(); i++){
+            idmat3 cProj = cpuExpandedHessians[i];
+            idmat3 gProj = gpuProjectedHessians[i];
+
+            ASSERT_EQ(cProj.c, gProj.c);
+            ASSERT_EQ(cProj.r, gProj.r);
+            ASSERT_EQ(cProj.elementId, gProj.elementId);
+            SharedMath::ASSERT_DMAT3(cProj.m, gProj.m, 1e-5);
+        }
+    }
+}

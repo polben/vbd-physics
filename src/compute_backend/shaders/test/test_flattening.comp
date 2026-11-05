@@ -1,0 +1,76 @@
+#version 430
+
+layout(local_size_x = 64) in;
+
+layout(std430, binding = 0) buffer InputDmat3
+{
+    dmat3 input_dmat3[];
+};
+
+
+layout(std430, binding = 1) buffer InputDmat3x2x2
+{
+    dmat3x2x2 input_dmat3x2x2[];
+};
+
+
+layout(std430, binding = 2) buffer InputDmat3x4x4
+{
+    dmat3x4x4 input_dmat3x4x4[];
+};
+
+layout(std430, binding = 3) buffer OutputDmat3
+{
+    double output_dmat3[];
+};
+
+layout(std430, binding = 4) buffer OutputDmat3x2x2
+{
+    double output_dmat3x2x2[];
+};
+
+layout(std430, binding = 5) buffer OutputDmat3x4x4
+{
+    double output_dmat3x4x4[];
+};
+
+void main(){
+
+    uint idx = gl_GlobalInvocationID.x;
+
+    if(idx >= 1){
+        return;
+    }
+
+    double flat_dmat3[9];
+    double flat_dmat3x2x2[9 * 4];
+    double flat_dmat3x4x4[9 * 16];
+
+    dmat3 in_dmat3 = input_dmat3[0];
+    dmat3x2x2 in_dmat3x2x2 = input_dmat3x2x2[0];
+    dmat3x4x4 in_dmat3x4x4 = input_dmat3x4x4[0];
+
+    flatten_dmat3(in_dmat3, flat_dmat3);
+    flatten_dmat3x2x2(in_dmat3x2x2, flat_dmat3x2x2);
+    flatten_dmat3x4x4(in_dmat3x4x4, flat_dmat3x4x4);
+
+    //project_to_psd_3x3(flat_dmat3);
+    //project_to_psd_3x3x2x2(flat_dmat3x2x2);
+    //project_to_psd_3x3x4x4(flat_dmat3x4x4);
+
+    for(int i = 0; i < 9; i++){
+        output_dmat3[i] = flat_dmat3[i];
+    }
+
+
+    for(int i = 0; i < 9 * 4; i++){
+        output_dmat3x2x2[i] = flat_dmat3x2x2[i];
+    }
+
+
+    for(int i = 0; i < 9 * 16; i++){
+        output_dmat3x4x4[i] = flat_dmat3x4x4[i];
+    }
+
+    
+}

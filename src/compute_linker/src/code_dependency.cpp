@@ -9,6 +9,11 @@ std::string StructDependency::GlslCode() const
 {
     std::string code;
 
+    // note: todo: bug: seems to happen in connection with the array reference psd functions from shared math
+    if(type == "hash"){
+        return "";
+    }
+
     code += "struct " + type + "\n";
     code += "{\n";
 
@@ -26,6 +31,8 @@ std::string StructDependency::GlslCode() const
     return code;
 }
 
+#include <regex>
+#include <stdexcept>
 
 std::string FunctionDependency::GlslCode() const
 {
@@ -36,14 +43,50 @@ std::string FunctionDependency::GlslCode() const
     code += name;
     code += "(";
 
-    for(std::size_t i = 0; i < arguments.size(); ++i)
+    static const std::regex arrayRegex(
+        R"(^\s*(const\s+)?std::array\s*<\s*(.+)\s*,\s*(\d+)\s*>\s*(&)?\s*$)"
+    );
+
+    for (std::size_t i = 0; i < arguments.size(); ++i)
     {
-        if(i > 0)
+        if (i > 0)
             code += ", ";
 
-        code += arguments[i].varType;
-        code += " ";
-        code += arguments[i].varName;
+        const auto& arg = arguments[i];
+
+        std::smatch match;
+
+        if (std::regex_match(arg.varType, match, arrayRegex))
+        {
+            const bool isConst = match[1].matched;
+            const std::string elementType = match[2].str();
+            const std::string arraySize = match[3].str();
+            const bool isReference = match[4].matched;
+
+            if (isConst || !isReference)
+            {
+                throw std::runtime_error(
+                    "GLSL array arguments must be non-const references: " +
+                    arg.varType + " please see shared definition in SharedMath::" + this->GetName()
+                );
+            }
+
+            // Translate std::array<T, N>& into GLSL inout T name[N].
+            code += "inout ";
+            code += elementType;
+            code += " ";
+            code += arg.varName;
+            code += "[";
+            code += arraySize;
+            code += "]";
+        }
+        else
+        {
+            // Preserve existing behaviour for all other types.
+            code += arg.varType;
+            code += " ";
+            code += arg.varName;
+        }
     }
 
     code += ")\n";
@@ -52,6 +95,9 @@ std::string FunctionDependency::GlslCode() const
 
     return code;
 }
+
+
+
 
 
 Variable::Variable(const std::string& varType, const std::string& varName){

@@ -1,5 +1,6 @@
 #include "compute_linker.h"
 #include "dispatch_config.h"
+#include "logging.h"
 #include <gtest/gtest.h>
 #include <memory>
 #include <string>
@@ -353,3 +354,36 @@ TEST_F(ComputeLinkerTest, LinksIndependentType){
     ASSERT_EQ(deps.structDependencies.size(), 1);
 }
 
+TEST_F(ComputeLinkerTest, TestArrayType)
+{
+    std::string shaderCode = R"(
+        #version 430
+
+        void main()
+        {
+            double matElements[9];
+
+            project_to_psd_3x3(matElements);
+        }
+    )";
+
+    const auto deps = linker->SearchDependencies(shaderCode);
+
+    const auto& funDeps = deps.functionDependencies;
+
+    ASSERT_EQ(funDeps.size(), 1);
+
+    ASSERT_TRUE(linker->LinkShader(&shaderCode, &deps));
+
+    // Verify generated array parameters.
+    EXPECT_NE(
+        shaderCode.find("inout double A[9]"),
+        std::string::npos
+    );
+
+    
+
+    LOG_INFO() << shaderCode;
+
+    //ASSERT_FALSE(true);
+}

@@ -374,6 +374,7 @@ add_executable(unit_tests
     src/compute_backend/dispatch_utilities/test/test_compute_dispatcher.cpp
 
     # shared math
+    src/compute_backend/shared_math/test/shared_math_test.cpp
     src/compute_backend/shared_math/test/double_math_test.cpp
     src/compute_backend/shared_math/test/gpu_double_math_test.cpp
     src/compute_backend/shared_math/test/test_ipc_potentials.cpp
@@ -407,6 +408,8 @@ target_link_libraries(unit_tests
         GTest::gtest
         GTest::gtest_main
         GTest::gmock
+
+        Eigen3::Eigen
 
         clangAST
         clangASTMatchers

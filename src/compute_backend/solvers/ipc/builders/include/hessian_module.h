@@ -30,7 +30,9 @@ public:
     std::vector<idmat3> ContractHessiansCpu(const std::vector<idmat3>& EXPANDED_HESSIAN, bool average = false);
     void ContractHessians(const std::string& EXPANDED_HESSIAN, const std::string& COMPACT_HESSIANS);
 
-    void ProjectToPSDCpu(std::vector<idmat3>& elementHessians);
+    void ProjectToPsdGpu(const std::string& ELEMENT_HESSIANS);
+    void ProjectToPSDCpuEigen(std::vector<idmat3>& elementHessians);
+    void ProjectToPSDCpuShared(std::vector<idmat3>& elementHessians);
     void InvertCpu(std::vector<idmat3>& elementHessians);
 
     void CreateHessianImage(const std::vector<idmat3>& elementHessians);
