@@ -174,7 +174,7 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
                 solutionStatus = conjugateGradientMinimizer->Solve(
                     kCOMPACT_HESSIANS, 
                     DESCENT_DIRECTION,
-                    1e-8, 3000, &cgIterations);
+                    kLinearizerAccuracy, 3000, &cgIterations);
 
                 break;
             }
@@ -210,7 +210,7 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
                     kCOMPACT_HESSIANS, 
                     sortedPreconditioner, 
                     DESCENT_DIRECTION,
-                    1e-8, 2000, &cgIterations);
+                    kLinearizerAccuracy, 3000, &cgIterations);
 
                 break;
             }
@@ -222,7 +222,7 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
                     kTMP_COMPACT_PRECONDITIONER,
                     kTMP_LU,
                     DESCENT_DIRECTION,
-                    1e-8, 2000, &cgIterations);
+                    kLinearizerAccuracy, 2000, &cgIterations);
 
                 
                 break;
@@ -235,7 +235,7 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
                     kTMP_COMPACT_PRECONDITIONER,
                     kTMP_LU,
                     DESCENT_DIRECTION,
-                    1e-8, 3000, &cgIterations, false);
+                    kLinearizerAccuracy, 3000, &cgIterations, false);
 
                 
                 break;
@@ -329,6 +329,17 @@ void IpcSolver::Integrate(SimulationSettings& stepSettings, GraphicsData* debugD
                 LOG_DEBUG() << "/Checking configuration";
 
                 currentStatus = SolverStatus::ERROR;
+
+                LOG_WARN() << "[IpcSolver::Integrate] creating energy snapshot along descent direction";
+                lineSearchModule->EvaluateEnergyAlongDirection(
+                    ipcUtils->GetX(), 
+                    DESCENT_DIRECTION, 
+                    1000, 
+                    1e-2, 
+                    stepSettings, 
+                    potentialBuilder.get()
+                );
+
                 break;
 
             }else{

@@ -67,6 +67,7 @@ message(STATUS "Using ClangConfig.cmake in: ${Clang_DIR}")
 
 add_subdirectory(external/Eigen)
 add_subdirectory(external/googletest)
+add_subdirectory(external/matplotplusplus)
 
 
 add_library(corelibs
@@ -340,6 +341,8 @@ target_link_libraries(corelibs PUBLIC
 
     Eigen3::Eigen
 
+    matplot
+    
     clangAST
     clangASTMatchers
     clangBasic

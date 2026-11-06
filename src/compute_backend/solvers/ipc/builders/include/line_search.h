@@ -95,6 +95,14 @@ public:
 
     void ScaleDX(const std::string& DX, double alpha);
 
+    void EvaluateEnergyAlongDirection(
+        const std::string& X,
+        const std::string& DX,
+        int N,
+        double delta,
+        const SimulationSettings& stepSettings,
+        PotentialBuilder* potentialBuilder);
+
 public:
     const std::string& GrabTrialDX () const { return TRIAL_DX; }
     const std::string& GrabTrialX () const { return TRIAL_X; }

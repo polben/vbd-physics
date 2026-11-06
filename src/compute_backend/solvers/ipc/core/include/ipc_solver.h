@@ -46,6 +46,10 @@ public:
 public:
     const int kMaxSolverIterations = 2000;
     static constexpr double kProgressAccuracy = 1e-5;
+
+    // note: accuracy when solving Ax=b, with smaller accuracy, it still converges but much sooner
+    // the newton iterations dont substantially change, worth investigating
+    static constexpr double kLinearizerAccuracy = 1e-4;
     static constexpr bool kPerformLineSearch = true;
 
     // note: correction: it does improve convergence but only on bigger meshes apparently
@@ -62,7 +66,7 @@ public:
 
 private:
     const bool kPrintDispatchInfo = false;
-    const bool kPrintModuleInfo = false;
+    const bool kPrintModuleInfo = true;
     const double kPrintInfoIntervalSec = 10.0;
 
     bool isDescent(const std::string gradient, const std::string step, double* firstOrderGain = nullptr);
