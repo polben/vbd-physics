@@ -23,7 +23,7 @@ public:
     inline static bool doGravity = true;
     inline static bool doSprings = true;
     inline static bool doGroundField = true;
-    inline static bool doVolume = true;
+    inline static bool doVolume = false;
 
     int substeps = 1;
     aabb bounds = aabb(float3(-10, groundHeight, -10), float3(10, 20, 10));
